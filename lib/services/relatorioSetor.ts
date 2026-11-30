@@ -142,16 +142,16 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
   },
 
   geracao: {
-    colunas: [{ rotulo: 'Metros gerados', casas: 1, unidade: 'm' }],
+    colunas: [
+      { rotulo: 'Plano', casas: 1, unidade: 'm' },
+      { rotulo: 'Real', casas: 1, unidade: 'm' },
+    ],
     coletar: async (inicio, fim) => {
-      const dias = await prisma.geracaoDia.findMany({
+      const linhas = await prisma.planoRealTurma.findMany({
         where: { data: faixa(inicio, fim) },
-        include: { carretas: true },
+        select: { data: true, plano: true, realUsina: true },
       });
-      return dias.map((d) => ({
-        data: d.data,
-        valores: [d.carretas.reduce((t, c) => t + Number(c.carregamentoM ?? 0) + Number(c.deixadaViaM ?? 0), 0)],
-      }));
+      return linhas.map((l) => ({ data: l.data, valores: [Number(l.plano), Number(l.realUsina)] }));
     },
   },
 
