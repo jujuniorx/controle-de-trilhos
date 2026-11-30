@@ -57,7 +57,7 @@ export function PeriodoProducao({ de, ate, resumo, hoje }: { de: string; ate: st
         </div>
       </section>
 
-      <MediasPeriodo m={calcularMediasPeriodo(resumo.dias, hoje)} />
+      <MediasPeriodo m={calcularMediasPeriodo(resumo.dias, hoje, { de, ate })} />
 
       <section className="space-y-3">
         <h2 className="section-title">Dia a dia</h2>

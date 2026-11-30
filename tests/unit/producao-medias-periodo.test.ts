@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agruparMotivo, calcularMediasPeriodo, type DiaMedia } from '@/lib/producao/mediasPeriodo';
+import { agrupamentoDoPeriodo, agruparMotivo, calcularMediasPeriodo, type DiaMedia } from '@/lib/producao/mediasPeriodo';
 
 const linha = (hora: string, soldas: number, paradas: [number, string | null][] = []) => ({ hora, soldas, paradas: paradas.map(([minutos, descricao]) => ({ minutos, descricao })) });
 
@@ -46,5 +46,33 @@ describe('médias do período da Produção', () => {
     expect(agruparMotivo('Troca de perfil  e alinhamento das facas')).toBe('Troca de perfil');
     expect(agruparMotivo(null)).toBe('Sem motivo');
     expect(agruparMotivo('Aguardando acabamento; Aguardando trilho')).toBe('Aguardando acabamento');
+  });
+});
+
+describe('gráfico de soldas em períodos longos', () => {
+  const dia = (data: string, soldas: number): DiaMedia => ({ data, soldas, tlsFormados: null, paradaMin: null });
+
+  it('até 35 dias mostra dia a dia', () => {
+    expect(agrupamentoDoPeriodo('2026-11-01', '2026-12-05')).toBe('dia');
+    expect(agrupamentoDoPeriodo('2026-11-01', '2026-12-06')).toBe('semana');
+    expect(agrupamentoDoPeriodo('2026-01-05', '2026-11-30')).toBe('mes');
+  });
+
+  it('por semana: média de soldas por dia de cada semana (segunda a domingo)', () => {
+    const m = calcularMediasPeriodo([dia('2026-09-01', 40), dia('2026-09-02', 60), dia('2026-09-08', 50), dia('2026-11-30', 20)], '2026-11-30');
+    expect(m.agrupamento).toBe('semana');
+    expect(m.serie).toEqual([
+      { rotulo: '31/08', valor: 50, parcial: false },
+      { rotulo: '07/09', valor: 50, parcial: false },
+      { rotulo: '30/11', valor: 20, parcial: true },
+    ]);
+  });
+
+  it('por mês, com o ano no rótulo quando o período passa de um ano', () => {
+    const m = calcularMediasPeriodo([dia('2025-12-10', 30), dia('2026-01-05', 50), dia('2026-01-06', 70)], '2026-11-30');
+    expect(m.agrupamento).toBe('dia');
+    const ano = calcularMediasPeriodo([dia('2025-12-10', 30), dia('2026-01-05', 50), dia('2026-01-06', 70)], '2026-11-30', { de: '2025-12-01', ate: '2026-11-30' });
+    expect(ano.agrupamento).toBe('mes');
+    expect(ano.serie.map((s) => [s.rotulo, s.valor])).toEqual([['dez/25', 30], ['jan/26', 60]]);
   });
 });

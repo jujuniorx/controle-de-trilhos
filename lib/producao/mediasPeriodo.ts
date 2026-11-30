@@ -36,6 +36,12 @@ export interface MediasPeriodo {
   /** Soldas por hora contando só o tempo sem parada. */
   soldasHoraRodando: number | null;
   porDia: { data: string; soldas: number; parcial: boolean }[];
+  /**
+   * Série do gráfico de soldas: dia a dia em períodos curtos; em períodos longos, a média de soldas por dia
+   * de cada semana (até ~6 meses) ou de cada mês, para o gráfico não virar um paliteiro.
+   */
+  agrupamento: Agrupamento;
+  serie: { rotulo: string; valor: number; parcial: boolean }[];
   /** Média de soldas em cada hora do turno ("07:00", "08:00"...). */
   porHora: { hora: string; media: number; dias: number }[];
   /** Tempo parado somado por motivo, do maior para o menor (até 8). */
@@ -43,6 +49,51 @@ export interface MediasPeriodo {
 }
 
 const MAX_MOTIVOS = 8;
+const arred = (n: number, casas = 1) => Math.round(n * 10 ** casas) / 10 ** casas;
+
+export type Agrupamento = 'dia' | 'semana' | 'mes';
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const DIA_MS = 86_400_000;
+const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+/** Dia a dia até 35 dias; por semana até ~6 meses; por mês acima disso. */
+export function agrupamentoDoPeriodo(primeiro: string, ultimo: string): Agrupamento {
+  const dias = Math.round((utc(ultimo).getTime() - utc(primeiro).getTime()) / DIA_MS) + 1;
+  return dias <= 35 ? 'dia' : dias <= 186 ? 'semana' : 'mes';
+}
+
+/** Segunda-feira da semana (semana de segunda a domingo), yyyy-mm-dd. */
+function segundaDa(iso: string): string {
+  const d = utc(iso);
+  const desde = (d.getUTCDay() + 6) % 7;
+  return new Date(d.getTime() - desde * DIA_MS).toISOString().slice(0, 10);
+}
+
+function montarSerie(dias: { data: string; soldas: number }[], hoje: string, agrupamento: Agrupamento): MediasPeriodo['serie'] {
+  if (agrupamento === 'dia') return dias.map((d) => ({ rotulo: `${d.data.slice(8, 10)}/${d.data.slice(5, 7)}`, valor: d.soldas, parcial: d.data === hoje }));
+  const anos = new Set(dias.map((d) => d.data.slice(0, 4)));
+  const grupos = new Map<string, { soldas: number[]; parcial: boolean; hoje: number }>();
+  for (const d of dias) {
+    const chave = agrupamento === 'semana' ? segundaDa(d.data) : d.data.slice(0, 7);
+    const g = grupos.get(chave) ?? { soldas: [], parcial: false, hoje: 0 };
+    if (d.data === hoje) {
+      g.parcial = true;
+      g.hoje = d.soldas;
+    }
+    else g.soldas.push(d.soldas);
+    grupos.set(chave, g);
+  }
+  return [...grupos.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([chave, g]) => ({
+      rotulo: agrupamento === 'semana' ? `${chave.slice(8, 10)}/${chave.slice(5, 7)}` : `${MESES[Number(chave.slice(5, 7)) - 1]}${anos.size > 1 ? `/${chave.slice(2, 4)}` : ''}`,
+      // Semana ou mês só com hoje: mostra o que já foi feito hoje.
+      valor: g.soldas.length ? arred(g.soldas.reduce((t, v) => t + v, 0) / g.soldas.length) : g.hoje,
+      parcial: g.parcial,
+    }))
+    .filter((x) => x.valor > 0 || x.parcial);
+}
 
 /**
  * Junta motivos escritos de jeitos diferentes: tudo o que é conserto ou troca de peça vira "Manutenção",
@@ -63,12 +114,12 @@ export function agruparMotivo(descricao: string | null | undefined): string {
   return primeiro.charAt(0).toUpperCase() + primeiro.slice(1);
 }
 
-const arred = (n: number, casas = 1) => Math.round(n * 10 ** casas) / 10 ** casas;
-
-export function calcularMediasPeriodo(dias: DiaMedia[], hoje: string): MediasPeriodo {
+/** periodo: as datas escolhidas na tela (decidem se o gráfico vai por dia, semana ou mês). */
+export function calcularMediasPeriodo(dias: DiaMedia[], hoje: string, periodo?: { de: string; ate: string }): MediasPeriodo {
   const comSolda = dias.filter((d) => d.soldas > 0).sort((a, b) => (a.data < b.data ? -1 : 1));
   const considerados = comSolda.filter((d) => d.data !== hoje);
   const parcial = comSolda.some((d) => d.data === hoje) ? hoje : null;
+  const agrupamento = periodo ? agrupamentoDoPeriodo(periodo.de, periodo.ate) : comSolda.length ? agrupamentoDoPeriodo(comSolda[0]!.data, comSolda[comSolda.length - 1]!.data) : 'dia';
   const media = (lista: number[]) => (lista.length ? arred(lista.reduce((t, v) => t + v, 0) / lista.length) : null);
 
   const daProducao = considerados.filter((d) => d.tlsFormados !== null);
@@ -101,6 +152,8 @@ export function calcularMediasPeriodo(dias: DiaMedia[], hoje: string): MediasPer
     paradoDiaMin: paradoDia.length ? Math.round(paradoDia.reduce((t, v) => t + v, 0) / paradoDia.length) : null,
     soldasHoraRodando: minutosRodando > 0 ? arred(soldasLinhas / (minutosRodando / 60)) : null,
     porDia: comSolda.map((d) => ({ data: d.data, soldas: d.soldas, parcial: d.data === hoje })),
+    agrupamento,
+    serie: montarSerie(comSolda, hoje, agrupamento),
     porHora: [...porHoraMapa.entries()]
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([hora, v]) => ({ hora, media: arred(v.reduce((t, x) => t + x, 0) / v.length), dias: v.length })),
