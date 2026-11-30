@@ -619,6 +619,28 @@ model Feriado {
   nome      String
 }
 
+// Turmas da geração de trilho (o Bruno saiu em 22/10/2026 e o Jean entrou no lugar dele).
+enum TurmaGeracao {
+  ALECIO
+  DONIZETE
+  BRUNO
+  JEAN
+  REGINALDO
+}
+
+// Plano e real de trilho por turma e dia, vindos da planilha "Acompanhamento - RDG" (aba 2026).
+model PlanoRealTurma {
+  id           String       @id @default(cuid())
+  data         DateTime     @db.Date
+  turma        TurmaGeracao
+  plano        Decimal      @db.Decimal(12, 2)
+  realUsina    Decimal      @db.Decimal(12, 2)
+  atualizadoEm DateTime     @updatedAt
+
+  @@unique([data, turma])
+  @@index([data])
+}
+
 // Nome de quem está em cada equipe de geração de trilho (a equipe continua a mesma quando a pessoa sai).
 model EquipeGeracao {
   codigo String @id
