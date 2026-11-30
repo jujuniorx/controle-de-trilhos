@@ -6,7 +6,7 @@ import { notFound, redirect } from 'next/navigation';
 import { buscarRemetidoDetalhe, resumoPesoRemetido } from '@/lib/services/remetido';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { pecasDoGrupo } from '@/lib/domain/regras';
-import { formatarCpf, formatarTelefone } from '@/lib/domain/portaria';
+import { formatarTelefone } from '@/lib/domain/portaria';
 import { ConferenciaPainel } from '@/app/admin/(protegido)/recebimentos/[id]/ConferenciaPainel';
 import { NfPainel } from './NfPainel';
 import { NfsPainel } from '@/app/admin/(protegido)/NfsPainel';
@@ -119,13 +119,12 @@ export default async function RemetidoDetalhePage({ params }: { params: Promise<
             </dl>
           </div>
 
-          {(mov.motoristaNome || mov.motoristaTelefone || mov.motoristaCpf) && (
+          {(mov.motoristaNome || mov.motoristaTelefone) && (
             <div className="kv-secao">
               <h3 className="kv-secao-titulo">Motorista</h3>
               <dl className="kv-grid">
                 <div className="kv-item"><div className="kv-label">Nome</div><div className="kv-val">{mov.motoristaNome || '—'}</div></div>
                 <div className="kv-item"><div className="kv-label">Telefone</div><div className="kv-val font-mono">{formatarTelefone(mov.motoristaTelefone) || '—'}</div></div>
-                <div className="kv-item"><div className="kv-label">CPF</div><div className="kv-val font-mono">{formatarCpf(mov.motoristaCpf) || '—'}</div></div>
               </dl>
             </div>
           )}

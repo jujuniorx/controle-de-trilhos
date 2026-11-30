@@ -7,7 +7,7 @@ import { buscarMovimentacaoDetalhe, resumoPeso } from '@/lib/services/movimentac
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { buscarChegadaDoRecebimento } from '@/lib/services/chegada';
 import { pecasDoGrupo } from '@/lib/domain/regras';
-import { formatarCpf, formatarTelefone } from '@/lib/domain/portaria';
+import { formatarTelefone } from '@/lib/domain/portaria';
 import { ConferenciaPainel } from './ConferenciaPainel';
 import { NfsPainel } from '@/app/admin/(protegido)/NfsPainel';
 import { rotuloNfs } from '@/lib/nf';
@@ -104,13 +104,12 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
             </dl>
           </div>
 
-          {portaria && (portaria.motoristaNome || portaria.motoristaTelefone || portaria.motoristaCpf) && (
+          {portaria && (portaria.motoristaNome || portaria.motoristaTelefone) && (
             <div className="kv-secao">
               <h3 className="kv-secao-titulo">Motorista</h3>
               <dl className="kv-grid">
                 <div className="kv-item"><div className="kv-label">Nome</div><div className="kv-val">{portaria.motoristaNome || '—'}</div></div>
                 <div className="kv-item"><div className="kv-label">Telefone</div><div className="kv-val font-mono">{formatarTelefone(portaria.motoristaTelefone) || '—'}</div></div>
-                <div className="kv-item"><div className="kv-label">CPF</div><div className="kv-val font-mono">{formatarCpf(portaria.motoristaCpf) || '—'}</div></div>
               </dl>
             </div>
           )}

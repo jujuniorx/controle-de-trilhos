@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { novoEnvioPortariaAction } from './actions';
 import { ICONE_MAIS } from '@/components/portaria/icones';
 import { BuscaMotorista } from '@/components/portaria/BuscaMotorista';
-import { formatarCpfDigitado, formatarTelefoneDigitado } from '@/lib/validation/portaria';
+import { formatarTelefoneDigitado } from '@/lib/validation/portaria';
 
 type Campos = {
   destino: string;
@@ -13,7 +13,6 @@ type Campos = {
   materialPrevisto: string;
   transportadora: string;
   motoristaNome: string;
-  motoristaCpf: string;
   motoristaTelefone: string;
   placaCavalo: string;
   placaCarreta: string;
@@ -23,7 +22,7 @@ type Campos = {
   observacao: string;
 };
 
-const VAZIO: Campos = { destino: '', origem: '', materialPrevisto: '', transportadora: '', motoristaNome: '', motoristaCpf: '', motoristaTelefone: '', placaCavalo: '', placaCarreta: '', placaCarreta2: '', capacidadeCarga: '', comprimentoCarreta: '', observacao: '' };
+const VAZIO: Campos = { destino: '', origem: '', materialPrevisto: '', transportadora: '', motoristaNome: '', motoristaTelefone: '', placaCavalo: '', placaCarreta: '', placaCarreta2: '', capacidadeCarga: '', comprimentoCarreta: '', observacao: '' };
 const PLACAS = new Set<keyof Campos>(['placaCavalo', 'placaCarreta', 'placaCarreta2']);
 const MAIUSCULAS = new Set<keyof Campos>(['destino', 'origem', ...PLACAS]);
 
@@ -38,8 +37,7 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
 
   function mudar(nome: keyof Campos, bruto: string) {
     let valor = bruto;
-    if (nome === 'motoristaCpf') valor = formatarCpfDigitado(bruto);
-    else if (nome === 'motoristaTelefone') valor = formatarTelefoneDigitado(bruto);
+    if (nome === 'motoristaTelefone') valor = formatarTelefoneDigitado(bruto);
     else if (PLACAS.has(nome)) valor = bruto.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
     else if (MAIUSCULAS.has(nome)) valor = bruto.toLocaleUpperCase('pt-BR');
     setValores((atual) => ({ ...atual, [nome]: valor }));
@@ -54,7 +52,7 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
         </span>
         <input
           className="h-11 w-full"
-          inputMode={opcoes.numerico ? 'decimal' : nome === 'motoristaCpf' ? 'numeric' : nome === 'motoristaTelefone' ? 'tel' : undefined}
+          inputMode={opcoes.numerico ? 'decimal' : nome === 'motoristaTelefone' ? 'tel' : undefined}
           value={valores[nome]}
           placeholder={opcoes.placeholder}
           maxLength={opcoes.maxLength ?? 120}
@@ -108,8 +106,7 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
       {campo('destino', 'Carregar para (destino)', { obrigatorio: true })}
       {campo('origem', 'Local (de onde sai)', { lista: true })}
       {campo('materialPrevisto', 'Material')}
-      {campo('motoristaCpf', 'CPF do motorista', { placeholder: '000.000.000-00', maxLength: 14 })}
-      <BuscaMotorista cpf={valores.motoristaCpf} desabilitado={pendente} aoEscolher={(d) => setValores((a) => ({ ...a, ...d }))} />
+      <BuscaMotorista telefone={valores.motoristaTelefone} desabilitado={pendente} aoEscolher={(d) => setValores((a) => ({ ...a, ...d }))} />
       {campo('transportadora', 'Empresa')}
       <div className="grid grid-cols-2 gap-2">
         {campo('motoristaNome', 'Motorista')}

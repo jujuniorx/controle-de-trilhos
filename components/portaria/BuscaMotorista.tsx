@@ -26,24 +26,25 @@ const dataCurta = (iso: string) =>
 const placasDe = (v: VeiculoMotorista) => [v.placaCavalo, v.placaCarreta, v.placaCarreta2].filter(Boolean).join(' / ');
 
 /**
- * Embaixo do campo de CPF: quando o CPF fica completo, busca as viagens anteriores desse motorista e
- * mostra os caminhões que ele já usou. Tocar em um preenche motorista, empresa, placas, limite e
- * comprimento; a Portaria confere e salva como sempre. O CPF que já vem salvo no cartão não dispara busca.
+ * Embaixo do campo de telefone: quando o telefone fica completo (DDD + número), busca as viagens anteriores
+ * desse motorista e mostra os caminhões que ele já usou. Tocar em um preenche motorista, empresa, placas,
+ * limite e comprimento; a Portaria confere e salva como sempre. O telefone que já vem salvo no cartão não dispara busca.
  */
 export function BuscaMotorista({
-  cpf,
+  telefone,
   excluirId,
   aoEscolher,
   desabilitado = false,
 }: {
-  cpf: string;
+  telefone: string;
   /** Cartão aberto: a própria viagem não entra na lista. */
   excluirId?: string;
   aoEscolher: (dados: DadosMotoristaEscolhido) => void;
   desabilitado?: boolean;
 }) {
-  const digitos = cpf.replace(/\D/g, '');
-  const buscado = useRef(digitos.length === 11 ? digitos : '');
+  const digitos = telefone.replace(/\D/g, '');
+  const completo = digitos.length >= 10 && digitos.length <= 11;
+  const buscado = useRef(completo ? digitos : '');
   const [estado, setEstado] = useState<Estado>('parado');
   const [motorista, setMotorista] = useState<MotoristaEncontrado | null>(null);
   const [erro, setErro] = useState('');
@@ -51,7 +52,7 @@ export function BuscaMotorista({
 
   useEffect(() => {
     if (desabilitado) return;
-    if (digitos.length !== 11) {
+    if (!completo) {
       buscado.current = '';
       setEstado('parado');
       setMotorista(null);
@@ -66,6 +67,7 @@ export function BuscaMotorista({
       setEscolhido(null);
       try {
         const r = await buscarMotoristaAction(digitos, excluirId);
+
         if (cancelado) return;
         if (!r.ok) {
           setErro(r.erro);
@@ -85,21 +87,21 @@ export function BuscaMotorista({
       cancelado = true;
       clearTimeout(timer);
     };
-  }, [digitos, desabilitado, excluirId]);
+  }, [digitos, completo, desabilitado, excluirId]);
 
   if (desabilitado || estado === 'parado') return null;
 
   if (estado === 'buscando') {
     return (
       <p role="status" className="text-sm text-ink-muted sm:col-span-2">
-        Procurando viagens anteriores deste CPF...
+        Procurando viagens anteriores deste telefone...
       </p>
     );
   }
   if (estado === 'nada') {
     return (
       <p role="status" className="text-sm text-ink-muted sm:col-span-2">
-        Primeira vez deste CPF por aqui. Preencha os dados do motorista e do caminhão.
+        Primeira vez deste telefone por aqui. Preencha os dados do motorista e do caminhão.
       </p>
     );
   }

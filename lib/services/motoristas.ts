@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/db';
 import { resumirMotorista, type MotoristaEncontrado } from '@/lib/domain/motoristaPortaria';
-import { formatarCpf } from '@/lib/domain/portaria';
+import { formatarTelefone } from '@/lib/domain/portaria';
 
 /** Quantas viagens de cada tabela entram na busca (as mais recentes). */
 const LIMITE = 40;
@@ -8,14 +8,14 @@ const LIMITE = 40;
 const num = (d: unknown) => (d == null ? null : Number(d));
 
 /**
- * Portaria: tudo o que já foi preenchido para este CPF, nas cargas (Movimentacao) e nas descargas
- * (ChegadaCaminhao). Só leitura. CPF com menos de 11 números não busca nada.
+ * Portaria: tudo o que já foi preenchido para este telefone, nas cargas (Movimentacao) e nas descargas
+ * (ChegadaCaminhao). Só leitura. Telefone com menos de 10 números não busca nada.
  */
-export async function buscarMotoristaPorCpf(cpfDigitado: string, excluirId?: string): Promise<MotoristaEncontrado | null> {
-  const cpf = cpfDigitado.replace(/\D/g, '');
-  if (cpf.length !== 11) return null;
-  // O CPF é gravado só com números; o formatado cobre algum registro antigo gravado com pontos.
-  const formas = [cpf, formatarCpf(cpf)];
+export async function buscarMotoristaPorTelefone(telefoneDigitado: string, excluirId?: string): Promise<MotoristaEncontrado | null> {
+  const telefone = telefoneDigitado.replace(/\D/g, '');
+  if (telefone.length < 10) return null;
+  // O telefone é gravado só com números; o formatado cobre algum registro antigo gravado com máscara.
+  const formas = [telefone, formatarTelefone(telefone)];
   // A viagem que está aberta na tela não conta como "anterior".
   const fora = excluirId ? { id: { not: excluirId } } : {};
 
@@ -32,13 +32,13 @@ export async function buscarMotoristaPorCpf(cpfDigitado: string, excluirId?: str
 
   const [cargas, descargas] = await Promise.all([
     prisma.movimentacao.findMany({
-      where: { motoristaCpf: { in: formas }, ...fora },
+      where: { motoristaTelefone: { in: formas }, ...fora },
       select: { ...campos, createdAt: true, chegadaPortariaEm: true },
       orderBy: { createdAt: 'desc' },
       take: LIMITE,
     }),
     prisma.chegadaCaminhao.findMany({
-      where: { motoristaCpf: { in: formas }, canceladaEm: null, ...fora },
+      where: { motoristaTelefone: { in: formas }, canceladaEm: null, ...fora },
       select: { ...campos, criadoEm: true, liberadaEm: true },
       orderBy: { criadoEm: 'desc' },
       take: LIMITE,

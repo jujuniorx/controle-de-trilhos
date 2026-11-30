@@ -320,7 +320,7 @@ export default async function ProducaoAdminPage({ searchParams }: { searchParams
         {terminouEmReemprego ? (
           <Indicador rotulo="TLS em aberto" valor={sobra} detalhe="soldas no TLS de reemprego" />
         ) : (
-          <SobraProximoDia feitas={sobra} total={SOLDAS_POR_TLS} quando={quando} />
+          <SobraProximoDia feitas={sobra} total={SOLDAS_POR_TLS} quando={quando} deAntes={deAntes} quandoAntes={quandoAntes} />
         )}
         <Indicador rotulo="Cortes" valor={totalCortes} detalhe={totalParadaMin ? `${totalParadaMin} min de parada` : 'sem paradas'} />
       </section>

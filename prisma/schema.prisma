@@ -166,7 +166,6 @@ model Movimentacao {
 
   // Portaria (só Remetido): dados do motorista/caminhão preenchidos na chegada.
   motoristaNome      String?
-  motoristaCpf       String?
   motoristaTelefone  String?
   capacidadeCarga    Decimal? // toneladas
   comprimentoCarreta Decimal? // metros
@@ -343,7 +342,6 @@ model ChegadaCaminhao {
   materialPrevisto  String?
   transportadora    String?
   motoristaNome     String?
-  motoristaCpf      String?
   motoristaTelefone String?
   placaCarreta      String?
   placaCarreta2     String?

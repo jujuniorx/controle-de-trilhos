@@ -32,7 +32,6 @@ export async function limparDadosPortariaAction(id: string): Promise<Resultado> 
       data: {
         transportadora: null,
         motoristaNome: null,
-        motoristaCpf: null,
         motoristaTelefone: null,
         placaCavalo: null,
         placaCarreta: null,

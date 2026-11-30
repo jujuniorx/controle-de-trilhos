@@ -9,8 +9,8 @@ import { apagarCarretaAction, confirmarSaidaAction, desfazerSaidaAction, registr
 import { ROTULO_ESTADO } from '@/lib/domain/portaria';
 import { quandoLegivel } from '@/lib/domain/quando';
 import type { ItemPortaria } from '@/lib/services/portaria';
-import { formatarCpfDigitado, formatarTelefoneDigitado } from '@/lib/validation/portaria';
-import { formatarCpf, formatarTelefone } from '@/lib/domain/portaria';
+import { formatarTelefoneDigitado } from '@/lib/validation/portaria';
+import { formatarTelefone } from '@/lib/domain/portaria';
 
 const TIPO_REMETIDO: Record<string, string> = { VENDA: 'Venda', TRANS: 'Transferência', INDUS: 'Industrialização' };
 const BADGE = { AGUARDANDO_CARRETA: 'badge-muted', CHEGOU: 'badge-warn', LIBERADA: 'badge-ok', SAIU: 'badge-info' } as const;
@@ -28,7 +28,6 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
   const [v, setV] = useState({
     transportadora: item.transportadora ?? '',
     motoristaNome: item.motoristaNome ?? '',
-    motoristaCpf: formatarCpf(item.motoristaCpf),
     motoristaTelefone: formatarTelefone(item.motoristaTelefone),
     placaCarreta: item.placaCarreta ?? '',
     placaCarreta2: item.placaCarreta2 ?? '',
@@ -41,7 +40,7 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
     observacao: item.observacaoPortaria ?? '',
   });
   const set = (campo: keyof typeof v) => (e: { target: { value: string } }) =>
-    setV((atual) => ({ ...atual, [campo]: campo === 'motoristaCpf' ? formatarCpfDigitado(e.target.value) : campo === 'motoristaTelefone' ? formatarTelefoneDigitado(e.target.value) : String(campo).startsWith('placa') ? limparPlaca(e.target.value) : e.target.value }));
+    setV((atual) => ({ ...atual, [campo]: campo === 'motoristaTelefone' ? formatarTelefoneDigitado(e.target.value) : String(campo).startsWith('placa') ? limparPlaca(e.target.value) : e.target.value }));
 
   const aguardando = item.estado === 'AGUARDANDO_CARRETA';
   const chegou = item.estado === 'CHEGOU';
@@ -164,8 +163,7 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
           {/* Pátio: observação escrita na carreta, sempre visível antes dos campos. */}
           {item.observacao && <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn"><b>Pátio:</b> {item.observacao}</p>}
           <Secao titulo="Motorista">
-            {campo('motoristaCpf', 'CPF do motorista', { inputMode: 'numeric', maxLength: 14, placeholder: '000.000.000-00' })}
-            <BuscaMotorista cpf={v.motoristaCpf} excluirId={item.id} desabilitado={pendente || saiu} aoEscolher={(d) => setV((a) => ({ ...a, ...d }))} />
+            <BuscaMotorista telefone={v.motoristaTelefone} excluirId={item.id} desabilitado={pendente || saiu} aoEscolher={(d) => setV((a) => ({ ...a, ...d }))} />
             {campo('transportadora', 'Empresa (transportadora)')}
             {campo('motoristaNome', 'Motorista')}
             {campo('motoristaTelefone', 'Telefone do motorista', { inputMode: 'tel', maxLength: 16, placeholder: '(00) 00000-0000' })}

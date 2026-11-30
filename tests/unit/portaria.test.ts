@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cpfValido, dadosPortariaSchema } from '@/lib/validation/portaria';
+import { dadosPortariaSchema } from '@/lib/validation/portaria';
 import {
   estadoPortaria,
   motivoNaoPodeConfirmarSaida,
@@ -19,35 +19,25 @@ const liberada = { ...chegou, carretaLiberadaEm: new Date() };
 
 describe('dadosPortariaSchema', () => {
   it('aceita tudo em branco (nada é obrigatório ao salvar)', () => {
-    const r = dadosPortariaSchema.parse({ transportadora: '', placaCavalo: '  ', motoristaCpf: '', capacidadeCarga: '' });
+    const r = dadosPortariaSchema.parse({ transportadora: '', placaCavalo: '  ', motoristaTelefone: '', capacidadeCarga: '' });
     expect(r.placaCavalo).toBe(undefined);
-    expect(r.motoristaCpf).toBe(undefined);
+    expect(r.motoristaTelefone).toBe(undefined);
     expect(r.capacidadeCarga).toBe(undefined);
   });
-  it('normaliza placa, CPF, telefone e capacidade', () => {
+  it('normaliza placa, telefone e capacidade, e não aceita CPF', () => {
     const r = dadosPortariaSchema.parse({
       placaCarreta: 'abc-1d23',
-      motoristaCpf: '529.982.247-25',
       motoristaTelefone: '(14) 99876-5432',
       capacidadeCarga: '32,5',
     });
-    expect(r).toMatchObject({ placaCarreta: 'ABC1D23', motoristaCpf: '52998224725', motoristaTelefone: '14998765432', capacidadeCarga: 32.5 });
+    expect(r).toMatchObject({ placaCarreta: 'ABC1D23', motoristaTelefone: '14998765432', capacidadeCarga: 32.5 });
+    expect('motoristaCpf' in r).toBe(false);
   });
-  it('recusa placa, CPF, telefone e capacidade inválidos', () => {
+  it('recusa placa, telefone e capacidade inválidos', () => {
     expect(dadosPortariaSchema.safeParse({ placaCavalo: 'XX12' }).success).toBe(false);
-    expect(dadosPortariaSchema.safeParse({ motoristaCpf: '1234567' }).success).toBe(false);
-    // dígitos verificadores NÃO são conferidos: qualquer CPF com 11 números passa
-    expect(dadosPortariaSchema.safeParse({ motoristaCpf: '123.456.789-00' }).success).toBe(true);
     expect(dadosPortariaSchema.safeParse({ motoristaTelefone: '12345' }).success).toBe(false);
     expect(dadosPortariaSchema.safeParse({ capacidadeCarga: '0' }).success).toBe(false);
     expect(dadosPortariaSchema.safeParse({ capacidadeCarga: '500' }).success).toBe(false);
-  });
-});
-
-describe('cpfValido', () => {
-  it('confere os dígitos verificadores', () => {
-    expect(cpfValido('52998224725')).toBe(true);
-    expect(cpfValido('52998224726')).toBe(false);
   });
 });
 

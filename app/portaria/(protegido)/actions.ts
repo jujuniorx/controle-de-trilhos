@@ -9,7 +9,7 @@ import { apagarCarretaPelaPortaria, confirmarSaidaCarreta, criarEnvioPelaPortari
 import { ErroRegraNegocio } from '@/lib/services/errors';
 import { enviarLembretesSaidaPendente } from '@/lib/services/lembretesSaida';
 import { dadosPortariaSchema, novoEnvioPortariaSchema } from '@/lib/validation/portaria';
-import { buscarMotoristaPorCpf } from '@/lib/services/motoristas';
+import { buscarMotoristaPorTelefone } from '@/lib/services/motoristas';
 import type { MotoristaEncontrado } from '@/lib/domain/motoristaPortaria';
 
 export interface ResultadoPortaria {
@@ -122,15 +122,15 @@ export async function desfazerSaidaAction(id: string): Promise<ResultadoPortaria
   }
 }
 
-/** Portaria: CPF digitado -> dados do motorista e caminhões das viagens anteriores. Só leitura. */
+/** Portaria: telefone digitado -> dados do motorista e caminhões das viagens anteriores. Só leitura. */
 export async function buscarMotoristaAction(
-  cpf: string,
+  telefone: string,
   excluirId?: string,
 ): Promise<{ ok: true; motorista: MotoristaEncontrado | null } | { ok: false; erro: string }> {
   await requirePortaria();
-  if (typeof cpf !== 'string' || (excluirId != null && typeof excluirId !== 'string')) return { ok: false, erro: 'CPF inválido.' };
+  if (typeof telefone !== 'string' || (excluirId != null && typeof excluirId !== 'string')) return { ok: false, erro: 'Telefone inválido.' };
   try {
-    return { ok: true, motorista: await buscarMotoristaPorCpf(cpf, excluirId) };
+    return { ok: true, motorista: await buscarMotoristaPorTelefone(telefone, excluirId) };
   } catch (e) {
     console.error('[portaria] falha ao buscar motorista', e);
     return { ok: false, erro: 'Não foi possível buscar agora. Preencha os dados à mão.' };

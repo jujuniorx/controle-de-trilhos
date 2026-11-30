@@ -9,8 +9,8 @@ import { cancelarChegadaAction, confirmarSaidaChegadaAction, definirOrdemChegada
 import type { ResultadoPortaria } from '../actions';
 import { ROTULO_ESTADO_CHEGADA } from '@/lib/domain/portaria';
 import { quandoLegivel } from '@/lib/domain/quando';
-import { formatarCpfDigitado, formatarTelefoneDigitado } from '@/lib/validation/portaria';
-import { formatarCpf, formatarTelefone } from '@/lib/domain/portaria';
+import { formatarTelefoneDigitado } from '@/lib/validation/portaria';
+import { formatarTelefone } from '@/lib/domain/portaria';
 import type { ItemChegada } from '@/lib/services/chegada';
 
 const BADGE_CHEGADA = { AGUARDANDO_LIBERACAO: 'badge-muted', LIBERADA: 'badge-warn', RECEBIDA: 'badge-ok', SAIU: 'badge-info', CANCELADA: 'badge-muted' } as const;
@@ -29,7 +29,6 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
   const [v, setV] = useState({
     transportadora: item.transportadora ?? '',
     motoristaNome: item.motoristaNome ?? '',
-    motoristaCpf: formatarCpf(item.motoristaCpf),
     motoristaTelefone: formatarTelefone(item.motoristaTelefone),
     placaCarreta: item.placaCarreta ?? '',
     placaCarreta2: item.placaCarreta2 ?? '',
@@ -43,7 +42,7 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
   const [cargaDescarga, setCargaDescarga] = useState(item.cargaDescarga ?? false);
   const [destinoCarga, setDestinoCarga] = useState(item.destinoCarga ?? '');
   const set = (campo: keyof typeof v) => (e: { target: { value: string } }) =>
-    setV((atual) => ({ ...atual, [campo]: campo === 'motoristaCpf' ? formatarCpfDigitado(e.target.value) : campo === 'motoristaTelefone' ? formatarTelefoneDigitado(e.target.value) : String(campo).startsWith('placa') ? limparPlaca(e.target.value) : e.target.value }));
+    setV((atual) => ({ ...atual, [campo]: campo === 'motoristaTelefone' ? formatarTelefoneDigitado(e.target.value) : String(campo).startsWith('placa') ? limparPlaca(e.target.value) : e.target.value }));
 
   const rascunho = item.estado === 'AGUARDANDO_LIBERACAO';
   const chegou = item.estado === 'LIBERADA';
@@ -183,8 +182,7 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
             </button>
           )}
           <Secao titulo="Motorista">
-            {campo('motoristaCpf', 'CPF do motorista', { inputMode: 'numeric', maxLength: 14, placeholder: '000.000.000-00' })}
-            <BuscaMotorista cpf={v.motoristaCpf} excluirId={item.id} desabilitado={pendente || bloqueado} aoEscolher={(d) => setV((a) => ({ ...a, ...d }))} />
+            <BuscaMotorista telefone={v.motoristaTelefone} excluirId={item.id} desabilitado={pendente || bloqueado} aoEscolher={(d) => setV((a) => ({ ...a, ...d }))} />
             {campo('transportadora', 'Empresa (transportadora)')}
             {campo('motoristaNome', 'Motorista')}
             {campo('motoristaTelefone', 'Telefone do motorista', { inputMode: 'tel', maxLength: 16, placeholder: '(00) 00000-0000' })}

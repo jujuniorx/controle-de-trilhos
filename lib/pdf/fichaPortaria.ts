@@ -1,5 +1,5 @@
 import { PaginaPdf, A4, montarPdf, quebrarLinhas } from '@/lib/pdf/simples';
-import { formatarCpf, formatarTelefone } from '@/lib/domain/portaria';
+import { formatarTelefone } from '@/lib/domain/portaria';
 import { normalizarLocal } from '@/lib/domain/local';
 
 export interface FichaPortaria {
@@ -15,7 +15,6 @@ export interface FichaPortaria {
   materialPrevisto: string | null;
   transportadora: string | null;
   motoristaNome: string | null;
-  motoristaCpf: string | null;
   motoristaTelefone: string | null;
   placaCarreta: string | null;
   placaCavalo: string | null;
@@ -75,7 +74,6 @@ export function gerarFichaPortariaPdf(f: FichaPortaria, emitidoEm: Date = new Da
     ['Placa do cavalo', f.placaCavalo, true],
     ['Empresa (transportadora)', f.transportadora],
     ['Motorista', f.motoristaNome],
-    ['CPF do motorista', f.motoristaCpf ? formatarCpf(f.motoristaCpf) : null],
     ['Telefone do motorista', f.motoristaTelefone ? formatarTelefone(f.motoristaTelefone) : null],
     ['Capacidade de carga', f.capacidadeCarga != null ? `${f.capacidadeCarga.toLocaleString('pt-BR')} t` : null],
     ['Material', f.materialPrevisto],

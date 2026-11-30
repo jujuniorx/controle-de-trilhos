@@ -1,5 +1,5 @@
 /**
- * Portaria: a partir das viagens anteriores de um CPF (cargas e descargas), monta o que a tela mostra
+ * Portaria: a partir das viagens anteriores de um telefone (cargas e descargas), monta o que a tela mostra
  * para a Portaria escolher: os dados do motorista (o mais recente de cada campo) e os caminhões que ele
  * já usou, um por combinação de placas, do mais recente para o mais antigo.
  */
