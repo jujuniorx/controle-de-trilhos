@@ -1,0 +1,17 @@
+name: importar-geracao-plano-real
+on:
+  workflow_dispatch:
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx prisma generate
+      - name: importar plano e real por turma (ate 30/11/2026)
+        run: npx tsx scripts/importar-geracao-plano-real-2026.ts
