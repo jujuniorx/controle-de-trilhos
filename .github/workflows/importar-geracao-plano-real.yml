@@ -1,6 +1,8 @@
 name: importar-geracao-plano-real
 on:
   workflow_dispatch:
+  push:
+    branches: [ci-import-geracao]
 jobs:
   importar:
     runs-on: ubuntu-latest
