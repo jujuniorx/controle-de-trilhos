@@ -98,14 +98,17 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
     trilheirosDoPeriodo(periodo, data),
   ]);
   const escalaSalva = lerEscala(est.escala);
-  const escalaSemana = await montarEscalaDaSemana(est.semana);
-  const diasSemana = await estaleiroDiasDaSemana(est.semana);
-  const serraSemana = await composicoesDaSemana(est.semana);
-  const caminhoesSemana = await caminhoesDaSemana(est.semana);
-  const geracaoSemana = await geracaoDaSemana(est.semana);
-  const nomesEquipes = await nomesDasEquipes();
-  const trilheirosSemana = await trilheirosDaSemana(est.semana);
-  const observacoesSemana = await observacoesDoPeriodo(est.semana, somarDiasPagina(est.semana, 6));
+  // Consultas independentes rodam juntas: em banco remoto, uma a uma a página demora e pode estourar.
+  const [escalaSemana, diasSemana, serraSemana, caminhoesSemana, geracaoSemana, nomesEquipes, trilheirosSemana, observacoesSemana] = await Promise.all([
+    montarEscalaDaSemana(est.semana),
+    estaleiroDiasDaSemana(est.semana),
+    composicoesDaSemana(est.semana),
+    caminhoesDaSemana(est.semana),
+    geracaoDaSemana(est.semana),
+    nomesDasEquipes(),
+    trilheirosDaSemana(est.semana),
+    observacoesDoPeriodo(est.semana, somarDiasPagina(est.semana, 6)),
+  ]);
   // Padrão das observações: uma por item em cada dia (W61/W62, cada caminhão, cada líder, cada trilheiro).
   // Só o Estaleiro, que não tem itens, usa a observação do dia do setor. Texto antigo de setor continua visível até ser passado para o item.
   const temObservacaoAntiga = (chave: string) => Object.entries(observacoesSemana).some(([k, v]) => k.endsWith(`|${chave}`) && v.trim() !== '');
