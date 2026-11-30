@@ -64,7 +64,7 @@ export default async function ProducaoAdminPage({ searchParams }: { searchParams
     const ateIso = isoValido(params.ate) ?? hojeSP();
     const [inicio, fim] = deIso <= ateIso ? [deIso, ateIso] : [ateIso, deIso];
     const resumo = await resumoPeriodo(new Date(`${inicio}T00:00:00Z`), new Date(`${fim}T00:00:00Z`));
-    return <PeriodoProducao de={inicio} ate={fim} resumo={resumo} />;
+    return <PeriodoProducao de={inicio} ate={fim} resumo={resumo} hoje={hojeSP()} />;
   }
   const dataTexto = /^\d{4}-\d{2}-\d{2}$/.test(params.data ?? '') ? (params.data as string) : hojeSP();
   const data = new Date(`${dataTexto}T00:00:00Z`);

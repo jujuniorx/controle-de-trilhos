@@ -228,6 +228,8 @@ export interface DiaDoPeriodo {
   tlsFormados: number | null;
   paradaMin: number | null;
   soldadores: string | null;
+  /** Horas lançadas pela Produção (para as médias por hora e por motivo). */
+  linhas?: { hora: string; soldas: number; paradas: { minutos: number; descricao: string | null }[] }[];
 }
 
 export interface ResumoPeriodo {
@@ -265,6 +267,9 @@ export async function resumoPeriodo(de: Date, ate: Date): Promise<ResumoPeriodo>
       tlsFormados: d.tlsFormados,
       paradaMin: d.linhas.reduce((t, l) => t + paradasDaLinha(l.paradas).reduce((s, p) => s + p.minutos, 0), 0),
       soldadores: d.soldadores,
+      linhas: [...d.linhas]
+        .sort((a, b) => a.hora.localeCompare(b.hora))
+        .map((l) => ({ hora: l.hora, soldas: l.soldas, paradas: paradasDaLinha(l.paradas).map((p) => ({ minutos: p.minutos, descricao: p.descricao })) })),
     });
   }
   const dias = [...porDia.values()].sort((a, b) => (a.data < b.data ? -1 : 1));

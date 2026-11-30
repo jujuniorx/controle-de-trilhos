@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import type { ResumoPeriodo } from '@/lib/services/producao';
+import { MediasPeriodo } from '@/components/producao/MediasPeriodo';
+import { calcularMediasPeriodo } from '@/lib/producao/mediasPeriodo';
 
 function dataBr(iso: string): string {
   return iso.split('-').reverse().join('/');
@@ -13,7 +15,7 @@ function tempoDeParada(min: number | null): string {
 const naoRegistrado = '—';
 
 /** Soldas, TLS, cortes e paradas somados entre duas datas, com uma linha por dia com lançamento. */
-export function PeriodoProducao({ de, ate, resumo }: { de: string; ate: string; resumo: ResumoPeriodo }) {
+export function PeriodoProducao({ de, ate, resumo, hoje }: { de: string; ate: string; resumo: ResumoPeriodo; hoje: string }) {
   const comLancamento = resumo.dias.filter((d) => d.soldas > 0 || (d.tlsFormados ?? 0) > 0 || d.cortes > 0 || (d.paradaMin ?? 0) > 0);
   return (
     <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6">
@@ -54,6 +56,8 @@ export function PeriodoProducao({ de, ate, resumo }: { de: string; ate: string; 
           <p className="text-2xl font-semibold tabular-nums">{tempoDeParada(resumo.paradaMin)}</p>
         </div>
       </section>
+
+      <MediasPeriodo m={calcularMediasPeriodo(resumo.dias, hoje)} />
 
       <section className="space-y-3">
         <h2 className="section-title">Dia a dia</h2>
