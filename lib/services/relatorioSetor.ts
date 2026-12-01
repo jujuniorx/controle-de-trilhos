@@ -16,6 +16,9 @@ export const SETORES = [
 
 export type SetorSlug = (typeof SETORES)[number]['slug'];
 
+/** Primeiro dia em que o real da geração vem dos recebimentos do sistema (equipe por recebimento). */
+export const DATA_CORTE_REAL_SISTEMA = '2026-12-01';
+
 export const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 export const MESES_LONGOS = [
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
@@ -171,17 +174,56 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
         }
         return e;
       };
+      const porDiaPorChave = (chave: string) => {
+        let e = porDia.get(chave);
+        if (!e) {
+          e = { data: new Date(`${chave}T00:00:00Z`), valores: new Array(n * 2).fill(0) };
+          porDia.set(chave, e);
+        }
+        return e;
+      };
+      // A partir de DATA_CORTE_REAL_SISTEMA o real vem dos recebimentos do sistema (com equipe),
+      // e não mais da planilha da usina. Antes disso, continua a planilha.
+      const cortePorDia = (chave: string) => chave >= DATA_CORTE_REAL_SISTEMA;
       for (const l of linhas) {
         const e = dia(l.data);
         const k = TURMAS_GERACAO.findIndex((t) => t.codigo === l.turma);
         if (k >= 0) {
           e.valores[k] = Number(l.plano);
-          e.valores[n + k] += Number(l.realUsina);
+          if (!cortePorDia(l.data.toISOString().slice(0, 10))) e.valores[n + k] += Number(l.realUsina);
         }
       }
       for (const v of vendas) {
         const k = TURMAS_GERACAO.findIndex((t) => t.codigo === v.turma);
         if (k >= 0) dia(v.data).valores[n + k] += Number(v.metros);
+      }
+
+      // Recebimentos do sistema com equipe: metros de geração (trilho novo fica de fora).
+      const recebidos = await prisma.movimentacao.findMany({
+        where: {
+          tipo: 'RECEBIMENTO',
+          equipeGeracao: { not: null },
+          dataMovimentacao: {
+            gte: new Date(`${DATA_CORTE_REAL_SISTEMA}T00:00:00-03:00`),
+            lte: new Date(`${fim}T23:59:59-03:00`),
+          },
+        },
+        select: {
+          dataMovimentacao: true,
+          equipeGeracao: true,
+          grupos: { select: { metrosTotal: true, tipoMaterial: true } },
+        },
+      });
+      for (const r of recebidos) {
+        if (!r.dataMovimentacao || !r.equipeGeracao) continue;
+        const k = TURMAS_GERACAO.findIndex((t) => t.codigo === r.equipeGeracao);
+        if (k < 0) continue;
+        const chave = new Date(r.dataMovimentacao.getTime() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+        const metros = r.grupos
+          .filter((g) => g.tipoMaterial !== 'NOVO')
+          .reduce((soma, g) => soma + Number(g.metrosTotal ?? 0), 0);
+        const e = porDiaPorChave(chave);
+        if (e) e.valores[n + k] += metros;
       }
       return [...porDia.values()];
     },
