@@ -69,7 +69,7 @@ export function gerarFichaPortariaPdf(f: FichaPortaria, emitidoEm: Date = new Da
   y -= 8;
 
   const coluna = largura / 2 - 8;
-  const campos: Array<[string, string | null, boolean?]> = [
+  const todos: Array<[string, string | null, boolean?]> = [
     ['Placa da carreta', f.placaCarreta, true],
     ['Placa do cavalo', f.placaCavalo, true],
     ['Empresa (transportadora)', f.transportadora],
@@ -86,7 +86,8 @@ export function gerarFichaPortariaPdf(f: FichaPortaria, emitidoEm: Date = new Da
           ['Tipo de remetido', f.tipoRemetido ? (TIPO[f.tipoRemetido] ?? f.tipoRemetido) : null],
         ] as Array<[string, string | null]>)
       : []),
-  ].filter(([, valor]) => valor != null && valor.trim() !== '');
+  ];
+  const campos = todos.filter((c) => c[1] != null && c[1].trim() !== '');
 
   for (let i = 0; i < campos.length; i += 2) {
     const par = campos.slice(i, i + 2);
