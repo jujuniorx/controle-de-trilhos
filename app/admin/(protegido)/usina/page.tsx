@@ -13,7 +13,6 @@ import {
 import { PERFIS } from '@/lib/validation/recebimento';
 import { GeracaoSemana } from '@/components/usina/GeracaoSemana';
 import { BotaoApagarRegistro } from '@/components/usina/BotaoApagarRegistro';
-import { SeletorDia } from '@/components/usina/SeletorDia';
 import { IconeImprimir } from '@/components/icones/Icones';
 import { CabecalhoSemana } from '@/components/usina/CabecalhoSemana';
 import { br, somarDiasPagina } from '@/lib/usina/formatoData';
@@ -33,7 +32,6 @@ import { EscalaGrade } from '@/components/usina/EscalaGrade';
 import { lerEscala, diasDaSemana } from '@/lib/usina/escala';
 import { montarEscalaDaSemana, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, trilheirosDaSemana } from '@/lib/services/usina';
 import {
-  salvarEstoqueTlsAction,
   salvarManutencaoAction,
   salvarEscalaAction,
   salvarTrilheirosSemanaAction,
@@ -69,21 +67,6 @@ function Cartao({ rotulo, valor }: { rotulo: string; valor: string | number }) {
 }
 
 const NOME_DIA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
-// Lançamento de TLS: os novos primeiro, depois os reemprego, com os mesmos nomes do relatório.
-const ORDEM_LANCAMENTO_TLS = ['TR68_NOVO', 'UIC60_NOVO', 'TR68_REEMPREGO', 'UIC60_REEMPREGO'] as const;
-const MALHAS_LANCAMENTO_TLS = [
-  { chave: 'PAULISTA', rotulo: 'Malha Paulista' },
-  { chave: 'NORTE', rotulo: 'Malha Norte' },
-  { chave: 'FIPS', rotulo: 'FIPS' },
-] as const;
-const NOME_LANCAMENTO_TLS: Record<string, string> = {
-  TR68_NOVO: 'TR68 NOVO',
-  UIC60_NOVO: 'UIC60 NOVO',
-  TR68_REEMPREGO: 'TR68 REEMPREGO',
-  UIC60_REEMPREGO: 'UIC60 REEMPREGO',
-  GB60_REEMPREGO: 'GB 60 REEMPREGO',
-};
-
 export default async function UsinaPage({ searchParams }: { searchParams: Promise<{ periodo?: string; data?: string; setor?: string }> }) {
   const params = await searchParams;
   // Um setor por vez: o da aba escolhida (Estaleiro quando não vem nenhum).
@@ -207,42 +190,6 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
               </table>
             </div>
                       <ObservacoesDoSetor setor="estaleiro" dias={diasObservacao} obs={observacoesSemana} />
-          </FormularioUsina>
-        </div>
-
-        <div className="card space-y-3">
-          <p className="font-semibold">Estoque de TLS em {br(data)}</p>
-          <FormularioUsina acao={salvarEstoqueTlsAction}>
-            <SeletorDia valor={data} setor={setor} />
-            <div className="grid gap-4 md:grid-cols-2">
-              {[
-                { titulo: 'TLS', prefixo: 'malha', valores: est.malhasDoDia },
-                { titulo: 'Barras curtas', prefixo: 'curta', valores: est.barrasCurtasDoDia },
-              ].map((bloco) => (
-                <div key={bloco.prefixo} className="space-y-3">
-                  <p className="text-sm font-bold uppercase tracking-wide text-slate-500">{bloco.titulo}</p>
-                  {ORDEM_LANCAMENTO_TLS.map((t) => (
-                    <div key={t} className="space-y-2">
-                      <p className="text-sm font-semibold">{NOME_LANCAMENTO_TLS[t]}</p>
-                      <div className="grid grid-cols-3 gap-2">
-                        {MALHAS_LANCAMENTO_TLS.map((m) => (
-                          <div className="field" key={m.chave}>
-                            <label htmlFor={`${bloco.prefixo}_${t}_${m.chave}`}>{m.rotulo}</label>
-                            <input
-                              id={`${bloco.prefixo}_${t}_${m.chave}`}
-                              name={`${bloco.prefixo}_${t}_${m.chave}`}
-                              inputMode="numeric"
-                              defaultValue={bloco.valores[t]?.[m.chave] ?? ''}
-                              className="h-11"
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
           </FormularioUsina>
         </div>
 
