@@ -65,6 +65,7 @@ interface Dados {
   placaCarreta2: string;
   transportadora: string;
   responsavelPatio: string;
+  equipeGeracao?: 'ALECIO' | 'JEAN' | 'REGINALDO';
   /** Observação livre do Pátio. Rascunhos antigos não têm o campo. */
   observacao?: string;
 }
@@ -243,6 +244,7 @@ export function RecebimentoWizard({
     placaCarreta2: '',
     transportadora: '',
     responsavelPatio: '',
+    equipeGeracao: undefined,
     observacao: '',
   });
   const [mostrarCarreta2, setMostrarCarreta2] = useState(false);
@@ -357,7 +359,7 @@ export function RecebimentoWizard({
     setGrupos([]);
     setActiveGrupoId(null);
     setStep(1);
-    setDados({ data: '', dataCarregamento: '', numeroDocumento: '', origem: chegada?.origem ?? '', placaCavalo: chegada?.placaCavalo ?? '', placaCarreta: chegada?.placaCarreta ?? '', placaCarreta2: '', transportadora: chegada?.transportadora ?? '', responsavelPatio: '', observacao: '' });
+    setDados({ data: '', dataCarregamento: '', numeroDocumento: '', origem: chegada?.origem ?? '', placaCavalo: chegada?.placaCavalo ?? '', placaCarreta: chegada?.placaCarreta ?? '', placaCarreta2: '', transportadora: chegada?.transportadora ?? '', responsavelPatio: '', equipeGeracao: undefined, observacao: '' });
     setDataTocada(false);
   }
 
@@ -688,6 +690,16 @@ export function RecebimentoWizard({
             <input id="f-resp"
               aria-invalid={Boolean(errosDados.responsavelPatio)} className="h-11" value={dados.responsavelPatio} onChange={(e) => setDados({ ...dados, responsavelPatio: e.target.value })} />
             {errosDados.responsavelPatio && <p className="erro-campo" role="alert"><IconeAlerta size={18} aria-hidden="true" />{errosDados.responsavelPatio}</p>}
+          </div>
+          <div className="field">
+            <label htmlFor="f-equipe">Equipe da geração{grupos.some((g) => g.tipoMaterial !== 'NOVO') ? ' *' : ' (opcional)'}</label>
+            <select id="f-equipe" className="h-11" value={dados.equipeGeracao ?? ''} onChange={(e) => setDados({ ...dados, equipeGeracao: (e.target.value || undefined) as Dados['equipeGeracao'] })}>
+              <option value="">Escolha a equipe</option>
+              <option value="ALECIO">Alécio</option>
+              <option value="JEAN">Jean</option>
+              <option value="REGINALDO">Reginaldo</option>
+            </select>
+            <p className="text-sm">Obrigatória quando houver material que não é trilho novo.</p>
           </div>
           <div className="field">
           <label htmlFor="f-obs">Observação (opcional)</label>

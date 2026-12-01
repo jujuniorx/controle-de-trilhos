@@ -73,6 +73,8 @@ export const dadosCarregamentoSchema = z
     placaCarreta2: z.string().regex(PLACA_REGEX, MSG_PLACA_INVALIDA).optional(),
     transportadora: textoPadronizado(120).optional(),
     responsavelPatio: z.string().trim().min(3, 'Informe quem está preenchendo.'),
+    // Equipe da geração que trouxe a carga (obrigatória quando há material que não é trilho novo; ver recebimentoCaminhaoSchema).
+    equipeGeracao: z.enum(['ALECIO', 'JEAN', 'REGINALDO']).optional(),
     observacao: z.string().trim().max(500, 'Observação: no máximo 500 caracteres.').optional(),
   })
   .refine((d) => Boolean(d.placaCavalo) || Boolean(d.placaCarreta) || Boolean(d.placaCarreta2), {
@@ -146,13 +148,21 @@ export const grupoSchema = z.discriminatedUnion('tipoMaterial', [
   grupoSucataSchema,
 ]);
 
-export const recebimentoCaminhaoSchema = z.object({
-  clientId: z.string().uuid(),
-  // Quando o recebimento nasce de uma chegada cadastrada pela Portaria.
-  chegadaId: z.string().min(1).max(40).optional(),
-  dados: dadosCarregamentoSchema,
-  grupos: z.array(grupoSchema).min(1, 'Adicione ao menos um grupo antes de finalizar.'),
-});
+export const recebimentoCaminhaoSchema = z
+  .object({
+    clientId: z.string().uuid(),
+    // Quando o recebimento nasce de uma chegada cadastrada pela Portaria.
+    chegadaId: z.string().min(1).max(40).optional(),
+    dados: dadosCarregamentoSchema,
+    grupos: z.array(grupoSchema).min(1, 'Adicione ao menos um grupo antes de finalizar.'),
+  })
+  .superRefine((v, ctx) => {
+    // Trilho novo não vem da geração; qualquer outro material exige a equipe.
+    const temGeracao = v.grupos.some((g) => g.tipoMaterial !== 'NOVO');
+    if (temGeracao && !v.dados.equipeGeracao) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['dados', 'equipeGeracao'], message: 'Informe a equipe da geração.' });
+    }
+  });
 
 export type DadosCarregamentoInput = z.infer<typeof dadosCarregamentoSchema>;
 export type MedicaoInput = z.infer<typeof medicaoSchema>;
