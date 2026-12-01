@@ -7,7 +7,7 @@ import { BuscaMotorista } from '@/components/portaria/BuscaMotorista';
 import { ICONE_SETA_BAIXO } from '@/components/portaria/icones';
 import { apagarCarretaAction, confirmarSaidaAction, desfazerSaidaAction, registrarChegadaAction, salvarDadosAction, type ResultadoPortaria } from './actions';
 import { ROTULO_ESTADO } from '@/lib/domain/portaria';
-import { quandoLegivel } from '@/lib/domain/quando';
+import { quandoLegivel, rotuloChegada } from '@/lib/domain/quando';
 import type { ItemPortaria } from '@/lib/services/portaria';
 import { formatarTelefoneDigitado } from '@/lib/validation/portaria';
 import { formatarTelefone } from '@/lib/domain/portaria';
@@ -90,35 +90,32 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
     </div>
   );
 
-  const placas = [item.placaCavalo, item.placaCarreta, item.placaCarreta2].filter(Boolean).join(' / ');
   const listaOrigens = `origens-carga-${item.id}`;
 
+  const borda = item.estado === 'LIBERADA' ? 'border-2 border-ok' : item.estado === 'CHEGOU' ? 'border-2 border-warn' : '';
+
   return (
-    <section className="card space-y-4">
+    <section className={`card space-y-4 ${borda}`}>
       <button type="button" className="flex w-full items-start gap-3 text-left" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}>
         <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-primary/15 text-primary">{ICONE_CAMINHAO}</span>
-        <span className="min-w-0 flex-1">
-          <span className="block break-words font-semibold text-ink">
-            {item.ordemDia ? `Carreta nº ${item.ordemDia} · ` : ''}
-            {item.destino || 'Sem destino informado'}
+        <span className="min-w-0 flex-1 space-y-1">
+          {item.ordemDia ? <span className="block text-xs font-semibold uppercase tracking-wide text-warn">Carreta nº {item.ordemDia}</span> : null}
+          <span className="block break-words font-condensed text-xl font-bold uppercase tracking-wide text-ink">
+            {item.placaCarreta || 'Sem placa da carreta'}
+            {item.placaCavalo && <span className="text-ink-muted"> · cavalo {item.placaCavalo}</span>}
           </span>
-          <span className="block break-words text-sm text-ink">
-            {placas || 'Sem placa ainda'}
-            {item.motoristaNome ? ` · ${item.motoristaNome}` : ''}
+          <span className="block break-words text-lg font-bold uppercase tracking-wide text-ink">
+            {item.destino ? <>Vai para {item.destino}</> : <span className="text-warn">Destino não informado</span>}
           </span>
-          <span className="block text-sm text-ink-muted">
-            {TIPO_REMETIDO[item.remetidoDetalhe?.tipoRemetido ?? ''] ?? 'Tipo não informado'}
-            {item.reservaPedido ? ` · Reserva ${item.reservaPedido}` : ''}
-            {item.numeroDocumento ? ` · NF ${item.numeroDocumento}` : ''}
+          <span className="block break-words text-sm text-ink-muted">
+            {[item.motoristaNome, TIPO_REMETIDO[item.remetidoDetalhe?.tipoRemetido ?? ''] ?? 'Tipo não informado', item.reservaPedido ? `Reserva ${item.reservaPedido}` : '', item.numeroDocumento ? `NF ${item.numeroDocumento}` : '']
+              .filter(Boolean)
+              .join(' · ')}
           </span>
-          {item.chegadaPortariaEm && (
-            <span className="block text-xs text-ink-muted">
-              Chegou {quandoLegivel(item.chegadaPortariaEm)}
-              {item.saidaPortariaEm ? ` · saiu ${quandoLegivel(item.saidaPortariaEm)}` : ''}
-            </span>
-          )}
+          {item.saidaPortariaEm && <span className="block text-xs text-ink-muted">Saiu {quandoLegivel(item.saidaPortariaEm)}</span>}
         </span>
         <span className="flex flex-none flex-col items-end gap-2">
+          {item.chegadaPortariaEm && !item.saidaPortariaEm && <span className="badge badge-warn">{rotuloChegada(item.chegadaPortariaEm)}</span>}
           <span className={`badge ${BADGE[item.estado]}`}>{ROTULO_ESTADO[item.estado]}</span>
           <span className={`text-ink-muted transition-transform ${aberto ? 'rotate-180' : ''}`}>{ICONE_SETA_BAIXO(18)}</span>
         </span>
@@ -162,11 +159,14 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
           )}
           {/* Pátio: observação escrita na carreta, sempre visível antes dos campos. */}
           {item.observacao && <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn"><b>Pátio:</b> {item.observacao}</p>}
-          <Secao titulo="Motorista">
+          <div className="space-y-2 rounded-xl border-2 border-primary/40 bg-primary/5 p-3">
+            {campo('motoristaTelefone', 'Comece pelo telefone do motorista', { inputMode: 'tel', maxLength: 16, placeholder: '(00) 00000-0000' })}
+            <p className="text-xs text-ink-muted">Digite só o telefone. Se o motorista já veio antes, os dados dele e do caminhão aparecem para você escolher.</p>
             <BuscaMotorista telefone={v.motoristaTelefone} excluirId={item.id} desabilitado={pendente || saiu} aoEscolher={(d) => setV((a) => ({ ...a, ...d }))} />
+          </div>
+          <Secao titulo="Motorista">
             {campo('transportadora', 'Empresa (transportadora)')}
             {campo('motoristaNome', 'Motorista')}
-            {campo('motoristaTelefone', 'Telefone do motorista', { inputMode: 'tel', maxLength: 16, placeholder: '(00) 00000-0000' })}
           </Secao>
           <Secao titulo="Caminhão">
             {campo('placaCarreta', 'Placa da carreta', { maxLength: 7, placeholder: 'ABC1D23 ou CMG1234', placa: true })}

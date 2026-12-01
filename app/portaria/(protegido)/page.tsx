@@ -10,15 +10,20 @@ import { LembretesSaidaPortaria } from './LembretesSaidaPortaria';
 import { chavePublicaPush } from '@/lib/services/push';
 import { CartaoPortaria } from './CartaoPortaria';
 import { NovoEnvioPortaria } from './NovoEnvioPortaria';
+import { SecaoLista } from '@/components/portaria/SecaoLista';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PortariaPage() {
   const { nome } = await requirePortaria();
   const [itens, origens] = await Promise.all([listarPortaria(), listarOrigensUsadas()]);
-  // O que pede ação da Portaria primeiro: liberadas (confirmar saída), depois esperando a carreta chegar, depois o resto.
-  const ordem = { LIBERADA: 0, AGUARDANDO_CARRETA: 1, CHEGOU: 2, SAIU: 3 } as const;
-  itens.sort((a, b) => ordem[a.estado] - ordem[b.estado]);
+  // Dentro de cada seção, quem chegou primeiro aparece primeiro (igual ao Pátio). Já saíram: a saída mais recente primeiro.
+  const chegada = (c: (typeof itens)[number]) => (c.chegadaPortariaEm ?? c.createdAt).getTime();
+  const doEstado = (e: (typeof itens)[number]['estado']) => itens.filter((i) => i.estado === e).sort((a, b) => chegada(a) - chegada(b));
+  const liberadas = doEstado('LIBERADA');
+  const chegaram = doEstado('CHEGOU');
+  const esperandoLista = doEstado('AGUARDANDO_CARRETA');
+  const sairam = itens.filter((i) => i.estado === 'SAIU').sort((a, b) => (b.saidaPortariaEm?.getTime() ?? 0) - (a.saidaPortariaEm?.getTime() ?? 0));
   const esperando = itens.filter((i) => i.estado === 'AGUARDANDO_CARRETA').length;
   const aguardandoPatio = itens.filter((i) => i.estado === 'CHEGOU').length;
   const podemSair = itens.filter((i) => i.estado === 'LIBERADA').length;
@@ -74,10 +79,19 @@ export default async function PortariaPage() {
       {itens.length === 0 ? (
         <EstadoVazio titulo="Nenhuma carga em andamento" texto="Quando o Pátio cadastrar uma carga, ela aparece aqui." />
       ) : (
-        <div className="space-y-3">
-          {itens.map((item) => (
-            <CartaoPortaria key={item.id} item={item} origens={origens} />
-          ))}
+        <div className="space-y-6">
+          <SecaoLista titulo="Podem sair" cor="ok" quantidade={liberadas.length} explicacao="O Pátio já liberou. Quando a carreta passar pelo portão, abra o cartão e toque em “Saída confirmada”.">
+            {liberadas.map((item) => <CartaoPortaria key={item.id} item={item} origens={origens} />)}
+          </SecaoLista>
+          <SecaoLista titulo="Chegaram — aguardando o Pátio" cor="warn" quantidade={chegaram.length} explicacao="Na ordem de chegada. O Pátio vai carregar e liberar; você recebe um aviso quando puder sair.">
+            {chegaram.map((item) => <CartaoPortaria key={item.id} item={item} origens={origens} />)}
+          </SecaoLista>
+          <SecaoLista titulo="Esperando a carreta chegar" cor="info" quantidade={esperandoLista.length} explicacao="Cargas que o Pátio avisou. Quando a carreta chegar, abra o cartão, confira os dados e toque em “Registrar chegada”.">
+            {esperandoLista.map((item) => <CartaoPortaria key={item.id} item={item} origens={origens} />)}
+          </SecaoLista>
+          <SecaoLista titulo="Já saíram" cor="muted" quantidade={sairam.length} explicacao="Só para consulta. A saída mais recente aparece primeiro.">
+            {sairam.map((item) => <CartaoPortaria key={item.id} item={item} origens={origens} />)}
+          </SecaoLista>
         </div>
       )}
       <LembretesSaidaPortaria />

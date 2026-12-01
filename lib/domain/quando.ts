@@ -20,3 +20,10 @@ export function quandoLegivel(valor: Date | string | null | undefined, agora: Da
   const data = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: FUSO });
   return `${data} ${hora}`;
 }
+
+/** Selo de chegada no estilo do Pátio: "Chegou às 07:59" (hoje), "Chegou ontem 14:13" ou "Chegou 26/10 07:42". */
+export function rotuloChegada(valor: Date | string | null | undefined, agora: Date = new Date()): string {
+  const q = quandoLegivel(valor, agora);
+  if (!q) return '';
+  return q.startsWith('hoje ') ? `Chegou às ${q.slice(5)}` : `Chegou ${q}`;
+}

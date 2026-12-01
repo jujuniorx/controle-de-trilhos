@@ -103,15 +103,16 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
       )}
       <p className="font-semibold">Carreta que chegou sem aviso</p>
       <p className="text-sm text-ink-muted">Destino e uma placa são obrigatórios. O Pátio recebe o aviso na hora.</p>
+      <div className="space-y-2 rounded-xl border-2 border-primary/40 bg-primary/5 p-3">
+        {campo('motoristaTelefone', 'Comece pelo telefone do motorista', { placeholder: '(00) 00000-0000', maxLength: 16 })}
+        <p className="text-xs text-ink-muted">Digite só o telefone. Se o motorista já veio antes, os dados dele e do caminhão aparecem para você escolher.</p>
+        <BuscaMotorista telefone={valores.motoristaTelefone} desabilitado={pendente} aoEscolher={(d) => setValores((a) => ({ ...a, ...d }))} />
+      </div>
       {campo('destino', 'Carregar para (destino)', { obrigatorio: true })}
       {campo('origem', 'Local (de onde sai)', { lista: true })}
       {campo('materialPrevisto', 'Material')}
-      <BuscaMotorista telefone={valores.motoristaTelefone} desabilitado={pendente} aoEscolher={(d) => setValores((a) => ({ ...a, ...d }))} />
       {campo('transportadora', 'Empresa')}
-      <div className="grid grid-cols-2 gap-2">
-        {campo('motoristaNome', 'Motorista')}
-        {campo('motoristaTelefone', 'Telefone', { placeholder: '(00) 00000-0000', maxLength: 16 })}
-      </div>
+      {campo('motoristaNome', 'Motorista')}
       <div className="grid grid-cols-2 gap-2">
         {campo('placaCavalo', 'Placa do cavalo', { placeholder: 'ABC1D23 ou CMG1234', maxLength: 7 })}
         {campo('placaCarreta', 'Placa da carreta', { placeholder: 'ABC1D23 ou CMG1234', maxLength: 7 })}
