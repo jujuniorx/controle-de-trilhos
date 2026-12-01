@@ -470,6 +470,11 @@ export function RecebimentoWizard({
 
   async function finalizar() {
     setErroFinal('');
+    // Material que não é trilho novo vem da geração: a equipe é obrigatória antes de enviar.
+    if (grupos.some((g) => g.tipoMaterial !== 'NOVO') && !dados.equipeGeracao) {
+      setErroFinal('Informe a equipe da geração na etapa de dados. Ela é obrigatória quando há material que não é trilho novo.');
+      return;
+    }
     setEnviando(true);
     const payload = {
       clientId,
