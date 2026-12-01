@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CampoObservacao, Secao } from '@/components/portaria/Secao';
 import { BuscaMotorista } from '@/components/portaria/BuscaMotorista';
+import { BotaoCompartilharFicha, nomeFicha } from '@/components/portaria/BotaoCompartilharFicha';
 import { ICONE_RECEBIMENTOS, ICONE_SETA_BAIXO } from '@/components/portaria/icones';
 import { cancelarChegadaAction, confirmarSaidaChegadaAction, definirOrdemChegadaAction, desfazerSaidaChegadaAction, registrarChegadaAction, salvarChegadaAction } from './actions';
 import type { ResultadoPortaria } from '../actions';
@@ -244,12 +245,10 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
           {saiu && <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm text-ink-muted">Caminhão saiu. Só consulta.</p>}
 
 
-          <div className="grid grid-cols-2 gap-2">
-            <a href={`/portaria/pdf-chegada/${item.id}`} download className={`btn btn-ghost h-12 ${bloqueado || rascunho ? 'col-span-2' : ''}`} aria-label="Baixar PDF com os dados preenchidos">
-              Baixar PDF
-            </a>
+          <div className="space-y-2 rounded-xl border border-line p-3">
+            <BotaoCompartilharFicha url={`/portaria/ficha-chegada/${item.id}`} pdf={`/portaria/pdf-chegada/${item.id}`} nomeArquivo={nomeFicha(item.placaCarreta ?? item.placaCavalo)} />
+            {!rascunho && <p className="text-xs text-ink-muted">A ficha leva o que está <b>salvo</b>: toque em &ldquo;Salvar dados&rdquo; antes de compartilhar.</p>}
           </div>
-          {!rascunho && <p className="text-xs text-ink-muted">O PDF leva o que está <b>salvo</b>: toque em &ldquo;Salvar dados&rdquo; antes de baixar.</p>}
 
           {saiu && (
             <button type="button" className="btn btn-ghost h-12 w-full" disabled={pendente} onClick={() => executar(() => desfazerSaidaChegadaAction(item.id))}>

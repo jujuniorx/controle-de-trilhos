@@ -86,7 +86,7 @@ export function gerarFichaPortariaPdf(f: FichaPortaria, emitidoEm: Date = new Da
           ['Tipo de remetido', f.tipoRemetido ? (TIPO[f.tipoRemetido] ?? f.tipoRemetido) : null],
         ] as Array<[string, string | null]>)
       : []),
-  ];
+  ].filter(([, valor]) => valor != null && valor.trim() !== '');
 
   for (let i = 0; i < campos.length; i += 2) {
     const par = campos.slice(i, i + 2);

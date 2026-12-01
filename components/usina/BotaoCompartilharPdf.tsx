@@ -5,7 +5,7 @@
 import { useState } from 'react';
 
 /** Converte o SVG do relatorio em PNG, no navegador, na resolucao 2x (texto nitido no celular). */
-async function svgParaPng(blobSvg: Blob): Promise<Blob> {
+export async function svgParaPng(blobSvg: Blob): Promise<Blob> {
   const texto = await blobSvg.text();
   const medida = texto.match(/width="(\d+)" height="(\d+)"/);
   if (!medida) throw new Error('svg sem medidas');

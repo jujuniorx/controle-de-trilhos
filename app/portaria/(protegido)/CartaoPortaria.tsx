@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CampoObservacao, ICONE_CAMINHAO, Secao } from '@/components/portaria/Secao';
 import { BuscaMotorista } from '@/components/portaria/BuscaMotorista';
+import { BotaoCompartilharFicha, nomeFicha } from '@/components/portaria/BotaoCompartilharFicha';
 import { ICONE_SETA_BAIXO } from '@/components/portaria/icones';
 import { apagarCarretaAction, confirmarSaidaAction, desfazerSaidaAction, registrarChegadaAction, salvarDadosAction, type ResultadoPortaria } from './actions';
 import { ROTULO_ESTADO } from '@/lib/domain/portaria';
@@ -190,17 +191,17 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
           {saiu && <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm text-ink-muted">Carreta saiu. Só consulta.</p>}
 
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2">
             {!saiu && !chegou && (
               <button type="submit" className="btn btn-ghost h-12" disabled={pendente}>
                 Salvar dados
               </button>
             )}
-            <a href={`/portaria/pdf/${item.id}`} download className={`btn btn-ghost h-12 ${saiu ? 'col-span-2' : ''}`} aria-label="Baixar PDF com os dados preenchidos">
-              Baixar PDF
-            </a>
           </div>
-          <p className="text-xs text-ink-muted">O PDF leva o que está <b>salvo</b>: toque em &ldquo;Salvar dados&rdquo; antes de baixar.</p>
+          <div className="space-y-2 rounded-xl border border-line p-3">
+            <BotaoCompartilharFicha url={`/portaria/ficha/${item.id}`} pdf={`/portaria/pdf/${item.id}`} nomeArquivo={nomeFicha(item.placaCarreta ?? item.placaCavalo)} />
+            <p className="text-xs text-ink-muted">A ficha leva o que está <b>salvo</b>: toque em &ldquo;Salvar dados&rdquo; antes de compartilhar.</p>
+          </div>
 
           {saiu && (
             <button type="button" className="btn btn-ghost h-12 w-full" disabled={pendente} onClick={() => executar(() => desfazerSaidaAction(item.id))}>
