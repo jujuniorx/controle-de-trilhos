@@ -149,20 +149,41 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
       ...TURMAS_GERACAO.map((t) => ({ rotulo: `Real ${t.nome}`, casas: 1, unidade: 'm' })),
     ],
     coletar: async (inicio, fim) => {
-      const linhas = await prisma.planoRealTurma.findMany({
-        where: { data: faixa(inicio, fim) },
-        select: { data: true, turma: true, plano: true, realUsina: true },
-      });
+      // Real da equipe = medição da usina + venda direta do mesmo dia (venda direta não passa pelo pátio).
+      const [linhas, vendas] = await Promise.all([
+        prisma.planoRealTurma.findMany({
+          where: { data: faixa(inicio, fim) },
+          select: { data: true, turma: true, plano: true, realUsina: true },
+        }),
+        prisma.vendaDiretaGeracao.findMany({
+          where: { data: faixa(inicio, fim) },
+          select: { data: true, turma: true, metros: true },
+        }),
+      ]);
       const n = TURMAS_GERACAO.length;
-      return linhas.map((l) => {
-        const k = TURMAS_GERACAO.findIndex((t) => t.codigo === l.turma);
-        const valores = new Array(n * 2).fill(0);
-        if (k >= 0) {
-          valores[k] = Number(l.plano);
-          valores[n + k] = Number(l.realUsina);
+      const porDia = new Map<string, { data: Date; valores: number[] }>();
+      const dia = (data: Date) => {
+        const chave = data.toISOString().slice(0, 10);
+        let e = porDia.get(chave);
+        if (!e) {
+          e = { data, valores: new Array(n * 2).fill(0) };
+          porDia.set(chave, e);
         }
-        return { data: l.data, valores };
-      });
+        return e;
+      };
+      for (const l of linhas) {
+        const e = dia(l.data);
+        const k = TURMAS_GERACAO.findIndex((t) => t.codigo === l.turma);
+        if (k >= 0) {
+          e.valores[k] = Number(l.plano);
+          e.valores[n + k] += Number(l.realUsina);
+        }
+      }
+      for (const v of vendas) {
+        const k = TURMAS_GERACAO.findIndex((t) => t.codigo === v.turma);
+        if (k >= 0) dia(v.data).valores[n + k] += Number(v.metros);
+      }
+      return [...porDia.values()];
     },
   },
 

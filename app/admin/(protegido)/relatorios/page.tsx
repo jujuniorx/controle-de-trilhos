@@ -180,6 +180,9 @@ export default async function RelatoriosPage({
               {s.titulo}
             </Link>
           ))}
+          <Link href="/admin/relatorios/geracao/venda-direta" className="btn btn-ghost">
+            Geração: venda direta
+          </Link>
         </div>
       </section>
 

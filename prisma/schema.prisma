@@ -837,3 +837,17 @@ model EstoqueSapValor {
   responsavel  String
   atualizadoEm DateTime @updatedAt
 }
+
+// Venda direta de trilho da geração: medição que não passa pela entrada do pátio (ex.: "ficou no trecho").
+// Entra no real da equipe no dia, somada à medição da usina. Lançada só pelo admin.
+model VendaDiretaGeracao {
+  id           String       @id @default(cuid())
+  data         DateTime     @db.Date
+  turma        TurmaGeracao
+  metros       Decimal      @db.Decimal(12, 2)
+  observacao   String?
+  criadoEm     DateTime     @default(now())
+
+  @@index([data])
+  @@index([data, turma])
+}
