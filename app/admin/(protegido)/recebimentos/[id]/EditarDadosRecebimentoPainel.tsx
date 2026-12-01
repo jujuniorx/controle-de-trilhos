@@ -40,7 +40,10 @@ export function EditarDadosRecebimentoPainel({ movimentacaoId, inicial }: { movi
     setErro('');
     setSucesso(false);
     setEnviando(true);
-    const r = await editarDadosRecebimentoAction(movimentacaoId, dados);
+    const r = await editarDadosRecebimentoAction(movimentacaoId, {
+      ...dados,
+      equipeGeracao: dados.equipeGeracao === '' ? null : dados.equipeGeracao,
+    });
     setEnviando(false);
     if (!r.ok) {
       setErro(r.erro ?? 'Não foi possível salvar.');
