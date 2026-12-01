@@ -1,5 +1,6 @@
 import type { RelatorioSetor } from '@/lib/services/relatorioSetor';
 import { GraficoCaminhoes } from '@/components/relatorios/GraficoCaminhoes';
+import { GraficoGeracao } from '@/components/relatorios/GraficoGeracao';
 
 /** Imagem do relatório por setor: fundo claro, pensada para WhatsApp e impressão. */
 const LARGURA = 1200;
@@ -27,6 +28,7 @@ export function formatarNumero(valor: number, casas: number): string {
  */
 export function GraficoSetor({ r, id }: { r: RelatorioSetor; id: string }) {
   if (r.slug === 'caminhoes') return <GraficoCaminhoes r={r} id={id} />;
+  if (r.slug === 'geracao') return <GraficoGeracao r={r} id={id} />;
   const n = r.colunas.length;
   const empilhado = r.empilhar.length > 0;
   const cores = (idx: number) => {

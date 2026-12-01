@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db';
 import { METROS_POR_BARRA } from '@/lib/domain/informativo';
 import { buscarMovimentacoesRelatorio, pesoMovimentacao } from '@/lib/services/relatorio';
 import { CAMINHOES_ATIVOS } from '@/lib/services/usina';
+import { TURMAS_GERACAO } from '@/lib/domain/geracaoTurmas';
 
 /** Relatórios por setor: cada um sai como imagem (PNG) por ano inteiro ou por mês. */
 export const SETORES = [
@@ -142,16 +143,26 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
   },
 
   geracao: {
+    // 0-4: plano por turma; 5-9: real por turma (ordem de TURMAS_GERACAO).
     colunas: [
-      { rotulo: 'Plano', casas: 1, unidade: 'm' },
-      { rotulo: 'Real', casas: 1, unidade: 'm' },
+      ...TURMAS_GERACAO.map((t) => ({ rotulo: `Plano ${t.nome}`, casas: 1, unidade: 'm' })),
+      ...TURMAS_GERACAO.map((t) => ({ rotulo: `Real ${t.nome}`, casas: 1, unidade: 'm' })),
     ],
     coletar: async (inicio, fim) => {
       const linhas = await prisma.planoRealTurma.findMany({
         where: { data: faixa(inicio, fim) },
-        select: { data: true, plano: true, realUsina: true },
+        select: { data: true, turma: true, plano: true, realUsina: true },
       });
-      return linhas.map((l) => ({ data: l.data, valores: [Number(l.plano), Number(l.realUsina)] }));
+      const n = TURMAS_GERACAO.length;
+      return linhas.map((l) => {
+        const k = TURMAS_GERACAO.findIndex((t) => t.codigo === l.turma);
+        const valores = new Array(n * 2).fill(0);
+        if (k >= 0) {
+          valores[k] = Number(l.plano);
+          valores[n + k] = Number(l.realUsina);
+        }
+        return { data: l.data, valores };
+      });
     },
   },
 
