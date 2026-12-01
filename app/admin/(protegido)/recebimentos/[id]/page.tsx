@@ -152,6 +152,7 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
             placaCarreta: mov.placaCarreta ?? '',
             placaCarreta2: mov.placaCarreta2 ?? '',
             responsavelPatio: mov.responsavelPatio ?? '',
+            equipeGeracao: (mov.equipeGeracao ?? '') as '' | 'ALECIO' | 'JEAN' | 'REGINALDO',
             observacao: mov.observacao ?? '',
           }}
         />

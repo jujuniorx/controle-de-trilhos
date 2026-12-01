@@ -33,6 +33,7 @@ export const editarDadosRecebimentoSchema = z
     placaCarreta: placaOpcional,
     placaCarreta2: placaOpcional,
     responsavelPatio: z.string().trim().min(3, 'Informe quem está preenchendo.').max(80, 'Nome muito longo.'),
+    equipeGeracao: z.enum(['ALECIO', 'JEAN', 'REGINALDO']).nullable().optional(),
     observacao: textoOpcional(500, 'Observação: no máximo 500 caracteres.'),
   })
   .refine((d) => Boolean(d.placaCavalo) || Boolean(d.placaCarreta) || Boolean(d.placaCarreta2), {
