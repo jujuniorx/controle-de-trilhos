@@ -525,6 +525,11 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
         where: { trilheiro: t, data: { lte: dataRel }, descarregadas: { not: null } },
         orderBy: { data: 'desc' },
       });
+      // Local: o último dia com local preenchido até a data (independe de ter barras lançadas no dia).
+      const comLocal = await prisma.trilheiroDia.findFirst({
+        where: { trilheiro: t, data: { lte: dataRel }, local: { not: null } },
+        orderBy: { data: 'desc' },
+      });
       // A observação é a do próprio dia do relatório (não a do último dia com barras).
       const doDia = await prisma.trilheiroDia.findUnique({ where: { data_trilheiro: { data: dataRel, trilheiro: t } } });
       // Vários dias: observação de cada dia da faixa, com o dia na frente.
@@ -560,7 +565,7 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
           bo: null,
           partida: null,
           diasDesdePartida: null,
-          local: null,
+          local: comLocal?.local || null,
           observacao: varios ? obsFaixa : doDia?.observacao ?? null,
           total: 0,
           descarregadas: 0,
@@ -581,7 +586,7 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
         bo,
         partida,
         diasDesdePartida,
-        local: r.local ?? null,
+        local: comLocal?.local || null,
         observacao: varios ? obsFaixa : doDia?.observacao ?? null,
         total,
         descarregadas,
