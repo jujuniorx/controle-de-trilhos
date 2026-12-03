@@ -7,7 +7,7 @@ import { arredondar3 } from '@/lib/domain/regras';
 import { registrarHistorico } from '@/lib/services/historico';
 import { randomUUID } from 'node:crypto';
 import { MARCA_LABEL, type RecebimentoCaminhaoInput } from '@/lib/validation/recebimento';
-import { METROS_BARRA_VAGAO, type ChegadaVagaoInput } from '@/lib/validation/vagao';
+import { METROS_BARRA_VAGAO, type ChegadaVagaoInput, type ChecklistVagaoInput } from '@/lib/validation/vagao';
 
 /** Deriva o texto gravado em Grupo.fabricante a partir da marca fechada (ou do texto livre quando "OUTROS"). */
 function resolverFabricante(
@@ -256,6 +256,109 @@ export async function criarChegadaVagao(input: ChegadaVagaoInput): Promise<{ id:
 
   await registrarHistorico({ movimentacaoId: mov.id, usuarioNome: `${input.responsavelPatio} (pátio)`, acao: 'CRIACAO' });
   return { id: mov.id };
+}
+
+/**
+ * Checklist de descarregamento de vagões (a folha inteira do Pátio): grava o cabeçalho e um
+ * recebimento por vagão, cada linha virando um grupo LISA e/ou um grupo TALA (como a chegada de
+ * vagão avulsa). Tudo numa transação: ou a folha entra inteira, ou nada entra.
+ */
+export async function criarChecklistVagao(input: ChecklistVagaoInput): Promise<{ id: string; movimentacoes: string[] }> {
+  // Pesos calculados antes da transação (consultam os fatores no banco), um por perfil + metros.
+  type GrupoPlano = { perfil: ChecklistVagaoInput['cargas'][number]['vagoes'][number]['linhas'][number]['perfil']; fabricante: string | null; formaNovo: 'LISA' | 'TALA'; barras: number; metros: number; peso: number | null };
+  const planoVagoes: { carga: number; vagao: string; grupos: GrupoPlano[] }[] = [];
+  for (const [ci, carga] of input.cargas.entries()) {
+    for (const v of carga.vagoes) {
+      const grupos: GrupoPlano[] = [];
+      for (const l of v.linhas) {
+        const fabricante = l.marca === 'OUTROS' ? l.fabricanteOutro ?? null : MARCA_LABEL[l.marca];
+        for (const [formaNovo, barras] of [['LISA', l.lisa], ['TALA', l.tala]] as const) {
+          if (barras < 1) continue;
+          const metros = barras * METROS_BARRA_VAGAO;
+          grupos.push({ perfil: l.perfil, fabricante, formaNovo, barras, metros, peso: await calcularPesoEstimado(metros, l.perfil) });
+        }
+      }
+      planoVagoes.push({ carga: ci + 1, vagao: v.vagao, grupos });
+    }
+  }
+
+  const resultado = await prisma.$transaction(async (tx) => {
+    const checklist = await tx.checklistVagao.create({
+      data: {
+        data: new Date(`${input.data}T00:00:00Z`),
+        origem: input.origem,
+        responsavelPatio: input.responsavelPatio,
+        numeroDocumento: input.numeroDocumento ?? null,
+        observacao: input.observacao ?? null,
+      },
+    });
+    const ids: string[] = [];
+    for (const pv of planoVagoes) {
+      const mov = await tx.movimentacao.create({
+        data: {
+          clientId: randomUUID(),
+          tipo: 'RECEBIMENTO',
+          tipoDocumento: 'NF',
+          numeroDocumento: input.numeroDocumento ?? null,
+          tipoTransporte: 'VAGAO',
+          origem: `VAGÃO ${pv.vagao}`,
+          responsavelPatio: input.responsavelPatio,
+          observacao: input.observacao ?? null,
+          dataMovimentacao: new Date(`${input.data}T00:00:00`),
+          status: 'PENDENTE_CONFERENCIA',
+          checklistVagaoId: checklist.id,
+          cargaNumero: pv.carga,
+        },
+      });
+      for (const g of pv.grupos) {
+        const grupo = await tx.grupo.create({
+          data: {
+            clientId: randomUUID(),
+            movimentacaoId: mov.id,
+            perfil: g.perfil,
+            tipoMaterial: 'NOVO',
+            fabricante: g.fabricante,
+            formaNovo: g.formaNovo,
+            metrosTotal: g.metros,
+            pesoCalculado: g.peso,
+          },
+        });
+        // Medições de até 99 barras: é o limite das telas de edição.
+        const partes: number[] = [];
+        for (let resto = g.barras; resto > 0; resto -= 99) partes.push(Math.min(99, resto));
+        await tx.medicao.createMany({
+          data: partes.map((qtd) => ({
+            clientId: randomUUID(),
+            grupoId: grupo.id,
+            modo: 'QTD_COMPRIMENTO' as const,
+            quantidade: qtd,
+            comprimento: METROS_BARRA_VAGAO,
+            metros: qtd * METROS_BARRA_VAGAO,
+          })),
+        });
+      }
+      ids.push(mov.id);
+    }
+    return { id: checklist.id, movimentacoes: ids };
+  }, { timeout: 60_000, maxWait: 10_000 });
+
+  for (const id of resultado.movimentacoes) {
+    await registrarHistorico({ movimentacaoId: id, usuarioNome: `${input.responsavelPatio} (pátio)`, acao: 'CRIACAO' });
+  }
+  return resultado;
+}
+
+/** Folha do checklist com os vagões e as linhas, para a conferência ver como foi lançada. */
+export function buscarChecklistVagao(id: string) {
+  return prisma.checklistVagao.findUnique({
+    where: { id },
+    include: {
+      movimentacoes: {
+        orderBy: [{ cargaNumero: 'asc' }, { createdAt: 'asc' }],
+        include: { grupos: { include: { medicoes: true } } },
+      },
+    },
+  });
 }
 
 export function listarPendentesConferencia() {

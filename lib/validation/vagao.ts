@@ -34,3 +34,62 @@ export const chegadaVagaoSchema = z.object({
 });
 
 export type ChegadaVagaoInput = z.infer<typeof chegadaVagaoSchema>;
+
+/** Origens que aparecem na folha "Checklist de Descarregamento de Trilhos". */
+export const ORIGENS_VAGAO = ['ZSO', 'LSE'] as const;
+
+const qtdBarras = z.number({ message: 'Informe o número de barras.' }).int('Número de barras inteiro.').min(0).max(999);
+
+/** Uma linha do vagão no checklist: perfil + marca, com lisas e talas lado a lado (como na folha). */
+const linhaChecklistSchema = z
+  .object({
+    perfil: z.enum(PERFIS, { message: 'Escolha o perfil.' }),
+    marca: z.enum(MARCAS, { message: 'Escolha a marca.' }),
+    fabricanteOutro: z.string().trim().max(120).optional(),
+    lisa: qtdBarras,
+    tala: qtdBarras,
+  })
+  .refine((l) => l.marca !== 'OUTROS' || Boolean(l.fabricanteOutro), {
+    message: 'Informe o nome do fabricante quando a marca for "Outros".',
+    path: ['fabricanteOutro'],
+  })
+  .refine((l) => l.lisa + l.tala >= 1, { message: 'Informe as barras lisas ou as talas da linha.', path: ['lisa'] });
+
+const vagaoChecklistSchema = z.object({
+  vagao: z
+    .string()
+    .trim()
+    .min(1, 'Informe a placa do vagão.')
+    .max(60)
+    .transform((v) => v.replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR')),
+  linhas: z.array(linhaChecklistSchema).min(1, 'Adicione ao menos uma linha no vagão.'),
+});
+
+const cargaChecklistSchema = z.object({
+  vagoes: z.array(vagaoChecklistSchema).min(1, 'Adicione ao menos um vagão na carga.'),
+});
+
+/** Checklist do Pátio: uma folha com várias cargas, cada carga com vários vagões e cada vagão com várias linhas. */
+export const checklistVagaoSchema = z
+  .object({
+    data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data.'),
+    origem: z.enum(ORIGENS_VAGAO, { message: 'Escolha a origem (ZSO ou LSE).' }),
+    numeroDocumento: nfOpcional,
+    responsavelPatio: z.string().trim().min(3, 'Informe quem está preenchendo.'),
+    observacao: z.string().trim().max(500).optional(),
+    cargas: z.array(cargaChecklistSchema).min(1, 'Adicione ao menos uma carga.').max(20),
+  })
+  .superRefine((v, ctx) => {
+    // A mesma placa duas vezes na folha quase sempre é erro de digitação.
+    const vistas = new Set<string>();
+    v.cargas.forEach((c, ci) =>
+      c.vagoes.forEach((vg, vi) => {
+        if (vistas.has(vg.vagao)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cargas', ci, 'vagoes', vi, 'vagao'], message: `O vagão ${vg.vagao} aparece duas vezes.` });
+        }
+        vistas.add(vg.vagao);
+      }),
+    );
+  });
+
+export type ChecklistVagaoInput = z.infer<typeof checklistVagaoSchema>;

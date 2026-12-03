@@ -88,7 +88,18 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
             <h3 className="kv-secao-titulo">{mov.tipoTransporte === 'VAGAO' ? 'Vagão' : 'Caminhão'}</h3>
             <dl className="kv-grid">
               {mov.tipoTransporte === 'VAGAO' ? (
-                <div className="kv-item"><div className="kv-label">Vagão</div><div className="kv-val font-mono">{mov.origem?.replace(/^VAGÃO\s*/, '') || '—'}</div></div>
+                <>
+                  <div className="kv-item"><div className="kv-label">Vagão</div><div className="kv-val font-mono">{mov.origem?.replace(/^VAGÃO\s*/, '') || '—'}</div></div>
+                  {mov.checklistVagaoId && (
+                    <div className="kv-item">
+                      <div className="kv-label">Checklist</div>
+                      <div className="kv-val">
+                        {mov.cargaNumero ? `${mov.cargaNumero}ª carga · ` : ''}
+                        <Link href={`/admin/vagoes/checklist/${mov.checklistVagaoId}`} className="underline underline-offset-2">Ver checklist completo</Link>
+                      </div>
+                    </div>
+                  )}
+                </>
               ) : (
                 <>
                   <div className="kv-item"><div className="kv-label">Cavalo</div><div className="kv-val font-mono">{mov.placaCavalo ?? '—'}</div></div>

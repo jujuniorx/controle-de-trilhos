@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chegadaVagaoSchema } from '@/lib/validation/vagao';
+import { chegadaVagaoSchema, checklistVagaoSchema } from '@/lib/validation/vagao';
 
 function valido(linhas: unknown[] = [{ perfil: 'TR68', marca: 'PANGANG', formaNovo: 'LISA', barras: 36 }]) {
   return { data: '2026-11-26', vagao: 'GDT 123456-7', responsavelPatio: 'Rafael Bley', linhas };
@@ -30,5 +30,43 @@ describe('chegadaVagaoSchema', () => {
 
   it('marca Outros exige o nome do fabricante', () => {
     expect(chegadaVagaoSchema.safeParse(valido([{ perfil: 'TR60', marca: 'OUTROS', formaNovo: 'LISA', barras: 2 }])).success).toBe(false);
+  });
+});
+
+
+function folha(cargas: unknown[] = [{ vagoes: [{ vagao: 'per-355073-7', linhas: [{ perfil: 'TR68', marca: 'NIPPON', lisa: 20, tala: 0 }] }] }]) {
+  return { data: '2026-11-30', origem: 'ZSO', responsavelPatio: 'Rafael R. M.', cargas };
+}
+
+describe('checklistVagaoSchema', () => {
+  it('aceita uma folha com uma carga, um vagão e uma linha', () => {
+    const r = checklistVagaoSchema.safeParse(folha());
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.cargas[0].vagoes[0].vagao).toBe('PER-355073-7');
+  });
+
+  it('aceita linha só com talas', () => {
+    const r = checklistVagaoSchema.safeParse(folha([{ vagoes: [{ vagao: 'PER-1', linhas: [{ perfil: 'TR60', marca: 'EVRAZ', lisa: 0, tala: 4 }] }] }]));
+    expect(r.success).toBe(true);
+  });
+
+  it('rejeita linha sem lisa e sem tala', () => {
+    const r = checklistVagaoSchema.safeParse(folha([{ vagoes: [{ vagao: 'PER-1', linhas: [{ perfil: 'TR60', marca: 'EVRAZ', lisa: 0, tala: 0 }] }] }]));
+    expect(r.success).toBe(false);
+  });
+
+  it('rejeita origem fora de ZSO e LSE', () => {
+    expect(checklistVagaoSchema.safeParse({ ...folha(), origem: 'ZEV' }).success).toBe(false);
+  });
+
+  it('rejeita a mesma placa em duas cargas', () => {
+    const linha = { perfil: 'TR68', marca: 'NIPPON', lisa: 10, tala: 0 };
+    const r = checklistVagaoSchema.safeParse(folha([{ vagoes: [{ vagao: 'PER-1', linhas: [linha] }] }, { vagoes: [{ vagao: 'per-1', linhas: [linha] }] }]));
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues.map((i) => i.message)).toContain('O vagão PER-1 aparece duas vezes.');
+  });
+
+  it('rejeita carga sem vagão', () => {
+    expect(checklistVagaoSchema.safeParse(folha([{ vagoes: [] }])).success).toBe(false);
   });
 });

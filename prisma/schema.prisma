@@ -200,11 +200,30 @@ model Movimentacao {
   // Desligado: o remetido fica registrado, mas não mexe no estoque de trilhos (já estava na planilha).
   movimentaEstoque Boolean       @default(true)
 
+  // Chegada de vagão lançada pelo checklist do Pátio: de qual folha veio e em qual carga estava.
+  checklistVagaoId String?
+  checklistVagao   ChecklistVagao? @relation(fields: [checklistVagaoId], references: [id])
+  cargaNumero      Int?
+
   remetidoDetalhe RemetidoDetalhe?
   grupos          Grupo[]
   anexos          Anexo[]
   historico       HistoricoAlteracao[]
   vagoes          VagaoRemetido[]
+
+  @@index([checklistVagaoId])
+}
+
+// Cabeçalho do "Checklist de Descarregamento de Trilhos" do Pátio. Cada vagão da folha é uma Movimentacao.
+model ChecklistVagao {
+  id               String         @id @default(cuid())
+  data             DateTime       @db.Date
+  origem           String // ZSO ou LSE
+  responsavelPatio String
+  numeroDocumento  String?
+  observacao       String?
+  criadoEm         DateTime       @default(now())
+  movimentacoes    Movimentacao[]
 }
 
 // Vagões de um remetido de vagão (como no B.O.): série, número e pesos em toneladas.

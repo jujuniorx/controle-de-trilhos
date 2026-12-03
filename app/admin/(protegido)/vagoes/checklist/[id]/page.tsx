@@ -1,0 +1,121 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { requireAdmin } from '@/lib/services/requireAdmin';
+import { buscarChecklistVagao } from '@/lib/services/movimentacao';
+import { METROS_BARRA_VAGAO } from '@/lib/validation/vagao';
+
+export const dynamic = 'force-dynamic';
+
+const fmt = (n: number) => n.toLocaleString('pt-BR');
+
+/** Barras de um grupo: soma das medições (cada medição é quantidade x 24 m). */
+function barrasDoGrupo(g: { medicoes: { quantidade: number | null }[] }): number {
+  return g.medicoes.reduce((a, m) => a + (m.quantidade ?? 0), 0);
+}
+
+/** A folha do checklist de descarregamento, do jeito que o Pátio lançou: carga, vagão, perfil, marca, lisa e tala. */
+export default async function ChecklistVagaoPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
+  const { id } = await params;
+  const checklist = await buscarChecklistVagao(id);
+  if (!checklist) notFound();
+
+  // Linhas da folha: por vagão, junta LISA e TALA do mesmo perfil + marca numa linha só.
+  type LinhaFolha = { perfil: string; marca: string; lisa: number; tala: number };
+  const vagoes = checklist.movimentacoes.map((m) => {
+    const linhas = new Map<string, LinhaFolha>();
+    for (const g of m.grupos) {
+      const marca = g.fabricante ?? '—';
+      const chave = `${g.perfil}|${marca}`;
+      const l = linhas.get(chave) ?? { perfil: g.perfil, marca, lisa: 0, tala: 0 };
+      if (g.formaNovo === 'TALA') l.tala += barrasDoGrupo(g);
+      else l.lisa += barrasDoGrupo(g);
+      linhas.set(chave, l);
+    }
+    return { id: m.id, carga: m.cargaNumero ?? 0, placa: m.origem?.replace(/^VAGÃO\s*/, '') ?? '—', status: m.status, linhas: [...linhas.values()] };
+  });
+  const cargas = [...new Set<number>(vagoes.map((v) => v.carga))].sort((a, b) => a - b);
+  const totalLisa = vagoes.reduce((a, v) => a + v.linhas.reduce((b, l) => b + l.lisa, 0), 0);
+  const totalTala = vagoes.reduce((a, v) => a + v.linhas.reduce((b, l) => b + l.tala, 0), 0);
+  const data = checklist.data.toISOString().slice(0, 10).split('-').reverse().join('/');
+
+  return (
+    <main className="mx-auto w-full max-w-5xl space-y-6">
+      <div>
+        <Link href="/admin/pendencias" className="back-link">← Voltar à lista</Link>
+        <div className="page-header mt-1 !mb-0">
+          <div>
+            <h1 className="page-title">Checklist de descarregamento</h1>
+            <p className="page-sub">
+              {data} · Origem {checklist.origem} · {checklist.responsavelPatio}
+              {checklist.numeroDocumento ? ` · NF ${checklist.numeroDocumento}` : ''}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <section className="card chk-folha">
+        <table>
+          <thead>
+            <tr>
+              <th>Carga</th>
+              <th>Vagão</th>
+              <th>Perfil</th>
+              <th>Marca</th>
+              <th className="n">Lisa</th>
+              <th className="n">Tala</th>
+              <th className="n">Metros</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {cargas.map((carga) => {
+              const daCarga = vagoes.filter((v) => v.carga === carga);
+              const linhasCarga = daCarga.reduce((a, v) => a + Math.max(1, v.linhas.length), 0);
+              let primeira = true;
+              return daCarga.map((v, vi) => {
+                const linhas = v.linhas.length > 0 ? v.linhas : [{ perfil: '—', marca: '—', lisa: 0, tala: 0 }];
+                return linhas.map((l, li) => {
+                  const celulaCarga = primeira ? (
+                    <td className="chk-folha-carga" rowSpan={linhasCarga}>{carga ? `${carga}ª carga` : '—'}</td>
+                  ) : null;
+                  primeira = false;
+                  const fimVagao = li === linhas.length - 1;
+                  return (
+                    <tr key={`${v.id}-${li}`} className={fimVagao && vi === daCarga.length - 1 ? 'fim-carga' : undefined}>
+                      {celulaCarga}
+                      <td>{li === 0 ? <span className="chk-placa">{v.placa}</span> : null}</td>
+                      <td>{l.perfil}</td>
+                      <td>{l.marca}</td>
+                      <td className="n">{fmt(l.lisa)}</td>
+                      <td className="n">{fmt(l.tala)}</td>
+                      <td className="n">{fmt((l.lisa + l.tala) * METROS_BARRA_VAGAO)}</td>
+                      <td className="text-right">
+                        {li === 0 && (
+                          <Link href={`/admin/recebimentos/${v.id}`} className="btn btn-ghost btn-sm">
+                            {v.status === 'CONFERIDO' ? 'Conferido' : 'Conferir'}
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                });
+              });
+            })}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={4}>Total · {cargas.length} {cargas.length === 1 ? 'carga' : 'cargas'} · {vagoes.length} {vagoes.length === 1 ? 'vagão' : 'vagões'}</td>
+              <td className="n">{fmt(totalLisa)}</td>
+              <td className="n">{fmt(totalTala)}</td>
+              <td className="n">{fmt((totalLisa + totalTala) * METROS_BARRA_VAGAO)}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
+
+      {checklist.observacao && <p className="text-sm text-ink-muted">Observação do Pátio: {checklist.observacao}</p>}
+    </main>
+  );
+}
