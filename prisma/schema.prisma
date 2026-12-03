@@ -200,7 +200,8 @@ model Movimentacao {
   // Desligado: o remetido fica registrado, mas não mexe no estoque de trilhos (já estava na planilha).
   movimentaEstoque Boolean       @default(true)
 
-  // Chegada de vagão lançada pelo checklist do Pátio: de qual folha veio e em qual carga estava.
+  // Chegada de vagão lançada pelo checklist do Pátio: de qual folha veio. (cargaNumero ficou dos
+  // primeiros lançamentos, quando cada carga era um recebimento; hoje a carga fica no Grupo.)
   checklistVagaoId String?
   checklistVagao   ChecklistVagao? @relation(fields: [checklistVagaoId], references: [id])
   cargaNumero      Int?
@@ -214,7 +215,8 @@ model Movimentacao {
   @@index([checklistVagaoId])
 }
 
-// Cabeçalho do "Checklist de Descarregamento de Trilhos" do Pátio. Cada vagão da folha é uma Movimentacao.
+// Cabeçalho do "Checklist de Descarregamento de Trilhos" do Pátio. A folha inteira é um recebimento só;
+// cada carga (dois vagões) fica marcada nos grupos.
 model ChecklistVagao {
   id               String         @id @default(cuid())
   data             DateTime       @db.Date
@@ -265,6 +267,9 @@ model Grupo {
   formaNovo      FormaNovo?
   // Remetido de vagão: o grupo é de TLS (barras longas de 312 m); a medição guarda a quantidade de TLS.
   tls            Boolean                 @default(false)
+  // Checklist de vagões: em qual carga da folha o grupo veio e os dois vagões dela ("PER-1 / PER-2").
+  cargaNumero    Int?
+  cargaVagoes    String?
 
   medicoes Medicao[]
   anexos   Anexo[]

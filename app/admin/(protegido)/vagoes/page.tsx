@@ -6,6 +6,7 @@ import { pecasDoGrupo } from '@/lib/domain/regras';
 import { nfsEmTexto } from '@/lib/nf';
 import { hojeSP } from '@/lib/services/relatorioSetor';
 import { IconeMais } from '@/components/icones/Icones';
+import { cargasDosGrupos } from '@/lib/domain/checklistVagao';
 
 type Aba = 'remetidos' | 'recebidos';
 
@@ -24,8 +25,16 @@ function rotuloMes(ym: string): string {
   return `${MESES[m - 1] ?? ''} de ${a}`;
 }
 const placaDe = (m: ItemListaVagao) => (m.origem ?? '').replace(/^VAGÃO\s*/i, '') || '—';
-/** Recebimento do checklist guarda os dois vagões da carga juntos ("PER-1 / PER-2"). */
-const qtdVagoesDe = (m: ItemListaVagao) => placaDe(m).split(' / ').filter((p) => p && p !== '—').length || 1;
+/**
+ * Cargas de um recebimento de vagão do checklist. Hoje a folha é um recebimento só e a carga fica no
+ * grupo; nos primeiros lançamentos cada carga era um recebimento ("PER-1 / PER-2" na origem).
+ */
+function cargasDe(m: ItemListaVagao): { numero: number; vagoes: string[]; barras: number }[] {
+  const doGrupo = cargasDosGrupos(m.grupos);
+  if (doGrupo.length > 0) return doGrupo.map((c) => ({ numero: c.numero, vagoes: c.vagoes, barras: c.grupos.reduce((t, g) => t + pecasDoGrupo(g.medicoes), 0) }));
+  return [{ numero: m.cargaNumero ?? 0, vagoes: placaDe(m).split(' / ').filter((p) => p && p !== '—'), barras: barrasDe(m) }];
+}
+const qtdVagoesDe = (m: ItemListaVagao) => cargasDe(m).reduce((t, c) => t + c.vagoes.length, 0) || 1;
 const barrasDe = (m: ItemListaVagao) => m.grupos.reduce((t, g) => t + pecasDoGrupo(g.medicoes), 0);
 const metrosDe = (m: ItemListaVagao) => m.grupos.reduce((t, g) => t + Number(g.metrosTotal), 0);
 
@@ -171,9 +180,13 @@ export default async function VagoesPage({ searchParams }: { searchParams: Promi
           {itens.length === 0 && <p className="card text-sm text-ink-muted">Nenhum vagão recebido {textoPeriodo}.</p>}
 
           {[...folhas.values()].map((f) => {
+            // A folha é um recebimento só; os lançamentos antigos tinham um recebimento por carga.
             const conferidos = f.vagoes.filter((v) => v.status === 'CONFERIDO').length;
-            const cargas = new Set(f.vagoes.map((v) => v.cargaNumero ?? 0)).size;
-            const nVagoes = f.vagoes.reduce((t, v) => t + qtdVagoesDe(v), 0);
+            const tudoConferido = conferidos === f.vagoes.length;
+            const cargasFolha = f.vagoes
+              .flatMap((v) => cargasDe(v).map((c) => ({ ...c, recebimento: v })))
+              .sort((a, b) => a.numero - b.numero);
+            const nVagoes = cargasFolha.reduce((t, c) => t + c.vagoes.length, 0);
             const barras = f.vagoes.reduce((t, v) => t + barrasDe(v), 0);
             const metros = f.vagoes.reduce((t, v) => t + metrosDe(v), 0);
             return (
@@ -182,20 +195,22 @@ export default async function VagoesPage({ searchParams }: { searchParams: Promi
                   <span className="vg-trilheiro">{f.origem}</span>
                   <div className="vg-cartao-meta">
                     <span>Checklist de {fmtData(f.data)}</span>
-                    <span>{cargas} {cargas === 1 ? 'carga' : 'cargas'} · {nVagoes} {nVagoes === 1 ? 'vagão' : 'vagões'}</span>
+                    <span>{cargasFolha.length} {cargasFolha.length === 1 ? 'carga' : 'cargas'} · {nVagoes} {nVagoes === 1 ? 'vagão' : 'vagões'}</span>
                     <span>{fmt(barras)} barras · {fmt(Math.round(metros))} m</span>
                     <span>{f.responsavel}</span>
                   </div>
                   <Link href={`/admin/vagoes/checklist/${f.id}`} className="btn btn-ghost btn-sm vg-ver">Ver checklist</Link>
                 </div>
                 <p className="vg-estoque">
-                  <span className={`badge ${conferidos === f.vagoes.length ? 'badge-ok' : 'badge-warn'}`}>{conferidos} de {f.vagoes.length} {f.vagoes.length === 1 ? 'carga conferida' : 'cargas conferidas'}</span>
+                  <span className={`badge ${tudoConferido ? 'badge-ok' : 'badge-warn'}`}>
+                    {f.vagoes.length === 1 ? (tudoConferido ? 'Conferido' : 'A conferir') : `${conferidos} de ${f.vagoes.length} cargas conferidas`}
+                  </span>
                 </p>
                 <ul className="vg-tags" aria-label="Cargas da folha">
-                  {[...f.vagoes].sort((a, b) => (a.cargaNumero ?? 0) - (b.cargaNumero ?? 0)).map((v) => (
-                    <li key={v.id}>
-                      <Link href={`/admin/recebimentos/${v.id}`} className={`vg-tag vg-placa${v.status === 'CONFERIDO' ? ' ok' : ''}`} title={v.status === 'CONFERIDO' ? 'Conferido' : 'A conferir'}>
-                        {v.cargaNumero ? <span>{v.cargaNumero}ª</span> : null} <span className="font-mono">{placaDe(v)}</span> <span>{fmt(barrasDe(v))} barras</span>
+                  {cargasFolha.map((c) => (
+                    <li key={`${c.recebimento.id}-${c.numero}`}>
+                      <Link href={`/admin/recebimentos/${c.recebimento.id}`} className={`vg-tag vg-placa${c.recebimento.status === 'CONFERIDO' ? ' ok' : ''}`} title={c.recebimento.status === 'CONFERIDO' ? 'Conferido' : 'A conferir'}>
+                        {c.numero ? <span>{c.numero}ª</span> : null} <span className="font-mono">{c.vagoes.join(' / ') || '—'}</span> <span>{fmt(c.barras)} barras</span>
                       </Link>
                     </li>
                   ))}

@@ -2620,6 +2620,9 @@ html[data-intro][data-cena="recua"] .setor-tile { animation: sobe-fade .6s ease-
 .chk-carga-fechada-info { display: grid; gap: 6px; }
 .chk-placas { display: flex; flex-wrap: wrap; gap: 6px; }
 .chk-placa { font-family: var(--font-mono, ui-monospace), Consolas, monospace; font-size: .85rem; padding: 3px 8px; border-radius: 8px; background: var(--surface-3); color: var(--ink); white-space: nowrap; }
+.chk-cargas-lista { display: grid; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; }
+.chk-cargas-lista li { display: flex; align-items: center; gap: 10px; }
+.chk-cargas-num { min-width: 2.2em; font-weight: 600; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .chk-vagao { display: grid; gap: 12px; padding: 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-2); }
 .chk-vagao-cab { display: grid; grid-template-columns: minmax(0, 300px) 1fr auto; gap: 12px; align-items: end; }
 .chk-vagao-tot { justify-self: end; padding-bottom: 12px; font-size: .9rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }

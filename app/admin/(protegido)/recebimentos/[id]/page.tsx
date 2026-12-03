@@ -18,6 +18,7 @@ import { HistoricoMovimentacao } from '@/components/admin/HistoricoMovimentacao'
 import { informarNumeroDocumentoRecebimentoAction } from './actions';
 import { EditarDadosRecebimentoPainel } from './EditarDadosRecebimentoPainel';
 import { ConverterTipoPainel } from '@/components/admin/ConverterTipoPainel';
+import { cargasDosGrupos } from '@/lib/domain/checklistVagao';
 
 function fmtData(d: Date | null): string {
   return d ? d.toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '—';
@@ -33,6 +34,7 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
   const { id } = await params;
   const mov = await buscarMovimentacaoDetalhe(id);
   if (!mov) notFound();
+  const cargasChecklist = cargasDosGrupos(mov.grupos);
 
   const resumo = resumoPeso(mov);
   // Dados da Portaria (se o caminhão passou por ela); nunca derruba a tela.
@@ -90,13 +92,29 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
             <dl className="kv-grid">
               {mov.tipoTransporte === 'VAGAO' ? (
                 <>
-                  <div className="kv-item"><div className="kv-label">{mov.origem?.includes(' / ') ? 'Vagões' : 'Vagão'}</div><div className="kv-val font-mono">{mov.origem?.replace(/^VAGÃO\s*/, '') || '—'}</div></div>
+                  {cargasChecklist.length > 0 ? (
+                    <div className="kv-item sm:col-span-2">
+                      <div className="kv-label">Cargas ({cargasChecklist.length}) · {cargasChecklist.reduce((t, c) => t + c.vagoes.length, 0)} vagões</div>
+                      <div className="kv-val">
+                        <ul className="chk-cargas-lista">
+                          {cargasChecklist.map((c) => (
+                            <li key={c.numero}>
+                              <span className="chk-cargas-num">{c.numero}ª</span>
+                              <span className="chk-placas">{c.vagoes.map((p) => <span key={p} className="chk-placa">{p}</span>)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="kv-item"><div className="kv-label">{mov.origem?.includes(' / ') ? 'Vagões' : 'Vagão'}</div><div className="kv-val font-mono">{mov.origem?.replace(/^VAGÃO\s*/, '') || '—'}</div></div>
+                  )}
                   {mov.checklistVagaoId && (
                     <div className="kv-item">
                       <div className="kv-label">Checklist</div>
                       <div className="kv-val">
                         {mov.cargaNumero ? `${mov.cargaNumero}ª carga · ` : ''}
-                        <Link href={`/admin/vagoes/checklist/${mov.checklistVagaoId}`} className="underline underline-offset-2">Ver checklist completo</Link>
+                        <Link href={`/admin/vagoes/checklist/${mov.checklistVagaoId}`} className="underline underline-offset-2">Ver a folha do checklist</Link>
                       </div>
                     </div>
                   )}
@@ -179,6 +197,7 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
                 <div className="grupo-header-left">
                   <span className="grupo-title">
                     Grupo {i + 1} — {g.perfil} — {g.tipoMaterial}
+                    {g.cargaNumero ? <> — {g.cargaNumero}ª carga ({g.cargaVagoes})</> : null}
                   </span>
                   <span className="grupo-meta">
                     {g.tipoMaterial === 'NOVO' && g.fabricante && <>Fabricante: {g.fabricante} · </>}
@@ -213,7 +232,7 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
           {mov.grupos.map((g, i) => (
             <div key={g.id}>
               <p className="mb-1 text-sm font-medium text-ink-muted">
-                Grupo {i + 1} — {g.perfil}
+                Grupo {i + 1} — {g.perfil}{g.cargaNumero ? ` — ${g.cargaNumero}ª carga` : ''}
               </p>
               <div className="grupo-card">
                 <div className="grupo-body !border-t-0 !pt-2">

@@ -30,9 +30,9 @@ export async function criarChecklistVagaoAction(input: unknown): Promise<Resulta
   const parsed = checklistVagaoSchema.safeParse(input);
   if (!parsed.success) return { ok: false, erro: parsed.error.issues[0]?.message ?? 'Revise os campos.' };
   try {
-    const r = await criarChecklistVagao(parsed.data);
+    await criarChecklistVagao(parsed.data);
     revalidatePath('/admin', 'layout');
-    return { ok: true, vagoes: r.movimentacoes.length };
+    return { ok: true, vagoes: parsed.data.cargas.length };
   } catch (erro) {
     console.error('Erro ao registrar checklist de vagões:', erro);
     return { ok: false, erro: 'Não foi possível registrar o checklist. Nada foi gravado. Tente de novo.' };

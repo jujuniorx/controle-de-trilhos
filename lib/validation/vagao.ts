@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MARCAS, PERFIS, nfOpcional } from '@/lib/validation/recebimento';
 import { FORMAS_NOVO } from '@/lib/validation/remetido';
+import { CODIGO_VAGAO_RE, formatarCodigoVagao } from '@/lib/domain/checklistVagao';
 
 /** Toda barra nova que chega de vagão tem 24 m. */
 export const METROS_BARRA_VAGAO = 24;
@@ -68,8 +69,8 @@ const codigoVagaoSchema = z
   .string()
   .trim()
   .min(1, 'Informe o código do vagão.')
-  .max(60)
-  .transform((v) => v.replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR'));
+  .transform((v) => formatarCodigoVagao(v))
+  .refine((v) => CODIGO_VAGAO_RE.test(v), { message: 'O código do vagão tem 3 letras, 6 números e 1 dígito (ex.: PER-355358-2).' });
 
 /**
  * Uma carga são dois vagões engatados (um abre, o outro fecha): os mesmos trilhos passam pelos

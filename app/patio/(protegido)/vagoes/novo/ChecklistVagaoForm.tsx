@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { DesenhoCabeceiraVagao, DesenhoTruqueVagao, IconeAlerta, IconeCheck, IconeFechar, IconeMais } from '@/components/icones/Icones';
 import { MARCAS, MARCA_LABEL, PERFIS } from '@/lib/validation/recebimento';
 import { COMPRIMENTOS_VAGAO, METROS_BARRA_VAGAO, ORIGENS_VAGAO } from '@/lib/validation/vagao';
+import { CODIGO_VAGAO_RE, formatarCodigoVagao } from '@/lib/domain/checklistVagao';
 import { criarChecklistVagaoAction } from '../actions';
 
 type Marca = (typeof MARCAS)[number];
@@ -83,6 +84,7 @@ function validar(r: Rascunho): string[] {
     c.vagoes.forEach((v, vi) => {
       const cod = codigo(v);
       if (!cod) erros.push(`${onde}: informe o código do vagão ${vi + 1}.`);
+      else if (!CODIGO_VAGAO_RE.test(cod)) erros.push(`${onde}: o código do vagão ${vi + 1} está incompleto (3 letras, 6 números e 1 dígito, ex.: PER-355358-2).`);
       else if (vistos.has(cod)) erros.push(`${onde}: o vagão ${cod} já foi lançado (${vistos.get(cod)}).`);
       else vistos.set(cod, onde);
     });
@@ -417,9 +419,11 @@ export function ChecklistVagaoForm() {
                       autoCapitalize="characters"
                       autoCorrect="off"
                       spellCheck={false}
+                      maxLength={12}
                       value={v}
                       onChange={(e) => {
-                        const valor = e.target.value.toLocaleUpperCase('pt-BR');
+                        // Os hífens entram sozinhos: quem digita "per3553582" vê "PER-355358-2".
+                        const valor = formatarCodigoVagao(e.target.value);
                         mudarCarga(c.id, (x) => ({ ...x, vagoes: (vi === 0 ? [valor, x.vagoes[1]] : [x.vagoes[0], valor]) as [string, string] }));
                       }}
                     />
