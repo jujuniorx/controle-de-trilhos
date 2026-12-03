@@ -2720,3 +2720,9 @@ a.vg-tag:hover { border-color: var(--line-2); }
   .vg-cartao-cab { grid-template-columns: auto minmax(0, 1fr); }
   .vg-ver { grid-column: 1 / -1; justify-self: start; }
 }
+.chk-compr { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chk-compr-rotulo { font-family: var(--font-condensed), sans-serif; font-size: .78rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--rotulo-patio, var(--ink-muted)); margin-right: 4px; }
+.chk-compr button { min-height: 44px; min-width: 56px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); font-weight: 600; font-size: .95rem; color: var(--ink-muted); cursor: pointer; }
+.chk-compr button.ativo { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
+.chk-compr button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.chk-compr-outro { width: 96px; text-align: right; font-weight: 700; }

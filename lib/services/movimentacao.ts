@@ -265,7 +265,7 @@ export async function criarChegadaVagao(input: ChegadaVagaoInput): Promise<{ id:
  */
 export async function criarChecklistVagao(input: ChecklistVagaoInput): Promise<{ id: string; movimentacoes: string[] }> {
   // Pesos calculados antes da transação (consultam os fatores no banco), um por perfil + metros.
-  type GrupoPlano = { perfil: ChecklistVagaoInput['cargas'][number]['vagoes'][number]['linhas'][number]['perfil']; fabricante: string | null; formaNovo: 'LISA' | 'TALA'; barras: number; metros: number; peso: number | null };
+  type GrupoPlano = { perfil: ChecklistVagaoInput['cargas'][number]['vagoes'][number]['linhas'][number]['perfil']; fabricante: string | null; formaNovo: 'LISA' | 'TALA'; barras: number; comprimento: number; metros: number; peso: number | null };
   const planoVagoes: { carga: number; vagao: string; grupos: GrupoPlano[] }[] = [];
   for (const [ci, carga] of input.cargas.entries()) {
     for (const v of carga.vagoes) {
@@ -274,8 +274,9 @@ export async function criarChecklistVagao(input: ChecklistVagaoInput): Promise<{
         const fabricante = l.marca === 'OUTROS' ? l.fabricanteOutro ?? null : MARCA_LABEL[l.marca];
         for (const [formaNovo, barras] of [['LISA', l.lisa], ['TALA', l.tala]] as const) {
           if (barras < 1) continue;
-          const metros = barras * METROS_BARRA_VAGAO;
-          grupos.push({ perfil: l.perfil, fabricante, formaNovo, barras, metros, peso: await calcularPesoEstimado(metros, l.perfil) });
+          const comprimento = l.comprimento;
+          const metros = Math.round(barras * comprimento * 1000) / 1000;
+          grupos.push({ perfil: l.perfil, fabricante, formaNovo, barras, comprimento, metros, peso: await calcularPesoEstimado(metros, l.perfil) });
         }
       }
       planoVagoes.push({ carga: ci + 1, vagao: v.vagao, grupos });
@@ -332,8 +333,8 @@ export async function criarChecklistVagao(input: ChecklistVagaoInput): Promise<{
             grupoId: grupo.id,
             modo: 'QTD_COMPRIMENTO' as const,
             quantidade: qtd,
-            comprimento: METROS_BARRA_VAGAO,
-            metros: qtd * METROS_BARRA_VAGAO,
+            comprimento: g.comprimento,
+            metros: Math.round(qtd * g.comprimento * 1000) / 1000,
           })),
         });
       }

@@ -35,6 +35,9 @@ export const chegadaVagaoSchema = z.object({
 
 export type ChegadaVagaoInput = z.infer<typeof chegadaVagaoSchema>;
 
+/** Comprimentos de barra mais comuns na chegada de vagão (os outros são digitados). */
+export const COMPRIMENTOS_VAGAO = [20, 21, 22, 23, 24] as const;
+
 /** Origens que aparecem na folha "Checklist de Descarregamento de Trilhos". */
 export const ORIGENS_VAGAO = ['ZSO', 'LSE'] as const;
 
@@ -48,6 +51,12 @@ const linhaChecklistSchema = z
     fabricanteOutro: z.string().trim().max(120).optional(),
     lisa: qtdBarras,
     tala: qtdBarras,
+    /** Comprimento de cada barra da linha, em metros (nem sempre é 24 m). */
+    comprimento: z
+      .number({ message: 'Escolha o comprimento da barra.' })
+      .min(1, 'Comprimento da barra entre 1 e 30 m.')
+      .max(30, 'Comprimento da barra entre 1 e 30 m.')
+      .default(METROS_BARRA_VAGAO),
   })
   .refine((l) => l.marca !== 'OUTROS' || Boolean(l.fabricanteOutro), {
     message: 'Informe o nome do fabricante quando a marca for "Outros".',

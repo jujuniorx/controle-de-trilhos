@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { buscarChecklistVagao } from '@/lib/services/movimentacao';
-import { METROS_BARRA_VAGAO } from '@/lib/validation/vagao';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,13 +20,16 @@ export default async function ChecklistVagaoPage({ params }: { params: Promise<{
   if (!checklist) notFound();
 
   // Linhas da folha: por vagão, junta LISA e TALA do mesmo perfil + marca numa linha só.
-  type LinhaFolha = { perfil: string; marca: string; lisa: number; tala: number };
+  type LinhaFolha = { perfil: string; marca: string; comprimento: number; lisa: number; tala: number; metros: number };
   const vagoes = checklist.movimentacoes.map((m) => {
     const linhas = new Map<string, LinhaFolha>();
     for (const g of m.grupos) {
       const marca = g.fabricante ?? '—';
-      const chave = `${g.perfil}|${marca}`;
-      const l = linhas.get(chave) ?? { perfil: g.perfil, marca, lisa: 0, tala: 0 };
+      const barras = barrasDoGrupo(g);
+      const comprimento = barras > 0 ? Math.round((Number(g.metrosTotal) / barras) * 100) / 100 : 0;
+      const chave = `${g.perfil}|${marca}|${comprimento}`;
+      const l = linhas.get(chave) ?? { perfil: g.perfil, marca, comprimento, lisa: 0, tala: 0, metros: 0 };
+      l.metros += Number(g.metrosTotal);
       if (g.formaNovo === 'TALA') l.tala += barrasDoGrupo(g);
       else l.lisa += barrasDoGrupo(g);
       linhas.set(chave, l);
@@ -37,6 +39,8 @@ export default async function ChecklistVagaoPage({ params }: { params: Promise<{
   const cargas = [...new Set<number>(vagoes.map((v) => v.carga))].sort((a, b) => a - b);
   const totalLisa = vagoes.reduce((a, v) => a + v.linhas.reduce((b, l) => b + l.lisa, 0), 0);
   const totalTala = vagoes.reduce((a, v) => a + v.linhas.reduce((b, l) => b + l.tala, 0), 0);
+  const totalMetros = vagoes.reduce((a, v) => a + v.linhas.reduce((b, l) => b + l.metros, 0), 0);
+  const fmtM = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   const data = checklist.data.toISOString().slice(0, 10).split('-').reverse().join('/');
 
   return (
@@ -62,6 +66,7 @@ export default async function ChecklistVagaoPage({ params }: { params: Promise<{
               <th>Vagão</th>
               <th>Perfil</th>
               <th>Marca</th>
+              <th className="n">Barra</th>
               <th className="n">Lisa</th>
               <th className="n">Tala</th>
               <th className="n">Metros</th>
@@ -74,7 +79,7 @@ export default async function ChecklistVagaoPage({ params }: { params: Promise<{
               const linhasCarga = daCarga.reduce((a, v) => a + Math.max(1, v.linhas.length), 0);
               let primeira = true;
               return daCarga.map((v, vi) => {
-                const linhas = v.linhas.length > 0 ? v.linhas : [{ perfil: '—', marca: '—', lisa: 0, tala: 0 }];
+                const linhas = v.linhas.length > 0 ? v.linhas : [{ perfil: '—', marca: '—', comprimento: 0, lisa: 0, tala: 0, metros: 0 }];
                 return linhas.map((l, li) => {
                   const celulaCarga = primeira ? (
                     <td className="chk-folha-carga" rowSpan={linhasCarga}>{carga ? `${carga}ª carga` : '—'}</td>
@@ -87,9 +92,10 @@ export default async function ChecklistVagaoPage({ params }: { params: Promise<{
                       <td>{li === 0 ? <span className="chk-placa">{v.placa}</span> : null}</td>
                       <td>{l.perfil}</td>
                       <td>{l.marca}</td>
+                      <td className="n">{l.comprimento ? `${fmtM(l.comprimento)} m` : '—'}</td>
                       <td className="n">{fmt(l.lisa)}</td>
                       <td className="n">{fmt(l.tala)}</td>
-                      <td className="n">{fmt((l.lisa + l.tala) * METROS_BARRA_VAGAO)}</td>
+                      <td className="n">{fmtM(l.metros)}</td>
                       <td className="text-right">
                         {li === 0 && (
                           <Link href={`/admin/recebimentos/${v.id}`} className="btn btn-ghost btn-sm">
@@ -105,10 +111,10 @@ export default async function ChecklistVagaoPage({ params }: { params: Promise<{
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={4}>Total · {cargas.length} {cargas.length === 1 ? 'carga' : 'cargas'} · {vagoes.length} {vagoes.length === 1 ? 'vagão' : 'vagões'}</td>
+              <td colSpan={5}>Total · {cargas.length} {cargas.length === 1 ? 'carga' : 'cargas'} · {vagoes.length} {vagoes.length === 1 ? 'vagão' : 'vagões'}</td>
               <td className="n">{fmt(totalLisa)}</td>
               <td className="n">{fmt(totalTala)}</td>
-              <td className="n">{fmt((totalLisa + totalTala) * METROS_BARRA_VAGAO)}</td>
+              <td className="n">{fmtM(totalMetros)}</td>
               <td></td>
             </tr>
           </tfoot>

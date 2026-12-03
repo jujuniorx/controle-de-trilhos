@@ -69,4 +69,15 @@ describe('checklistVagaoSchema', () => {
   it('rejeita carga sem vagão', () => {
     expect(checklistVagaoSchema.safeParse(folha([{ vagoes: [] }])).success).toBe(false);
   });
+
+  it('usa 24 m quando o comprimento não vem e aceita 22 m', () => {
+    const r = checklistVagaoSchema.safeParse(folha());
+    expect(r.success && r.data.cargas[0].vagoes[0].linhas[0].comprimento).toBe(24);
+    const r22 = checklistVagaoSchema.safeParse(folha([{ vagoes: [{ vagao: 'PER-2', linhas: [{ perfil: 'TR68', marca: 'NIPPON', lisa: 10, tala: 0, comprimento: 22 }] }] }]));
+    expect(r22.success && r22.data.cargas[0].vagoes[0].linhas[0].comprimento).toBe(22);
+  });
+
+  it('rejeita comprimento fora de 1 a 30 m', () => {
+    expect(checklistVagaoSchema.safeParse(folha([{ vagoes: [{ vagao: 'PER-3', linhas: [{ perfil: 'TR68', marca: 'NIPPON', lisa: 10, tala: 0, comprimento: 0 }] }] }])).success).toBe(false);
+  });
 });

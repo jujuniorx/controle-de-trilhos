@@ -8,7 +8,7 @@ export default function NovaChegadaVagaoPage() {
         ← Voltar
       </Link>
       <h1 className="mt-1 font-condensed text-lg font-bold uppercase tracking-wide text-ink">Chegada de vagão</h1>
-      <p className="text-sm text-ink-muted">Checklist de descarregamento. Trilho novo, toda barra tem 24 m. Vai para a conferência do Administrativo.</p>
+      <p className="text-sm text-ink-muted">Checklist de descarregamento de trilho novo. Escolha o comprimento da barra em cada linha. Vai para a conferência do Administrativo.</p>
       <ChecklistVagaoForm />
     </main>
   );
