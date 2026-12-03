@@ -90,7 +90,7 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
             <dl className="kv-grid">
               {mov.tipoTransporte === 'VAGAO' ? (
                 <>
-                  <div className="kv-item"><div className="kv-label">Vagão</div><div className="kv-val font-mono">{mov.origem?.replace(/^VAGÃO\s*/, '') || '—'}</div></div>
+                  <div className="kv-item"><div className="kv-label">{mov.origem?.includes(' / ') ? 'Vagões' : 'Vagão'}</div><div className="kv-val font-mono">{mov.origem?.replace(/^VAGÃO\s*/, '') || '—'}</div></div>
                   {mov.checklistVagaoId && (
                     <div className="kv-item">
                       <div className="kv-label">Checklist</div>

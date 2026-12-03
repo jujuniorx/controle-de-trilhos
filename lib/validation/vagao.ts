@@ -64,21 +64,23 @@ const linhaChecklistSchema = z
   })
   .refine((l) => l.lisa + l.tala >= 1, { message: 'Informe as barras lisas ou as talas da linha.', path: ['lisa'] });
 
-const vagaoChecklistSchema = z.object({
-  vagao: z
-    .string()
-    .trim()
-    .min(1, 'Informe a placa do vagão.')
-    .max(60)
-    .transform((v) => v.replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR')),
-  linhas: z.array(linhaChecklistSchema).min(1, 'Adicione ao menos uma linha no vagão.'),
-});
+const codigoVagaoSchema = z
+  .string()
+  .trim()
+  .min(1, 'Informe o código do vagão.')
+  .max(60)
+  .transform((v) => v.replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR'));
 
+/**
+ * Uma carga são dois vagões engatados (um abre, o outro fecha): os mesmos trilhos passam pelos
+ * dois. Por isso a carga tem os dois códigos e uma única lista de barras.
+ */
 const cargaChecklistSchema = z.object({
-  vagoes: z.array(vagaoChecklistSchema).min(1, 'Adicione ao menos um vagão na carga.'),
+  vagoes: z.array(codigoVagaoSchema).length(2, 'Informe os códigos dos dois vagões da carga.'),
+  linhas: z.array(linhaChecklistSchema).min(1, 'Adicione ao menos uma linha de barras na carga.'),
 });
 
-/** Checklist do Pátio: uma folha com várias cargas, cada carga com vários vagões e cada vagão com várias linhas. */
+/** Checklist do Pátio: uma folha com várias cargas; cada carga tem dois vagões e as linhas de barras. */
 export const checklistVagaoSchema = z
   .object({
     data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data.'),
@@ -92,11 +94,11 @@ export const checklistVagaoSchema = z
     // A mesma placa duas vezes na folha quase sempre é erro de digitação.
     const vistas = new Set<string>();
     v.cargas.forEach((c, ci) =>
-      c.vagoes.forEach((vg, vi) => {
-        if (vistas.has(vg.vagao)) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cargas', ci, 'vagoes', vi, 'vagao'], message: `O vagão ${vg.vagao} aparece duas vezes.` });
+      c.vagoes.forEach((codigo, vi) => {
+        if (vistas.has(codigo)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cargas', ci, 'vagoes', vi], message: `O vagão ${codigo} aparece duas vezes.` });
         }
-        vistas.add(vg.vagao);
+        vistas.add(codigo);
       }),
     );
   });

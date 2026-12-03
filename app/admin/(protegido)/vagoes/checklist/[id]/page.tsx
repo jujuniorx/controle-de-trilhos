@@ -39,6 +39,8 @@ export default async function ChecklistVagaoPage({ params }: { params: Promise<{
   const cargas = [...new Set<number>(vagoes.map((v) => v.carga))].sort((a, b) => a - b);
   const totalLisa = vagoes.reduce((a, v) => a + v.linhas.reduce((b, l) => b + l.lisa, 0), 0);
   const totalTala = vagoes.reduce((a, v) => a + v.linhas.reduce((b, l) => b + l.tala, 0), 0);
+  // Cada carga grava os dois códigos juntos ("PER-1 / PER-2").
+  const totalVagoes = vagoes.reduce((a, v) => a + v.placa.split(' / ').filter(Boolean).length, 0);
   const totalMetros = vagoes.reduce((a, v) => a + v.linhas.reduce((b, l) => b + l.metros, 0), 0);
   const fmtM = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   const data = checklist.data.toISOString().slice(0, 10).split('-').reverse().join('/');
@@ -63,7 +65,7 @@ export default async function ChecklistVagaoPage({ params }: { params: Promise<{
           <thead>
             <tr>
               <th>Carga</th>
-              <th>Vagão</th>
+              <th>Vagões</th>
               <th>Perfil</th>
               <th>Marca</th>
               <th className="n">Barra</th>
@@ -89,7 +91,7 @@ export default async function ChecklistVagaoPage({ params }: { params: Promise<{
                   return (
                     <tr key={`${v.id}-${li}`} className={fimVagao && vi === daCarga.length - 1 ? 'fim-carga' : undefined}>
                       {celulaCarga}
-                      <td>{li === 0 ? <span className="chk-placa">{v.placa}</span> : null}</td>
+                      <td>{li === 0 ? <span className="chk-placas">{v.placa.split(' / ').map((p) => <span key={p} className="chk-placa">{p}</span>)}</span> : null}</td>
                       <td>{l.perfil}</td>
                       <td>{l.marca}</td>
                       <td className="n">{l.comprimento ? `${fmtM(l.comprimento)} m` : '—'}</td>
@@ -111,7 +113,7 @@ export default async function ChecklistVagaoPage({ params }: { params: Promise<{
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={5}>Total · {cargas.length} {cargas.length === 1 ? 'carga' : 'cargas'} · {vagoes.length} {vagoes.length === 1 ? 'vagão' : 'vagões'}</td>
+              <td colSpan={5}>Total · {cargas.length} {cargas.length === 1 ? 'carga' : 'cargas'} · {totalVagoes} {totalVagoes === 1 ? 'vagão' : 'vagões'}</td>
               <td className="n">{fmt(totalLisa)}</td>
               <td className="n">{fmt(totalTala)}</td>
               <td className="n">{fmtM(totalMetros)}</td>

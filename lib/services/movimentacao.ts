@@ -260,27 +260,27 @@ export async function criarChegadaVagao(input: ChegadaVagaoInput): Promise<{ id:
 
 /**
  * Checklist de descarregamento de vagões (a folha inteira do Pátio): grava o cabeçalho e um
- * recebimento por vagão, cada linha virando um grupo LISA e/ou um grupo TALA (como a chegada de
+ * recebimento por carga (os dois vagões), cada linha virando um grupo LISA e/ou um grupo TALA (como a chegada de
  * vagão avulsa). Tudo numa transação: ou a folha entra inteira, ou nada entra.
  */
 export async function criarChecklistVagao(input: ChecklistVagaoInput): Promise<{ id: string; movimentacoes: string[] }> {
   // Pesos calculados antes da transação (consultam os fatores no banco), um por perfil + metros.
-  type GrupoPlano = { perfil: ChecklistVagaoInput['cargas'][number]['vagoes'][number]['linhas'][number]['perfil']; fabricante: string | null; formaNovo: 'LISA' | 'TALA'; barras: number; comprimento: number; metros: number; peso: number | null };
+  type Linha = ChecklistVagaoInput['cargas'][number]['linhas'][number];
+  type GrupoPlano = { perfil: Linha['perfil']; fabricante: string | null; formaNovo: 'LISA' | 'TALA'; barras: number; comprimento: number; metros: number; peso: number | null };
+  // Uma carga = dois vagões engatados com os mesmos trilhos: vira um recebimento só, com os dois códigos.
   const planoVagoes: { carga: number; vagao: string; grupos: GrupoPlano[] }[] = [];
   for (const [ci, carga] of input.cargas.entries()) {
-    for (const v of carga.vagoes) {
-      const grupos: GrupoPlano[] = [];
-      for (const l of v.linhas) {
-        const fabricante = l.marca === 'OUTROS' ? l.fabricanteOutro ?? null : MARCA_LABEL[l.marca];
-        for (const [formaNovo, barras] of [['LISA', l.lisa], ['TALA', l.tala]] as const) {
-          if (barras < 1) continue;
-          const comprimento = l.comprimento;
-          const metros = Math.round(barras * comprimento * 1000) / 1000;
-          grupos.push({ perfil: l.perfil, fabricante, formaNovo, barras, comprimento, metros, peso: await calcularPesoEstimado(metros, l.perfil) });
-        }
+    const grupos: GrupoPlano[] = [];
+    for (const l of carga.linhas) {
+      const fabricante = l.marca === 'OUTROS' ? l.fabricanteOutro ?? null : MARCA_LABEL[l.marca];
+      for (const [formaNovo, barras] of [['LISA', l.lisa], ['TALA', l.tala]] as const) {
+        if (barras < 1) continue;
+        const comprimento = l.comprimento;
+        const metros = Math.round(barras * comprimento * 1000) / 1000;
+        grupos.push({ perfil: l.perfil, fabricante, formaNovo, barras, comprimento, metros, peso: await calcularPesoEstimado(metros, l.perfil) });
       }
-      planoVagoes.push({ carga: ci + 1, vagao: v.vagao, grupos });
     }
+    planoVagoes.push({ carga: ci + 1, vagao: carga.vagoes.join(' / '), grupos });
   }
 
   const resultado = await prisma.$transaction(async (tx) => {

@@ -1,5 +1,7 @@
 'use client';
 
+// Checklist de descarregamento (a folha do Pátio): várias cargas; cada carga são dois vagões engatados
+// (um abre, o outro fecha) com os mesmos trilhos. Por isso a carga tem os dois códigos e uma lista de barras só.
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { IconeAlerta, IconeCheck, IconeFechar, IconeMais } from '@/components/icones/Icones';
@@ -17,19 +19,16 @@ interface Linha {
   fabricanteOutro: string;
   lisa: string;
   tala: string;
-  /** Comprimento da barra em metros, como texto ("24", "22,5"); vazio só quando escolheu "Outro" e não digitou. */
-  comprimento?: string;
-  /** Escolheu "Outro": mostra o campo para digitar. */
-  comprOutro?: boolean;
-}
-interface Vagao {
-  id: number;
-  placa: string;
-  linhas: Linha[];
+  /** Comprimento da barra em metros, como texto ("24", "22,5"). */
+  comprimento: string;
+  /** Escolheu "Outro" no comprimento: mostra o campo para digitar. */
+  comprOutro: boolean;
 }
 interface Carga {
   id: number;
-  vagoes: Vagao[];
+  /** Códigos dos dois vagões da carga. */
+  vagoes: [string, string];
+  linhas: Linha[];
 }
 interface Rascunho {
   data: string;
@@ -43,27 +42,24 @@ interface Rascunho {
 /** Os dois perfis da folha ficam à vista; os outros ficam no "Outro". */
 const PERFIS_FOLHA = ['TR60', 'TR68'] as const;
 const OUTROS_PERFIS = PERFIS.filter((p) => !(PERFIS_FOLHA as readonly string[]).includes(p));
-const CHAVE_RASCUNHO = 'patio-checklist-vagao-rascunho';
+const CHAVE_RASCUNHO = 'patio-checklist-vagao-rascunho-v2';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR');
+const fmtM = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const ordinal = (n: number) => `${n}ª carga`;
+const codigo = (v: string) => v.trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR');
 const num = (v: string) => {
   const n = parseInt(v.replace(/\D/g, '') || '0', 10);
   return Number.isFinite(n) ? Math.min(999, n) : 0;
 };
-const barrasLinha = (l: Linha) => num(l.lisa) + num(l.tala);
-/** Comprimento da barra da linha (rascunhos antigos não têm o campo: 24 m). */
 const comprLinha = (l: Linha): number => {
-  if (l.comprimento === undefined) return METROS_BARRA_VAGAO;
   const n = Number(l.comprimento.trim().replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
 };
+const barrasLinha = (l: Linha) => num(l.lisa) + num(l.tala);
 const metrosLinha = (l: Linha) => barrasLinha(l) * comprLinha(l);
-const metrosVagao = (v: Vagao) => v.linhas.reduce((a, l) => a + metrosLinha(l), 0);
-const metrosCarga = (c: Carga) => c.vagoes.reduce((a, v) => a + metrosVagao(v), 0);
-const fmtM = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-const barrasVagao = (v: Vagao) => v.linhas.reduce((a, l) => a + barrasLinha(l), 0);
-const barrasCarga = (c: Carga) => c.vagoes.reduce((a, v) => a + barrasVagao(v), 0);
+const barrasCarga = (c: Carga) => c.linhas.reduce((a, l) => a + barrasLinha(l), 0);
+const metrosCarga = (c: Carga) => c.linhas.reduce((a, l) => a + metrosLinha(l), 0);
 const nomeMarca = (l: Linha) => (l.marca === 'OUTROS' ? l.fabricanteOutro.trim() || 'Outros' : l.marca ? MARCA_LABEL[l.marca] : '—');
 
 function hojeLocal(): string {
@@ -75,61 +71,74 @@ function dataBr(iso: string): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
 }
 
-/** Erros da folha, cada um dizendo onde está ("1ª carga, vagão 2: ..."). */
+/** Erros da folha, cada um dizendo onde está ("1ª carga, linha 2: ..."). */
 function validar(r: Rascunho): string[] {
   const erros: string[] = [];
   if (!r.data) erros.push('Informe a data.');
   if (!r.origem) erros.push('Escolha a origem (ZSO ou LSE).');
   if (r.responsavel.trim().length < 3) erros.push('Informe quem está preenchendo.');
-  const placas = new Map<string, string>();
+  const vistos = new Map<string, string>();
   r.cargas.forEach((c, ci) => {
-    if (c.vagoes.length === 0) erros.push(`${ordinal(ci + 1)}: adicione ao menos um vagão.`);
+    const onde = ordinal(ci + 1);
     c.vagoes.forEach((v, vi) => {
-      const onde = `${ordinal(ci + 1)}, vagão ${vi + 1}`;
-      const placa = v.placa.trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR');
-      if (!placa) erros.push(`${onde}: informe a placa do vagão.`);
-      else if (placas.has(placa)) erros.push(`${onde}: o vagão ${placa} já foi lançado (${placas.get(placa)}).`);
-      else placas.set(placa, onde);
-      if (v.linhas.length === 0) erros.push(`${onde}: adicione ao menos uma linha.`);
-      v.linhas.forEach((l, li) => {
-        const ondeL = `${onde}, linha ${li + 1}`;
-        if (!l.perfil) erros.push(`${ondeL}: escolha o perfil.`);
-        if (!l.marca) erros.push(`${ondeL}: escolha a marca.`);
-        if (l.marca === 'OUTROS' && !l.fabricanteOutro.trim()) erros.push(`${ondeL}: informe o nome do fabricante.`);
-        if (barrasLinha(l) < 1) erros.push(`${ondeL}: informe as barras lisas ou as talas.`);
-        const cm = comprLinha(l);
-        if (!(cm >= 1 && cm <= 30)) erros.push(`${ondeL}: informe o comprimento da barra (entre 1 e 30 m).`);
-      });
+      const cod = codigo(v);
+      if (!cod) erros.push(`${onde}: informe o código do vagão ${vi + 1}.`);
+      else if (vistos.has(cod)) erros.push(`${onde}: o vagão ${cod} já foi lançado (${vistos.get(cod)}).`);
+      else vistos.set(cod, onde);
+    });
+    if (c.linhas.length === 0) erros.push(`${onde}: adicione ao menos uma linha de barras.`);
+    c.linhas.forEach((l, li) => {
+      const ondeL = `${onde}, linha ${li + 1}`;
+      if (!l.perfil) erros.push(`${ondeL}: escolha o perfil.`);
+      if (!l.marca) erros.push(`${ondeL}: escolha a marca.`);
+      if (l.marca === 'OUTROS' && !l.fabricanteOutro.trim()) erros.push(`${ondeL}: informe o nome do fabricante.`);
+      if (barrasLinha(l) < 1) erros.push(`${ondeL}: informe as barras lisas ou as talas.`);
+      const cm = comprLinha(l);
+      if (!(cm >= 1 && cm <= 30)) erros.push(`${ondeL}: informe o comprimento da barra (entre 1 e 30 m).`);
     });
   });
   return erros;
 }
 
 export function ChecklistVagaoForm() {
-  const proximo = useRef(1);
+  const proximo = useRef(10);
   const novoId = () => ++proximo.current;
-  const linhaNova = (base?: Linha): Linha => ({ id: novoId(), perfil: base?.perfil ?? 'TR68', marca: base?.marca ?? '', fabricanteOutro: base?.fabricanteOutro ?? '', lisa: '', tala: '', comprimento: base?.comprimento ?? '24', comprOutro: base?.comprOutro ?? false });
-  const vagaoNovo = (base?: Linha): Vagao => ({ id: novoId(), placa: '', linhas: [linhaNova(base)] });
+  const linhaNova = (base?: Linha): Linha => ({
+    id: novoId(),
+    perfil: base?.perfil ?? 'TR68',
+    marca: base?.marca ?? '',
+    fabricanteOutro: base?.fabricanteOutro ?? '',
+    lisa: '',
+    tala: '',
+    comprimento: base?.comprimento ?? String(METROS_BARRA_VAGAO),
+    comprOutro: base?.comprOutro ?? false,
+  });
+  const cargaNova = (base?: Linha): Carga => ({ id: novoId(), vagoes: ['', ''], linhas: [linhaNova(base)] });
 
-  const [r, setR] = useState<Rascunho>(() => ({ data: '', origem: '', nf: '', responsavel: '', observacao: '', cargas: [{ id: 1, vagoes: [{ id: 2, placa: '', linhas: [{ id: 3, perfil: 'TR68', marca: '', fabricanteOutro: '', lisa: '', tala: '', comprimento: '24' }] }] }] }));
+  const [r, setR] = useState<Rascunho>(() => ({
+    data: '',
+    origem: '',
+    nf: '',
+    responsavel: '',
+    observacao: '',
+    cargas: [{ id: 1, vagoes: ['', ''], linhas: [{ id: 2, perfil: 'TR68', marca: '', fabricanteOutro: '', lisa: '', tala: '', comprimento: String(METROS_BARRA_VAGAO), comprOutro: false }] }],
+  }));
   const [cargaAberta, setCargaAberta] = useState<number>(1);
   const [etapa, setEtapa] = useState<'editar' | 'revisar' | 'enviado'>('editar');
   const [erros, setErros] = useState<string[]>([]);
   const [erroEnvio, setErroEnvio] = useState('');
   const [enviando, setEnviando] = useState(false);
-  const [vagoesEnviados, setVagoesEnviados] = useState(0);
+  const [cargasEnviadas, setCargasEnviadas] = useState(0);
   const carregado = useRef(false);
 
   // Rascunho no aparelho: se a tela fechar no meio, nada se perde.
   useEffect(() => {
-    proximo.current = 10;
     try {
       const salvo = localStorage.getItem(CHAVE_RASCUNHO);
       if (salvo) {
         const x = JSON.parse(salvo) as Rascunho;
         if (Array.isArray(x.cargas) && x.cargas.length > 0) {
-          const maiorId = Math.max(...x.cargas.flatMap((c) => [c.id, ...c.vagoes.flatMap((v) => [v.id, ...v.linhas.map((l) => l.id)])]));
-          proximo.current = maiorId + 1;
+          proximo.current = Math.max(10, ...x.cargas.flatMap((c) => [c.id, ...c.linhas.map((l) => l.id)])) + 1;
           setR({ ...x, data: x.data || hojeLocal() });
           setCargaAberta(x.cargas[x.cargas.length - 1].id);
           carregado.current = true;
@@ -152,28 +161,20 @@ export function ChecklistVagaoForm() {
   }, [r, etapa]);
 
   const mudarCabecalho = (patch: Partial<Omit<Rascunho, 'cargas'>>) => setR((a) => ({ ...a, ...patch }));
-  const mudarCargas = (fn: (cs: Carga[]) => Carga[]) => setR((a) => ({ ...a, cargas: fn(a.cargas) }));
-  const mudarVagao = (cargaId: number, vagaoId: number, fn: (v: Vagao) => Vagao) =>
-    mudarCargas((cs) => cs.map((c) => (c.id === cargaId ? { ...c, vagoes: c.vagoes.map((v) => (v.id === vagaoId ? fn(v) : v)) } : c)));
-  const mudarLinha = (cargaId: number, vagaoId: number, linhaId: number, patch: Partial<Linha>) =>
-    mudarVagao(cargaId, vagaoId, (v) => ({ ...v, linhas: v.linhas.map((l) => (l.id === linhaId ? { ...l, ...patch } : l)) }));
-
-  const ultimaLinha = (): Linha | undefined => {
-    const c = r.cargas[r.cargas.length - 1];
-    const v = c?.vagoes[c.vagoes.length - 1];
-    return v?.linhas[v.linhas.length - 1];
-  };
+  const mudarCarga = (cargaId: number, fn: (c: Carga) => Carga) => setR((a) => ({ ...a, cargas: a.cargas.map((c) => (c.id === cargaId ? fn(c) : c)) }));
+  const mudarLinha = (cargaId: number, linhaId: number, patch: Partial<Linha>) =>
+    mudarCarga(cargaId, (c) => ({ ...c, linhas: c.linhas.map((l) => (l.id === linhaId ? { ...l, ...patch } : l)) }));
 
   function adicionarCarga() {
-    const nova: Carga = { id: novoId(), vagoes: [vagaoNovo(ultimaLinha())] };
-    mudarCargas((cs) => [...cs, nova]);
+    const ultima = r.cargas[r.cargas.length - 1];
+    const nova = cargaNova(ultima?.linhas[ultima.linhas.length - 1]);
+    setR((a) => ({ ...a, cargas: [...a.cargas, nova] }));
     setCargaAberta(nova.id);
   }
 
   const totalBarras = r.cargas.reduce((a, c) => a + barrasCarga(c), 0);
-  const totalLisas = r.cargas.reduce((a, c) => a + c.vagoes.reduce((b, v) => b + v.linhas.reduce((x, l) => x + num(l.lisa), 0), 0), 0);
+  const totalLisas = r.cargas.reduce((a, c) => a + c.linhas.reduce((x, l) => x + num(l.lisa), 0), 0);
   const totalTalas = totalBarras - totalLisas;
-  const totalVagoes = r.cargas.reduce((a, c) => a + c.vagoes.length, 0);
   const totalMetros = r.cargas.reduce((a, c) => a + metrosCarga(c), 0);
 
   function revisar() {
@@ -201,16 +202,14 @@ export function ChecklistVagaoForm() {
         responsavelPatio: r.responsavel,
         observacao: r.observacao.trim() || undefined,
         cargas: r.cargas.map((c) => ({
-          vagoes: c.vagoes.map((v) => ({
-            vagao: v.placa,
-            linhas: v.linhas.map((l) => ({
-              perfil: l.perfil,
-              marca: l.marca,
-              ...(l.marca === 'OUTROS' ? { fabricanteOutro: l.fabricanteOutro.trim() } : {}),
-              lisa: num(l.lisa),
-              tala: num(l.tala),
-              comprimento: comprLinha(l),
-            })),
+          vagoes: c.vagoes.map(codigo),
+          linhas: c.linhas.map((l) => ({
+            perfil: l.perfil,
+            marca: l.marca,
+            ...(l.marca === 'OUTROS' ? { fabricanteOutro: l.fabricanteOutro.trim() } : {}),
+            lisa: num(l.lisa),
+            tala: num(l.tala),
+            comprimento: comprLinha(l),
           })),
         })),
       });
@@ -223,7 +222,7 @@ export function ChecklistVagaoForm() {
       } catch {
         // nada
       }
-      setVagoesEnviados(res.vagoes ?? totalVagoes);
+      setCargasEnviadas(res.vagoes ?? r.cargas.length);
       setEtapa('enviado');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
@@ -234,8 +233,7 @@ export function ChecklistVagaoForm() {
   }
 
   function novoChecklist() {
-    const l: Linha = { id: novoId(), perfil: 'TR68', marca: '', fabricanteOutro: '', lisa: '', tala: '', comprimento: '24' };
-    const c: Carga = { id: novoId(), vagoes: [{ id: novoId(), placa: '', linhas: [l] }] };
+    const c = cargaNova();
     setR({ data: hojeLocal(), origem: r.origem, nf: '', responsavel: r.responsavel, observacao: '', cargas: [c] });
     setCargaAberta(c.id);
     setErros([]);
@@ -248,7 +246,7 @@ export function ChecklistVagaoForm() {
         <span className="chk-enviado-ico" aria-hidden="true"><IconeCheck size={28} /></span>
         <p className="chk-enviado-titulo">Checklist enviado</p>
         <p className="text-ink-muted">
-          {vagoesEnviados} {vagoesEnviados === 1 ? 'vagão foi registrado' : 'vagões foram registrados'} e {vagoesEnviados === 1 ? 'está' : 'estão'} na conferência do Administrativo.
+          {cargasEnviadas} {cargasEnviadas === 1 ? 'carga foi registrada' : 'cargas foram registradas'} e {cargasEnviadas === 1 ? 'está' : 'estão'} na conferência do Administrativo.
         </p>
         <div className="chk-enviado-acoes">
           <button type="button" className="btn btn-primary" onClick={novoChecklist}>Novo checklist</button>
@@ -273,7 +271,7 @@ export function ChecklistVagaoForm() {
             <thead>
               <tr>
                 <th>Carga</th>
-                <th>Vagão</th>
+                <th>Vagões</th>
                 <th>Perfil</th>
                 <th>Marca</th>
                 <th className="n">Barra</th>
@@ -283,37 +281,35 @@ export function ChecklistVagaoForm() {
               </tr>
             </thead>
             <tbody>
-              {r.cargas.map((c, ci) => {
-                const linhasCarga = c.vagoes.reduce((a, v) => a + v.linhas.length, 0);
-                let primeiraDaCarga = true;
-                return c.vagoes.map((v, vi) =>
-                  v.linhas.map((l, li) => {
-                    const celulaCarga = primeiraDaCarga ? (
-                      <td className="chk-folha-carga" rowSpan={linhasCarga}>{ordinal(ci + 1)}</td>
-                    ) : null;
-                    primeiraDaCarga = false;
-                    const fimVagao = li === v.linhas.length - 1;
-                    const fimCarga = fimVagao && vi === c.vagoes.length - 1;
-                    return (
-                      <tr key={`${c.id}-${v.id}-${l.id}`} className={fimCarga ? 'fim-carga' : fimVagao ? 'fim-vagao' : undefined}>
-                        {celulaCarga}
-                        <td>{li === 0 ? <span className="chk-placa">{v.placa.trim().toLocaleUpperCase('pt-BR')}</span> : null}</td>
-                        <td>{l.perfil}</td>
-                        <td>{nomeMarca(l)}</td>
-                        <td className="n">{fmtM(comprLinha(l))} m</td>
-                        <td className="n">{num(l.lisa)}</td>
-                        <td className="n">{num(l.tala)}</td>
-                        <td className="n">{fmtM(metrosLinha(l))}</td>
-                      </tr>
-                    );
-                  }),
-                );
-              })}
+              {r.cargas.map((c, ci) =>
+                c.linhas.map((l, li) => (
+                  <tr key={`${c.id}-${l.id}`} className={li === c.linhas.length - 1 ? 'fim-carga' : undefined}>
+                    {li === 0 && (
+                      <>
+                        <td className="chk-folha-carga" rowSpan={c.linhas.length}>{ordinal(ci + 1)}</td>
+                        <td rowSpan={c.linhas.length}>
+                          <span className="chk-placas">
+                            {c.vagoes.map((v, vi) => (
+                              <span key={vi} className="chk-placa">{codigo(v)}</span>
+                            ))}
+                          </span>
+                        </td>
+                      </>
+                    )}
+                    <td>{l.perfil}</td>
+                    <td>{nomeMarca(l)}</td>
+                    <td className="n">{fmtM(comprLinha(l))} m</td>
+                    <td className="n">{num(l.lisa)}</td>
+                    <td className="n">{num(l.tala)}</td>
+                    <td className="n">{fmtM(metrosLinha(l))}</td>
+                  </tr>
+                )),
+              )}
             </tbody>
             <tfoot>
               <tr>
                 <td colSpan={5}>
-                  Total · {r.cargas.length} {r.cargas.length === 1 ? 'carga' : 'cargas'} · {totalVagoes} {totalVagoes === 1 ? 'vagão' : 'vagões'}
+                  Total · {r.cargas.length} {r.cargas.length === 1 ? 'carga' : 'cargas'} · {r.cargas.length * 2} vagões
                 </td>
                 <td className="n">{fmt(totalLisas)}</td>
                 <td className="n">{fmt(totalTalas)}</td>
@@ -368,16 +364,15 @@ export function ChecklistVagaoForm() {
 
       {r.cargas.map((c, ci) => {
         const aberta = c.id === cargaAberta;
-        const barras = barrasCarga(c);
-        const resumo = `${c.vagoes.length} ${c.vagoes.length === 1 ? 'vagão' : 'vagões'} · ${fmt(barras)} barras · ${fmtM(metrosCarga(c))} m`;
+        const resumo = `${fmt(barrasCarga(c))} barras · ${fmtM(metrosCarga(c))} m`;
         if (!aberta) {
           return (
             <section key={c.id} className="card chk-carga-fechada" aria-label={ordinal(ci + 1)}>
               <div className="chk-carga-fechada-info">
                 <span className="chk-carga-nome">{ordinal(ci + 1)}</span>
                 <span className="chk-placas">
-                  {c.vagoes.map((v) => (
-                    <span key={v.id} className="chk-placa">{v.placa.trim().toLocaleUpperCase('pt-BR') || 'Sem placa'}</span>
+                  {c.vagoes.map((v, vi) => (
+                    <span key={vi} className="chk-placa">{codigo(v) || `Vagão ${vi + 1} sem código`}</span>
                   ))}
                 </span>
               </div>
@@ -397,7 +392,7 @@ export function ChecklistVagaoForm() {
                   className="chk-remover-texto"
                   onClick={() => {
                     const resto = r.cargas.filter((x) => x.id !== c.id);
-                    mudarCargas(() => resto);
+                    setR((a) => ({ ...a, cargas: resto }));
                     setCargaAberta(resto[resto.length - 1].id);
                   }}
                 >
@@ -406,135 +401,118 @@ export function ChecklistVagaoForm() {
               )}
             </div>
 
-            {c.vagoes.map((v, vi) => (
-              <div key={v.id} className="chk-vagao">
-                <div className="chk-vagao-cab">
-                  <div className="field">
-                    <label htmlFor={`chk-placa-${v.id}`}>Vagão {vi + 1}</label>
-                    <input
-                      id={`chk-placa-${v.id}`}
-                      className="h-11 chk-input-placa"
-                      placeholder="Ex.: PER-355073-7"
-                      autoCapitalize="characters"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      value={v.placa}
-                      onChange={(e) => mudarVagao(c.id, v.id, (x) => ({ ...x, placa: e.target.value.toLocaleUpperCase('pt-BR') }))}
-                    />
-                  </div>
-                  <span className="chk-vagao-tot">{fmt(barrasVagao(v))} barras · {fmtM(metrosVagao(v))} m</span>
-                  {c.vagoes.length > 1 && (
-                    <button
-                      type="button"
-                      className="chk-remover-texto"
-                      onClick={() => mudarCargas((cs) => cs.map((x) => (x.id === c.id ? { ...x, vagoes: x.vagoes.filter((y) => y.id !== v.id) } : x)))}
-                    >
-                      Remover vagão
-                    </button>
-                  )}
+            <div className="chk-vagoes-par">
+              {c.vagoes.map((v, vi) => (
+                <div key={vi} className="field">
+                  <label htmlFor={`chk-vagao-${c.id}-${vi}`}>Vagão {vi + 1}</label>
+                  <input
+                    id={`chk-vagao-${c.id}-${vi}`}
+                    className="h-11 chk-input-placa"
+                    placeholder="Ex.: PER-355073-7"
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={v}
+                    onChange={(e) => {
+                      const valor = e.target.value.toLocaleUpperCase('pt-BR');
+                      mudarCarga(c.id, (x) => ({ ...x, vagoes: (vi === 0 ? [valor, x.vagoes[1]] : [x.vagoes[0], valor]) as [string, string] }));
+                    }}
+                  />
                 </div>
+              ))}
+            </div>
+            <p className="chk-dica">Os dois vagões levam os mesmos trilhos: lance as barras uma vez só, para a carga.</p>
 
-                <div className="chk-linhas">
-                  <div className="chk-linha chk-linha-cab" aria-hidden="true">
-                    <span>Perfil</span>
-                    <span>Marca</span>
-                    <span>Lisa</span>
-                    <span>Tala</span>
-                    <span></span>
-                  </div>
-                  {v.linhas.map((l, li) => {
-                    const ehOutro = Boolean(l.perfil) && !(PERFIS_FOLHA as readonly string[]).includes(l.perfil);
-                    const rotulo = `vagão ${vi + 1}, linha ${li + 1}`;
-                    return (
-                      <div key={l.id} className="chk-linha">
-                        <div className="chk-perfil">
-                          <div className="chk-seg" role="radiogroup" aria-label={`Perfil, ${rotulo}`}>
-                            {PERFIS_FOLHA.map((p) => (
-                              <button key={p} type="button" role="radio" aria-checked={l.perfil === p} className={l.perfil === p ? 'ativo' : undefined} onClick={() => mudarLinha(c.id, v.id, l.id, { perfil: p })}>
-                                {p}
-                              </button>
-                            ))}
-                            <button type="button" role="radio" aria-checked={ehOutro} className={ehOutro ? 'ativo' : undefined} onClick={() => mudarLinha(c.id, v.id, l.id, { perfil: ehOutro ? l.perfil : OUTROS_PERFIS[OUTROS_PERFIS.length - 1] })}>
-                              {ehOutro ? l.perfil : 'Outro'}
+            <div className="chk-vagao">
+              <div className="chk-linhas">
+                <div className="chk-linha chk-linha-cab" aria-hidden="true">
+                  <span>Perfil</span>
+                  <span>Marca</span>
+                  <span>Lisa</span>
+                  <span>Tala</span>
+                  <span></span>
+                </div>
+                {c.linhas.map((l, li) => {
+                  const ehOutro = Boolean(l.perfil) && !(PERFIS_FOLHA as readonly string[]).includes(l.perfil);
+                  const rotulo = `${ordinal(ci + 1)}, linha ${li + 1}`;
+                  return (
+                    <div key={l.id} className="chk-linha">
+                      <div className="chk-perfil">
+                        <div className="chk-seg" role="radiogroup" aria-label={`Perfil, ${rotulo}`}>
+                          {PERFIS_FOLHA.map((p) => (
+                            <button key={p} type="button" role="radio" aria-checked={l.perfil === p} className={l.perfil === p ? 'ativo' : undefined} onClick={() => mudarLinha(c.id, l.id, { perfil: p })}>
+                              {p}
                             </button>
-                          </div>
-                          {ehOutro && (
-                            <select aria-label={`Outro perfil, ${rotulo}`} className="h-11" value={l.perfil} onChange={(e) => mudarLinha(c.id, v.id, l.id, { perfil: e.target.value })}>
-                              {OUTROS_PERFIS.map((p) => (
-                                <option key={p} value={p}>{p}</option>
-                              ))}
-                            </select>
-                          )}
+                          ))}
+                          <button type="button" role="radio" aria-checked={ehOutro} className={ehOutro ? 'ativo' : undefined} onClick={() => mudarLinha(c.id, l.id, { perfil: ehOutro ? l.perfil : OUTROS_PERFIS[OUTROS_PERFIS.length - 1] })}>
+                            {ehOutro ? l.perfil : 'Outro'}
+                          </button>
                         </div>
-                        <div className="chk-marca">
-                          <select aria-label={`Marca, ${rotulo}`} className="h-11" value={l.marca} onChange={(e) => mudarLinha(c.id, v.id, l.id, { marca: e.target.value as Marca })}>
-                            <option value="" disabled>Marca</option>
-                            {MARCAS.map((m) => (
-                              <option key={m} value={m}>{m === 'OUTROS' ? 'Outros' : MARCA_LABEL[m]}</option>
+                        {ehOutro && (
+                          <select aria-label={`Outro perfil, ${rotulo}`} className="h-11" value={l.perfil} onChange={(e) => mudarLinha(c.id, l.id, { perfil: e.target.value })}>
+                            {OUTROS_PERFIS.map((p) => (
+                              <option key={p} value={p}>{p}</option>
                             ))}
                           </select>
-                          {l.marca === 'OUTROS' && (
-                            <input className="h-11" placeholder="Nome do fabricante" aria-label={`Fabricante, ${rotulo}`} value={l.fabricanteOutro} onChange={(e) => mudarLinha(c.id, v.id, l.id, { fabricanteOutro: e.target.value })} />
-                          )}
-                        </div>
-                        <label className="chk-num">
-                          <span>Lisa</span>
-                          <input inputMode="numeric" pattern="[0-9]*" placeholder="0" className="h-11" aria-label={`Barras lisas, ${rotulo}`} value={l.lisa} onChange={(e) => mudarLinha(c.id, v.id, l.id, { lisa: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
-                        </label>
-                        <label className="chk-num">
-                          <span>Tala</span>
-                          <input inputMode="numeric" pattern="[0-9]*" placeholder="0" className="h-11" aria-label={`Talas, ${rotulo}`} value={l.tala} onChange={(e) => mudarLinha(c.id, v.id, l.id, { tala: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
-                        </label>
-                        {v.linhas.length > 1 ? (
-                          <button type="button" className="chk-remover" aria-label={`Remover linha ${li + 1} do vagão ${vi + 1}`} onClick={() => mudarVagao(c.id, v.id, (x) => ({ ...x, linhas: x.linhas.filter((y) => y.id !== l.id) }))}>
-                            <IconeFechar size={16} />
-                          </button>
-                        ) : (
-                          <span aria-hidden="true"></span>
                         )}
-                        <div className="chk-compr" role="radiogroup" aria-label={`Comprimento da barra, ${rotulo}`}>
-                          <span className="chk-compr-rotulo">Barra de</span>
-                          {COMPRIMENTOS_VAGAO.map((m) => {
-                            const ativo = !l.comprOutro && comprLinha(l) === m;
-                            return (
-                              <button key={m} type="button" role="radio" aria-checked={ativo} className={ativo ? 'ativo' : undefined} onClick={() => mudarLinha(c.id, v.id, l.id, { comprimento: String(m), comprOutro: false })}>
-                                {m} m
-                              </button>
-                            );
-                          })}
-                          <button type="button" role="radio" aria-checked={Boolean(l.comprOutro)} className={l.comprOutro ? 'ativo' : undefined} onClick={() => mudarLinha(c.id, v.id, l.id, { comprOutro: true, comprimento: '' })}>
-                            Outro
-                          </button>
-                          {l.comprOutro && (
-                            <input inputMode="decimal" placeholder="Ex.: 18" className="h-11 chk-compr-outro" aria-label={`Outro comprimento em metros, ${rotulo}`} value={l.comprimento ?? ''} onChange={(e) => mudarLinha(c.id, v.id, l.id, { comprimento: e.target.value.replace(/[^\d,.]/g, '').slice(0, 5) })} />
-                          )}
-                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-                <button type="button" className="chk-add" onClick={() => mudarVagao(c.id, v.id, (x) => ({ ...x, linhas: [...x.linhas, linhaNova(x.linhas[x.linhas.length - 1])] }))}>
-                  <IconeMais size={16} /> Adicionar perfil ou marca
-                </button>
+                      <div className="chk-marca">
+                        <select aria-label={`Marca, ${rotulo}`} className="h-11" value={l.marca} onChange={(e) => mudarLinha(c.id, l.id, { marca: e.target.value as Marca })}>
+                          <option value="" disabled>Marca</option>
+                          {MARCAS.map((m) => (
+                            <option key={m} value={m}>{m === 'OUTROS' ? 'Outros' : MARCA_LABEL[m]}</option>
+                          ))}
+                        </select>
+                        {l.marca === 'OUTROS' && (
+                          <input className="h-11" placeholder="Nome do fabricante" aria-label={`Fabricante, ${rotulo}`} value={l.fabricanteOutro} onChange={(e) => mudarLinha(c.id, l.id, { fabricanteOutro: e.target.value })} />
+                        )}
+                      </div>
+                      <label className="chk-num">
+                        <span>Lisa</span>
+                        <input inputMode="numeric" pattern="[0-9]*" placeholder="0" className="h-11" aria-label={`Barras lisas, ${rotulo}`} value={l.lisa} onChange={(e) => mudarLinha(c.id, l.id, { lisa: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+                      </label>
+                      <label className="chk-num">
+                        <span>Tala</span>
+                        <input inputMode="numeric" pattern="[0-9]*" placeholder="0" className="h-11" aria-label={`Talas, ${rotulo}`} value={l.tala} onChange={(e) => mudarLinha(c.id, l.id, { tala: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+                      </label>
+                      {c.linhas.length > 1 ? (
+                        <button type="button" className="chk-remover" aria-label={`Remover linha ${li + 1} da ${ordinal(ci + 1)}`} onClick={() => mudarCarga(c.id, (x) => ({ ...x, linhas: x.linhas.filter((y) => y.id !== l.id) }))}>
+                          <IconeFechar size={16} />
+                        </button>
+                      ) : (
+                        <span aria-hidden="true"></span>
+                      )}
+                      <div className="chk-compr" role="radiogroup" aria-label={`Comprimento da barra, ${rotulo}`}>
+                        <span className="chk-compr-rotulo">Barra de</span>
+                        {COMPRIMENTOS_VAGAO.map((m) => {
+                          const ativo = !l.comprOutro && comprLinha(l) === m;
+                          return (
+                            <button key={m} type="button" role="radio" aria-checked={ativo} className={ativo ? 'ativo' : undefined} onClick={() => mudarLinha(c.id, l.id, { comprimento: String(m), comprOutro: false })}>
+                              {m} m
+                            </button>
+                          );
+                        })}
+                        <button type="button" role="radio" aria-checked={l.comprOutro} className={l.comprOutro ? 'ativo' : undefined} onClick={() => mudarLinha(c.id, l.id, { comprOutro: true, comprimento: '' })}>
+                          Outro
+                        </button>
+                        {l.comprOutro && (
+                          <input inputMode="decimal" placeholder="Ex.: 18" className="h-11 chk-compr-outro" aria-label={`Outro comprimento em metros, ${rotulo}`} value={l.comprimento} onChange={(e) => mudarLinha(c.id, l.id, { comprimento: e.target.value.replace(/[^\d,.]/g, '').slice(0, 5) })} />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
-
-            <button
-              type="button"
-              className="btn btn-ghost w-full"
-              onClick={() => {
-                const ult = c.vagoes[c.vagoes.length - 1];
-                mudarCargas((cs) => cs.map((x) => (x.id === c.id ? { ...x, vagoes: [...x.vagoes, vagaoNovo(ult?.linhas[ult.linhas.length - 1])] } : x)));
-              }}
-            >
-              <IconeMais size={18} /> Adicionar vagão nesta carga
-            </button>
+              <button type="button" className="chk-add" onClick={() => mudarCarga(c.id, (x) => ({ ...x, linhas: [...x.linhas, linhaNova(x.linhas[x.linhas.length - 1])] }))}>
+                <IconeMais size={16} /> Adicionar outro perfil, marca ou comprimento
+              </button>
+            </div>
           </section>
         );
       })}
 
       <button type="button" className="btn btn-ghost w-full" onClick={adicionarCarga}>
-        <IconeMais size={18} /> Nova carga
+        <IconeMais size={18} /> Começar a {ordinal(r.cargas.length + 1)}
       </button>
 
       <div className="field">
@@ -558,7 +536,7 @@ export function ChecklistVagaoForm() {
 
       <div className="chk-base">
         <div className="chk-base-tots" aria-live="polite">
-          <div><b>{fmt(totalBarras)}</b><small>Barras</small></div>
+          <div><b>{fmt(r.cargas.length)}</b><small>Cargas</small></div>
           <div><b>{fmt(totalLisas)}</b><small>Lisas</small></div>
           <div><b>{fmt(totalTalas)}</b><small>Talas</small></div>
           <div><b>{fmtM(totalMetros)} m</b><small>Total</small></div>

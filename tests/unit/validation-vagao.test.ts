@@ -34,50 +34,48 @@ describe('chegadaVagaoSchema', () => {
 });
 
 
-function folha(cargas: unknown[] = [{ vagoes: [{ vagao: 'per-355073-7', linhas: [{ perfil: 'TR68', marca: 'NIPPON', lisa: 20, tala: 0 }] }] }]) {
+function folha(cargas: unknown[] = [{ vagoes: ['per-355073-7', 'PER-355358-2'], linhas: [{ perfil: 'TR68', marca: 'NIPPON', lisa: 20, tala: 0 }] }]) {
   return { data: '2026-11-30', origem: 'ZSO', responsavelPatio: 'Rafael R. M.', cargas };
 }
+const linha = (extra: Record<string, unknown> = {}) => ({ perfil: 'TR68', marca: 'NIPPON', lisa: 10, tala: 0, ...extra });
 
 describe('checklistVagaoSchema', () => {
-  it('aceita uma folha com uma carga, um vagão e uma linha', () => {
+  it('aceita uma carga com os dois vagões e uma linha de barras', () => {
     const r = checklistVagaoSchema.safeParse(folha());
     expect(r.success).toBe(true);
-    if (r.success) expect(r.data.cargas[0].vagoes[0].vagao).toBe('PER-355073-7');
+    if (r.success) expect(r.data.cargas[0].vagoes).toEqual(['PER-355073-7', 'PER-355358-2']);
+  });
+
+  it('rejeita carga com um vagão só', () => {
+    expect(checklistVagaoSchema.safeParse(folha([{ vagoes: ['PER-1'], linhas: [linha()] }])).success).toBe(false);
   });
 
   it('aceita linha só com talas', () => {
-    const r = checklistVagaoSchema.safeParse(folha([{ vagoes: [{ vagao: 'PER-1', linhas: [{ perfil: 'TR60', marca: 'EVRAZ', lisa: 0, tala: 4 }] }] }]));
-    expect(r.success).toBe(true);
+    expect(checklistVagaoSchema.safeParse(folha([{ vagoes: ['PER-1', 'PER-2'], linhas: [linha({ perfil: 'TR60', marca: 'EVRAZ', lisa: 0, tala: 4 })] }])).success).toBe(true);
   });
 
   it('rejeita linha sem lisa e sem tala', () => {
-    const r = checklistVagaoSchema.safeParse(folha([{ vagoes: [{ vagao: 'PER-1', linhas: [{ perfil: 'TR60', marca: 'EVRAZ', lisa: 0, tala: 0 }] }] }]));
-    expect(r.success).toBe(false);
+    expect(checklistVagaoSchema.safeParse(folha([{ vagoes: ['PER-1', 'PER-2'], linhas: [linha({ lisa: 0 })] }])).success).toBe(false);
   });
 
   it('rejeita origem fora de ZSO e LSE', () => {
     expect(checklistVagaoSchema.safeParse({ ...folha(), origem: 'ZEV' }).success).toBe(false);
   });
 
-  it('rejeita a mesma placa em duas cargas', () => {
-    const linha = { perfil: 'TR68', marca: 'NIPPON', lisa: 10, tala: 0 };
-    const r = checklistVagaoSchema.safeParse(folha([{ vagoes: [{ vagao: 'PER-1', linhas: [linha] }] }, { vagoes: [{ vagao: 'per-1', linhas: [linha] }] }]));
+  it('rejeita o mesmo vagão em duas cargas', () => {
+    const r = checklistVagaoSchema.safeParse(folha([{ vagoes: ['PER-1', 'PER-2'], linhas: [linha()] }, { vagoes: ['per-1', 'PER-3'], linhas: [linha()] }]));
     expect(r.success).toBe(false);
     if (!r.success) expect(r.error.issues.map((i) => i.message)).toContain('O vagão PER-1 aparece duas vezes.');
   });
 
-  it('rejeita carga sem vagão', () => {
-    expect(checklistVagaoSchema.safeParse(folha([{ vagoes: [] }])).success).toBe(false);
-  });
-
   it('usa 24 m quando o comprimento não vem e aceita 22 m', () => {
     const r = checklistVagaoSchema.safeParse(folha());
-    expect(r.success && r.data.cargas[0].vagoes[0].linhas[0].comprimento).toBe(24);
-    const r22 = checklistVagaoSchema.safeParse(folha([{ vagoes: [{ vagao: 'PER-2', linhas: [{ perfil: 'TR68', marca: 'NIPPON', lisa: 10, tala: 0, comprimento: 22 }] }] }]));
-    expect(r22.success && r22.data.cargas[0].vagoes[0].linhas[0].comprimento).toBe(22);
+    expect(r.success && r.data.cargas[0].linhas[0].comprimento).toBe(24);
+    const r22 = checklistVagaoSchema.safeParse(folha([{ vagoes: ['PER-1', 'PER-2'], linhas: [linha({ comprimento: 22 })] }]));
+    expect(r22.success && r22.data.cargas[0].linhas[0].comprimento).toBe(22);
   });
 
   it('rejeita comprimento fora de 1 a 30 m', () => {
-    expect(checklistVagaoSchema.safeParse(folha([{ vagoes: [{ vagao: 'PER-3', linhas: [{ perfil: 'TR68', marca: 'NIPPON', lisa: 10, tala: 0, comprimento: 0 }] }] }])).success).toBe(false);
+    expect(checklistVagaoSchema.safeParse(folha([{ vagoes: ['PER-1', 'PER-2'], linhas: [linha({ comprimento: 0 })] }])).success).toBe(false);
   });
 });
