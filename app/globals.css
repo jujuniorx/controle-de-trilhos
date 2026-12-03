@@ -2539,3 +2539,66 @@ html[data-intro][data-cena="recua"] .setor-tile { animation: sobe-fade .6s ease-
 @media (max-width: 900px) { .rel-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .rel-cards { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .rel-card { transition: none; } .rel-card:hover { transform: none; } }
+
+/* ── Usina · Geração da semana (equipe → dia → carretas) ── */
+.ger-semana { display: grid; gap: 14px; }
+.ger-equipes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ger-equipe {
+  display: grid; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 14px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+}
+.ger-equipe.ativo { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.ger-equipe-nome { font-weight: 600; font-size: .95rem; }
+.ger-equipe-tot { font-size: .8rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.ger-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.ger-dia {
+  display: grid; gap: 1px; justify-items: center; padding: 8px 4px; border-radius: 12px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+}
+.ger-dia-sigla { font-family: var(--font-condensed), sans-serif; font-size: .74rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); }
+.ger-dia-num { font-family: var(--font-condensed), sans-serif; font-size: 1.2rem; font-weight: 700; line-height: 1.1; }
+.ger-dia-tot { font-size: .68rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.ger-dia.feito .ger-dia-tot { color: var(--ok, var(--ok-dark)); }
+.ger-dia.ativo { background: var(--primary); border-color: var(--primary); }
+.ger-dia.ativo .ger-dia-sigla, .ger-dia.ativo .ger-dia-num, .ger-dia.ativo .ger-dia-tot { color: var(--on-primary, #fff); }
+.ger-equipe:focus-visible, .ger-dia:focus-visible, .ger-op:focus-visible, .ger-tag-add:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ger-painel { display: grid; gap: 14px; padding: 16px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line-2); }
+.ger-painel-titulo { font-family: var(--font-condensed), sans-serif; font-size: 1.05rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.ger-dia-campos { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, 2fr); gap: 12px; }
+.ger-carretas { display: grid; gap: 8px; }
+.ger-car { display: grid; grid-template-columns: 34px minmax(0, 1.6fr) minmax(70px, .6fr) minmax(100px, .9fr) minmax(100px, .9fr) 40px; gap: 8px; align-items: center; }
+.ger-car-cab span { font-family: var(--font-condensed), sans-serif; font-size: .7rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }
+.ger-car-cab span:nth-child(n+3):nth-child(-n+5) { text-align: right; padding-right: 14px; }
+.ger-car-bloco { display: grid; gap: 8px; }
+.ger-car-n { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-3); font-family: var(--font-condensed), sans-serif; font-weight: 700; }
+.ger-perfis { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 44px; padding: 5px 6px; border-radius: 12px; background: var(--g3, var(--surface)); border: 1px solid var(--line-2); }
+.ger-tag { padding: 4px 9px; border-radius: 8px; background: var(--surface-3); font-size: .82rem; font-weight: 600; }
+.ger-tag-add { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; min-width: 30px; justify-content: center; padding: 0 8px; border-radius: 8px; border: 1px dashed var(--line-2); color: var(--ink-muted); font-size: .82rem; cursor: pointer; }
+.ger-num span { display: none; }
+.ger-remover { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--ink-dim); cursor: pointer; }
+.ger-remover:hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.ger-escolha { display: grid; gap: 8px; margin-left: 42px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-2); }
+.ger-escolha-rotulo { font-family: var(--font-condensed), sans-serif; font-size: .7rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-muted); }
+.ger-escolha-grupo { display: flex; flex-wrap: wrap; gap: 6px; }
+.ger-op { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2); font-weight: 600; font-size: .88rem; color: var(--ink-muted); cursor: pointer; }
+.ger-op.ativo { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
+.ger-acoes-dia { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.ger-copiar { font-size: .88rem; font-weight: 600; color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; cursor: pointer; }
+.ger-rodape { font-size: .88rem; color: var(--ink-muted); }
+.ger-rodape b { color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .ger-equipes { grid-template-columns: minmax(0, 1fr); }
+  .ger-dias { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ger-dia-campos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ger-obs { grid-column: 1 / -1; }
+  .ger-car-cab { display: none; }
+  .ger-car { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 40px; row-gap: 10px; padding: 10px; border-radius: 14px; border: 1px solid var(--line); }
+  .ger-perfis { grid-column: 2 / 4; }
+  .ger-remover { grid-column: 4; grid-row: 1; }
+  .ger-num { display: grid; gap: 4px; }
+  .ger-num:nth-of-type(1) { grid-column: 2 / 4; }
+  .ger-num:nth-of-type(2) { grid-column: 2; }
+  .ger-num:nth-of-type(3) { grid-column: 3; }
+  .ger-num span { display: block; font-family: var(--font-condensed), sans-serif; font-size: .7rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-muted); }
+  .ger-escolha { margin-left: 0; }
+}

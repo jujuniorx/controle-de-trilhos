@@ -1,9 +1,10 @@
 'use client';
 
-// Geração da semana: por líder, uma tabela de segunda a domingo com uma linha por carreta.
+// Geração da semana: escolhe a equipe, depois o dia, e lança as carretas daquele dia em linhas curtas.
 // Cada carreta tem perfis (vários), barras e metragens. Local, corte e observação são do dia.
-// Tudo vai para o servidor num único campo oculto "dados", que o salvamento da semana lê.
-import { useRef, useState, type ReactNode } from 'react';
+// Tudo vai para o servidor num único campo oculto "dados" (mesmo formato de antes), que o salvamento da semana lê.
+import { useMemo, useRef, useState } from 'react';
+import { IconeFechar, IconeMais } from '@/components/icones/Icones';
 
 export interface CarretaSemana {
   perfis: string[];
@@ -53,6 +54,19 @@ function somar(valores: string[]): number {
 }
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtInt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+const SIGLA_DIA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
+function hojeLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Dia sem nada lançado (nem local, nem corte, nem carreta com algum valor). */
+function diaVazio(x: DiaEditavel): boolean {
+  const carretaComValor = x.carretas.some((c) => c.perfis.length > 0 || c.quantidade.trim() || c.carregamentoM.trim() || c.deixadaViaM.trim());
+  return !x.local.trim() && !x.corte.trim() && !x.observacao.trim() && !carretaComValor;
+}
 
 export function GeracaoSemana({
   dias,
@@ -89,35 +103,61 @@ export function GeracaoSemana({
     return inicial;
   });
 
-  function alterarDia(data: string, lider: string, patch: Partial<Pick<DiaEditavel, 'local' | 'corte' | 'observacao'>>) {
-    setEstado((atual) => ({ ...atual, [data]: { ...atual[data], [lider]: { ...atual[data][lider], ...patch } } }));
+  const [lider, setLider] = useState<string>(lideres[0]?.valor ?? '');
+  const [dataSel, setDataSel] = useState<string>(() => {
+    const hoje = hojeLocal();
+    return dias.some((d) => d.data === hoje) ? hoje : dias[0]?.data ?? '';
+  });
+  const [perfisAbertos, setPerfisAbertos] = useState<number | null>(null);
+
+  function alterarDia(data: string, l: string, patch: Partial<Pick<DiaEditavel, 'local' | 'corte' | 'observacao'>>) {
+    setEstado((atual) => ({ ...atual, [data]: { ...atual[data], [l]: { ...atual[data][l], ...patch } } }));
   }
 
-  function alterarCarreta(data: string, lider: string, chave: number, mudanca: Partial<Omit<CarretaEditavel, 'chave'>>) {
+  function alterarCarreta(data: string, l: string, chave: number, mudanca: Partial<Omit<CarretaEditavel, 'chave'>>) {
     setEstado((atual) => {
-      const d = atual[data][lider];
+      const d = atual[data][l];
       const carretas = d.carretas.map((c) => (c.chave === chave ? { ...c, ...mudanca } : c));
-      return { ...atual, [data]: { ...atual[data], [lider]: { ...d, carretas } } };
+      return { ...atual, [data]: { ...atual[data], [l]: { ...d, carretas } } };
     });
   }
 
-  function alternarPerfil(data: string, lider: string, carreta: CarretaEditavel, perfil: string, marcado: boolean) {
-    const perfis = marcado ? [...carreta.perfis, perfil] : carreta.perfis.filter((p) => p !== perfil);
-    alterarCarreta(data, lider, carreta.chave, { perfis });
+  function alternarPerfil(data: string, l: string, carreta: CarretaEditavel, perfil: string) {
+    const perfis = carreta.perfis.includes(perfil) ? carreta.perfis.filter((p) => p !== perfil) : [...carreta.perfis, perfil];
+    alterarCarreta(data, l, carreta.chave, { perfis });
   }
 
-  function adicionarCarreta(data: string, lider: string) {
-    const nova: CarretaEditavel = { chave: novaChave(), perfis: [], quantidade: '', carregamentoM: '', deixadaViaM: '' };
+  function adicionarCarreta(data: string, l: string) {
+    const chave = novaChave();
     setEstado((atual) => {
-      const d = atual[data][lider];
-      return { ...atual, [data]: { ...atual[data], [lider]: { ...d, carretas: [...d.carretas, nova] } } };
+      const d = atual[data][l];
+      // A carreta nova já vem com os perfis da de cima: quase sempre são os mesmos.
+      const perfis = d.carretas.length > 0 ? [...d.carretas[d.carretas.length - 1].perfis] : [];
+      const nova: CarretaEditavel = { chave, perfis, quantidade: '', carregamentoM: '', deixadaViaM: '' };
+      return { ...atual, [data]: { ...atual[data], [l]: { ...d, carretas: [...d.carretas, nova] } } };
     });
   }
 
-  function removerCarreta(data: string, lider: string, chave: number) {
+  function removerCarreta(data: string, l: string, chave: number) {
     setEstado((atual) => {
-      const d = atual[data][lider];
-      return { ...atual, [data]: { ...atual[data], [lider]: { ...d, carretas: d.carretas.filter((c) => c.chave !== chave) } } };
+      const d = atual[data][l];
+      return { ...atual, [data]: { ...atual[data], [l]: { ...d, carretas: d.carretas.filter((c) => c.chave !== chave) } } };
+    });
+    if (perfisAbertos === chave) setPerfisAbertos(null);
+  }
+
+  /** Traz local e perfis do dia anterior (os números ficam vazios). Só cria carretas se o dia ainda não tem. */
+  function copiarDoDiaAnterior(data: string, l: string) {
+    const i = dias.findIndex((d) => d.data === data);
+    if (i <= 0) return;
+    setEstado((atual) => {
+      const anterior = atual[dias[i - 1].data][l];
+      const d = atual[data][l];
+      const carretas =
+        d.carretas.length > 0
+          ? d.carretas
+          : anterior.carretas.map((c) => ({ chave: novaChave(), perfis: [...c.perfis], quantidade: '', carregamentoM: '', deixadaViaM: '' }));
+      return { ...atual, [data]: { ...atual[data], [l]: { ...d, local: d.local.trim() ? d.local : anterior.local, carretas } } };
     });
   }
 
@@ -142,110 +182,189 @@ export function GeracaoSemana({
     ]),
   );
 
-  /** Célula do dia: rótulo, corte, local, observação e o total das carretas. */
-  function celulaDia(d: DiaGeracaoSemana, lider: { valor: string; rotulo: string }, x: DiaEditavel, rowSpan: number): ReactNode {
-    return (
-      <td rowSpan={rowSpan} className="w-64 border-t border-line py-2 align-top">
-        <p className="font-medium">{d.rotulo}</p>
-        <div className="mt-2 space-y-2">
-          <div className="field">
-            <label>Corte (m)</label>
-            <input inputMode="decimal" value={x.corte} onChange={(e) => alterarDia(d.data, lider.valor, { corte: e.target.value })} className="h-11 w-28" aria-label={`Corte ${lider.rotulo} ${d.rotulo}`} />
-          </div>
-          <div className="field">
-            <label>Local</label>
-            <input value={x.local} onChange={(e) => alterarDia(d.data, lider.valor, { local: e.target.value })} className="h-11 w-full" aria-label={`Local ${lider.rotulo} ${d.rotulo}`} />
-          </div>
-          <div className="field">
-            <label>Observação</label>
-            <textarea rows={2} value={x.observacao} onChange={(e) => alterarDia(d.data, lider.valor, { observacao: e.target.value })} className="w-full" aria-label={`Observação ${lider.rotulo} ${d.rotulo}`} />
-          </div>
-          <p className="text-xs text-ink-muted">
-            Carregado {fmt(somar(x.carretas.map((c) => c.carregamentoM)))} m · Deixado {fmt(somar(x.carretas.map((c) => c.deixadaViaM)))} m · Barras {fmt(somar(x.carretas.map((c) => c.quantidade)))}
-          </p>
-        </div>
-      </td>
+  // Perfis mais usados na semana (todas as equipes) vêm primeiro na escolha.
+  const maisUsados = useMemo(() => {
+    const conta = new Map<string, number>();
+    for (const d of dias) for (const l of lideres) for (const c of estado[d.data][l.valor].carretas) for (const p of c.perfis) conta.set(p, (conta.get(p) ?? 0) + 1);
+    return [...conta.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p).filter((p) => opcoesPerfis.includes(p)).slice(0, 4);
+  }, [estado, dias, lideres, opcoesPerfis]);
+  const outrosPerfis = opcoesPerfis.filter((p) => !maisUsados.includes(p));
+
+  const totaisDia = (x: DiaEditavel) => ({
+    carretas: x.carretas.length,
+    barras: somar(x.carretas.map((c) => c.quantidade)),
+    carregado: somar(x.carretas.map((c) => c.carregamentoM)),
+    deixado: somar(x.carretas.map((c) => c.deixadaViaM)),
+  });
+
+  const totaisSemana = (l: string) =>
+    dias.reduce(
+      (t, d) => {
+        const x = totaisDia(estado[d.data][l]);
+        return { barras: t.barras + x.barras, metros: t.metros + x.carregado + x.deixado };
+      },
+      { barras: 0, metros: 0 },
     );
-  }
+
+  const diaAtual = dias.find((d) => d.data === dataSel) ?? dias[0];
+  const liderAtual = lideres.find((l) => l.valor === lider) ?? lideres[0];
+  if (!diaAtual || !liderAtual) return null;
+  const x = estado[diaAtual.data][liderAtual.valor];
+  const tot = totaisDia(x);
+  const indiceDia = dias.findIndex((d) => d.data === diaAtual.data);
+  const rotuloCurto = `${liderAtual.rotulo} ${diaAtual.rotulo}`;
 
   return (
-    <div className="space-y-6">
+    <div className="ger-semana">
       <input type="hidden" name="dados" value={JSON.stringify(dados)} />
-      {lideres.map((l) => (
-        <div key={l.valor} className="space-y-2">
-          <p className="text-sm font-semibold">{l.rotulo}</p>
-          <div className="tbl-wrap">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-ink-muted">
-                  <th className="py-2">Dia</th>
-                  <th className="py-2">Carreta</th>
-                  <th className="py-2">Perfis</th>
-                  <th className="py-2 text-right">Barras</th>
-                  <th className="py-2 text-right">Carregado (m)</th>
-                  <th className="py-2 text-right">Deixado na via (m)</th>
-                  <th className="py-2"><span className="sr-only">Remover</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {dias.flatMap((d) => {
-                  const x = estado[d.data][l.valor];
-                  const n = x.carretas.length;
-                  const linhas: ReactNode[] = x.carretas.map((c, idx) => (
-                    <tr key={c.chave} className="border-t border-line" data-dia={d.data}>
-                      {idx === 0 && celulaDia(d, l, x, n + 1)}
-                      <td className="py-2 align-top font-medium">Carreta {idx + 1}</td>
-                      <td className="py-2 align-top">
-                        <div className="flex max-w-xs flex-wrap gap-1">
-                          {opcoesPerfis.map((p) => (
-                            <label key={p} className="inline-flex h-9 items-center gap-1 rounded border border-line px-2 text-xs">
-                              <input type="checkbox" checked={c.perfis.includes(p)} onChange={(e) => alternarPerfil(d.data, l.valor, c, p, e.target.checked)} />
-                              {p}
-                            </label>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="py-2 align-top">
-                        <div className="field">
-                          <label>Barras</label>
-                          <input inputMode="numeric" value={c.quantidade} onChange={(e) => alterarCarreta(d.data, l.valor, c.chave, { quantidade: e.target.value })} className="h-11 w-20" aria-label={`Barras ${l.rotulo} ${d.rotulo} carreta ${idx + 1}`} />
-                        </div>
-                      </td>
-                      <td className="py-2 align-top">
-                        <div className="field">
-                          <label>Carregado (m)</label>
-                          <input inputMode="decimal" value={c.carregamentoM} onChange={(e) => alterarCarreta(d.data, l.valor, c.chave, { carregamentoM: e.target.value })} className="h-11 w-28" aria-label={`Carregado ${l.rotulo} ${d.rotulo} carreta ${idx + 1}`} />
-                        </div>
-                      </td>
-                      <td className="py-2 align-top">
-                        <div className="field">
-                          <label>Deixado na via (m)</label>
-                          <input inputMode="decimal" value={c.deixadaViaM} onChange={(e) => alterarCarreta(d.data, l.valor, c.chave, { deixadaViaM: e.target.value })} className="h-11 w-28" aria-label={`Deixado ${l.rotulo} ${d.rotulo} carreta ${idx + 1}`} />
-                        </div>
-                      </td>
-                      <td className="py-2 text-right align-top">
-                        <button type="button" className="h-11 text-sm text-bad underline" onClick={() => removerCarreta(d.data, l.valor, c.chave)}>Remover</button>
-                      </td>
-                    </tr>
-                  ));
-                  // Linha final do dia: adicionar carreta. Sem carretas, ela também abre a célula do dia.
-                  const adicionar = (
-                    <tr key={`${d.data}-add`} className={n === 0 ? 'border-t border-line' : undefined} data-dia={d.data}>
-                      {n === 0 && celulaDia(d, l, x, 1)}
-                      <td colSpan={6} className="py-2">
-                        <button type="button" className="btn btn-ghost h-11" onClick={() => adicionarCarreta(d.data, l.valor)}>
-                          Adicionar carreta
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                  return n === 0 ? [adicionar] : [...linhas, adicionar];
-                })}
-              </tbody>
-            </table>
+
+      <div className="ger-equipes" role="tablist" aria-label="Equipe">
+        {lideres.map((l) => {
+          const t = totaisSemana(l.valor);
+          return (
+            <button
+              key={l.valor}
+              type="button"
+              role="tab"
+              aria-selected={l.valor === liderAtual.valor}
+              className={`ger-equipe${l.valor === liderAtual.valor ? ' ativo' : ''}`}
+              onClick={() => { setLider(l.valor); setPerfisAbertos(null); }}
+            >
+              <span className="ger-equipe-nome">{l.rotulo}</span>
+              <span className="ger-equipe-tot">Semana: {fmt(t.metros)} m · {fmtInt(t.barras)} barras</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="ger-dias" role="tablist" aria-label="Dia da semana">
+        {dias.map((d, i) => {
+          const dx = estado[d.data][liderAtual.valor];
+          const vazio = diaVazio(dx);
+          const t = totaisDia(dx);
+          return (
+            <button
+              key={d.data}
+              type="button"
+              role="tab"
+              aria-selected={d.data === diaAtual.data}
+              aria-label={d.rotulo}
+              className={`ger-dia${d.data === diaAtual.data ? ' ativo' : ''}${vazio ? '' : ' feito'}`}
+              onClick={() => { setDataSel(d.data); setPerfisAbertos(null); }}
+            >
+              <span className="ger-dia-sigla">{SIGLA_DIA[i] ?? ''}</span>
+              <span className="ger-dia-num">{d.data.slice(8, 10)}</span>
+              <span className="ger-dia-tot">{vazio ? 'Vazio' : `${fmtInt(t.carregado + t.deixado)} m`}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="ger-painel" role="tabpanel" aria-label={rotuloCurto}>
+        <p className="ger-painel-titulo">{liderAtual.rotulo} · {diaAtual.rotulo}</p>
+
+        <div className="ger-dia-campos">
+          <div className="field">
+            <label htmlFor="ger-local">Local</label>
+            <input id="ger-local" value={x.local} onChange={(e) => alterarDia(diaAtual.data, liderAtual.valor, { local: e.target.value })} className="h-11 w-full" placeholder="Ex.: ZEV" />
+          </div>
+          <div className="field">
+            <label htmlFor="ger-corte">Corte (m)</label>
+            <input id="ger-corte" inputMode="decimal" value={x.corte} onChange={(e) => alterarDia(diaAtual.data, liderAtual.valor, { corte: e.target.value })} className="h-11 w-full text-right" />
+          </div>
+          <div className="field ger-obs">
+            <label htmlFor="ger-obs">Observação do dia</label>
+            <input id="ger-obs" value={x.observacao} onChange={(e) => alterarDia(diaAtual.data, liderAtual.valor, { observacao: e.target.value })} className="h-11 w-full" maxLength={500} />
           </div>
         </div>
-      ))}
+
+        <div className="ger-carretas">
+          {x.carretas.length > 0 && (
+            <div className="ger-car ger-car-cab" aria-hidden="true">
+              <span></span><span>Perfis</span><span>Barras</span><span>Carregado (m)</span><span>Deixado na via (m)</span><span></span>
+            </div>
+          )}
+          {x.carretas.map((c, idx) => (
+            <div key={c.chave} className="ger-car-bloco">
+              <div className="ger-car">
+                <span className="ger-car-n" aria-hidden="true">{idx + 1}</span>
+                <div className="ger-perfis">
+                  {c.perfis.map((p) => (
+                    <span key={p} className="ger-tag">{p}</span>
+                  ))}
+                  <button
+                    type="button"
+                    className="ger-tag-add"
+                    aria-expanded={perfisAbertos === c.chave}
+                    aria-label={`Escolher perfis da carreta ${idx + 1}`}
+                    onClick={() => setPerfisAbertos(perfisAbertos === c.chave ? null : c.chave)}
+                  >
+                    <IconeMais size={14} />
+                    {c.perfis.length === 0 && <span>Perfis</span>}
+                  </button>
+                </div>
+                <label className="ger-num">
+                  <span>Barras</span>
+                  <input inputMode="numeric" value={c.quantidade} onChange={(e) => alterarCarreta(diaAtual.data, liderAtual.valor, c.chave, { quantidade: e.target.value })} className="h-11 w-full text-right" aria-label={`Barras ${rotuloCurto} carreta ${idx + 1}`} />
+                </label>
+                <label className="ger-num">
+                  <span>Carregado (m)</span>
+                  <input inputMode="decimal" value={c.carregamentoM} onChange={(e) => alterarCarreta(diaAtual.data, liderAtual.valor, c.chave, { carregamentoM: e.target.value })} className="h-11 w-full text-right" aria-label={`Carregado ${rotuloCurto} carreta ${idx + 1}`} />
+                </label>
+                <label className="ger-num">
+                  <span>Deixado na via (m)</span>
+                  <input inputMode="decimal" value={c.deixadaViaM} onChange={(e) => alterarCarreta(diaAtual.data, liderAtual.valor, c.chave, { deixadaViaM: e.target.value })} className="h-11 w-full text-right" aria-label={`Deixado ${rotuloCurto} carreta ${idx + 1}`} />
+                </label>
+                <button type="button" className="ger-remover" aria-label={`Remover carreta ${idx + 1}`} onClick={() => removerCarreta(diaAtual.data, liderAtual.valor, c.chave)}>
+                  <IconeFechar size={16} />
+                </button>
+              </div>
+              {perfisAbertos === c.chave && (
+                <div className="ger-escolha" role="group" aria-label={`Perfis da carreta ${idx + 1}`}>
+                  {maisUsados.length > 0 && (
+                    <>
+                      <p className="ger-escolha-rotulo">Mais usados</p>
+                      <div className="ger-escolha-grupo">
+                        {maisUsados.map((p) => (
+                          <button key={p} type="button" aria-pressed={c.perfis.includes(p)} className={`ger-op${c.perfis.includes(p) ? ' ativo' : ''}`} onClick={() => alternarPerfil(diaAtual.data, liderAtual.valor, c, p)}>
+                            {p}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  <p className="ger-escolha-rotulo">{maisUsados.length > 0 ? 'Outros' : 'Perfis'}</p>
+                  <div className="ger-escolha-grupo">
+                    {outrosPerfis.map((p) => (
+                      <button key={p} type="button" aria-pressed={c.perfis.includes(p)} className={`ger-op${c.perfis.includes(p) ? ' ativo' : ''}`} onClick={() => alternarPerfil(diaAtual.data, liderAtual.valor, c, p)}>
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                  <div>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPerfisAbertos(null)}>Pronto</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+
+          <div className="ger-acoes-dia">
+            <button type="button" className="btn btn-ghost h-11" onClick={() => adicionarCarreta(diaAtual.data, liderAtual.valor)}>
+              <IconeMais size={16} /> Adicionar carreta
+            </button>
+            {indiceDia > 0 && (
+              <button type="button" className="ger-copiar" onClick={() => copiarDoDiaAnterior(diaAtual.data, liderAtual.valor)}>
+                Copiar local e perfis do dia anterior
+              </button>
+            )}
+          </div>
+        </div>
+
+        <p className="ger-rodape">
+          Dia: <b>{tot.carretas} {tot.carretas === 1 ? 'carreta' : 'carretas'} · {fmtInt(tot.barras)} barras · {fmt(tot.carregado)} m carregados · {fmt(tot.deixado)} m na via</b>
+        </p>
+      </div>
     </div>
   );
 }
