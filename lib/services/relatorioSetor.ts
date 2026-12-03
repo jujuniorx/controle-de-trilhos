@@ -204,8 +204,9 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
           tipo: 'RECEBIMENTO',
           equipeGeracao: { not: null },
           dataMovimentacao: {
-            gte: new Date(`${DATA_CORTE_REAL_SISTEMA}T00:00:00-03:00`),
-            lte: new Date(`${fim}T23:59:59-03:00`),
+            // A data do recebimento é gravada à meia-noite UTC do próprio dia (ex.: 2026-12-03T00:00Z).
+            gte: new Date(`${DATA_CORTE_REAL_SISTEMA}T00:00:00Z`),
+            lte: new Date(`${fim}T23:59:59Z`),
           },
         },
         select: {
@@ -218,7 +219,7 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
         if (!r.dataMovimentacao || !r.equipeGeracao) continue;
         const k = TURMAS_GERACAO.findIndex((t) => t.codigo === r.equipeGeracao);
         if (k < 0) continue;
-        const chave = new Date(r.dataMovimentacao.getTime() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+        const chave = r.dataMovimentacao.toISOString().slice(0, 10);
         const metros = r.grupos
           .filter((g) => g.tipoMaterial !== 'NOVO')
           .reduce((soma, g) => soma + Number(g.metrosTotal ?? 0), 0);

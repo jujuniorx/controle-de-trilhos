@@ -14,7 +14,6 @@ export interface DadosEditaveis {
   placaCarreta: string;
   placaCarreta2: string;
   responsavelPatio: string;
-  equipeGeracao: 'ALECIO' | 'JEAN' | 'REGINALDO' | '';
   observacao: string;
 }
 
@@ -40,10 +39,7 @@ export function EditarDadosRecebimentoPainel({ movimentacaoId, inicial }: { movi
     setErro('');
     setSucesso(false);
     setEnviando(true);
-    const r = await editarDadosRecebimentoAction(movimentacaoId, {
-      ...dados,
-      equipeGeracao: dados.equipeGeracao === '' ? null : dados.equipeGeracao,
-    });
+    const r = await editarDadosRecebimentoAction(movimentacaoId, dados);
     setEnviando(false);
     if (!r.ok) {
       setErro(r.erro ?? 'Não foi possível salvar.');
@@ -92,15 +88,6 @@ export function EditarDadosRecebimentoPainel({ movimentacaoId, inicial }: { movi
         <label className="flex flex-col gap-1 text-sm">
           Responsável (Pátio)
           <input className="h-11 w-full" value={dados.responsavelPatio} onChange={(e) => atualizar('responsavelPatio', e.target.value)} />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          Equipe da geração
-          <select className="h-11 w-full" value={dados.equipeGeracao} onChange={(e) => atualizar('equipeGeracao', e.target.value as DadosEditaveis['equipeGeracao'])}>
-            <option value="">Sem equipe (não é geração)</option>
-            <option value="ALECIO">Alécio</option>
-            <option value="JEAN">Jean</option>
-            <option value="REGINALDO">Reginaldo</option>
-          </select>
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Cavalo

@@ -12,7 +12,6 @@ const CAMPOS_EDITAVEIS = [
   'placaCarreta',
   'placaCarreta2',
   'responsavelPatio',
-  'equipeGeracao',
   'observacao',
 ] as const;
 

@@ -9,6 +9,7 @@ import { buscarChegadaDoRecebimento } from '@/lib/services/chegada';
 import { pecasDoGrupo } from '@/lib/domain/regras';
 import { formatarTelefone } from '@/lib/domain/portaria';
 import { ConferenciaPainel } from './ConferenciaPainel';
+import { exigeEquipeGeracao } from '@/lib/services/conferencia';
 import { NfsPainel } from '@/app/admin/(protegido)/NfsPainel';
 import { rotuloNfs } from '@/lib/nf';
 import { EditarMedicoesPainel } from './EditarMedicoesPainel';
@@ -163,7 +164,6 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
             placaCarreta: mov.placaCarreta ?? '',
             placaCarreta2: mov.placaCarreta2 ?? '',
             responsavelPatio: mov.responsavelPatio ?? '',
-            equipeGeracao: (mov.equipeGeracao ?? '') as '' | 'ALECIO' | 'JEAN' | 'REGINALDO',
             observacao: mov.observacao ?? '',
           }}
         />
@@ -305,6 +305,8 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
         temSucata={resumo.temSucata}
         pesoSucataReal={resumo.pesoSucataReal}
         pesoSucataEstimado={resumo.pesoSucataEstimado}
+        exigeEquipe={exigeEquipeGeracao(mov.tipo, mov.grupos)}
+        equipeGeracao={mov.equipeGeracao}
       />
 
       <ConverterTipoPainel movimentacaoId={mov.id} tipoAtual={mov.tipo as 'RECEBIMENTO' | 'REMETIDO'} />

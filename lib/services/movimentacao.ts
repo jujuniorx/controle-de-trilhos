@@ -366,6 +366,8 @@ export function listarPendentesConferencia() {
     where: { status: 'PENDENTE_CONFERENCIA' },
     // Mais recente primeiro: pelo dia da movimentação e, dentro do dia, pela hora em que foi lançada.
     orderBy: [{ dataMovimentacao: 'desc' }, { createdAt: 'desc' }],
+    // Tipo de material dos grupos: a lista marca os recebimentos da geração que ainda estão sem equipe.
+    include: { grupos: { select: { tipoMaterial: true } } },
   });
 }
 

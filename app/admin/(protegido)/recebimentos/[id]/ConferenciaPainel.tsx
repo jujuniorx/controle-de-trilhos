@@ -3,7 +3,14 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { parseNumeroBR } from '@/lib/domain/regras';
-import { informarPesoSucataAction, conferirRecebimentoAction } from './actions';
+import { informarPesoSucataAction, conferirRecebimentoAction, informarEquipeGeracaoAction } from './actions';
+
+const EQUIPES = [
+  { valor: 'ALECIO', rotulo: 'Alécio' },
+  { valor: 'JEAN', rotulo: 'Jean' },
+  { valor: 'REGINALDO', rotulo: 'Reginaldo' },
+] as const;
+type Equipe = (typeof EQUIPES)[number]['valor'];
 
 interface Props {
   movimentacaoId: string;
@@ -12,9 +19,12 @@ interface Props {
   pesoSucataReal: number | null;
   /** Estimativa calculada (metros x fator) — usada só para pré-preencher o campo quando ainda não há peso real. */
   pesoSucataEstimado?: number;
+  /** Tem material que não é trilho novo: veio da geração e precisa da equipe para conferir. */
+  exigeEquipe?: boolean;
+  equipeGeracao?: string | null;
 }
 
-export function ConferenciaPainel({ movimentacaoId, status, temSucata, pesoSucataReal, pesoSucataEstimado = 0 }: Props) {
+export function ConferenciaPainel({ movimentacaoId, status, temSucata, pesoSucataReal, pesoSucataEstimado = 0, exigeEquipe = false, equipeGeracao = null }: Props) {
   const router = useRouter();
   const [pesoTexto, setPesoTexto] = useState(
     pesoSucataReal != null
@@ -29,8 +39,26 @@ export function ConferenciaPainel({ movimentacaoId, status, temSucata, pesoSucat
   const [erroConferir, setErroConferir] = useState('');
   const [conferindo, setConferindo] = useState(false);
 
+  const [equipe, setEquipe] = useState<string | null>(equipeGeracao);
+  const [salvandoEquipe, setSalvandoEquipe] = useState<Equipe | null>(null);
+  const [erroEquipe, setErroEquipe] = useState('');
+
   const pesoPendente = temSucata && pesoSucataReal == null;
-  const podeConferir = status === 'PENDENTE_CONFERENCIA' && !pesoPendente;
+  const equipePendente = exigeEquipe && !equipe;
+  const podeConferir = status === 'PENDENTE_CONFERENCIA' && !pesoPendente && !equipePendente;
+
+  async function escolherEquipe(valor: Equipe) {
+    setErroEquipe('');
+    setSalvandoEquipe(valor);
+    const resultado = await informarEquipeGeracaoAction(movimentacaoId, valor);
+    setSalvandoEquipe(null);
+    if (!resultado.ok) {
+      setErroEquipe(resultado.erro ?? 'Não foi possível salvar a equipe.');
+      return;
+    }
+    setEquipe(valor);
+    router.refresh();
+  }
 
   async function salvarPeso() {
     setErroPeso('');
@@ -69,6 +97,33 @@ export function ConferenciaPainel({ movimentacaoId, status, temSucata, pesoSucat
         <span className="badge badge-ok">CONFERIDO</span>
       ) : (
         <span className="badge badge-warn">PENDENTE DE CONFERÊNCIA</span>
+      )}
+
+      {exigeEquipe && (
+        <div className={`conf-block conf-equipe mt-3${equipePendente ? ' pendente' : ''}`}>
+          <p className="field-label" id="conf-equipe-rotulo">Equipe da geração</p>
+          <p className="mt-1 text-sm text-ink-muted">
+            {equipePendente
+              ? 'Escolha a equipe que está no papel que veio com a nota. Sem ela, o recebimento não pode ser conferido e não entra no real da geração.'
+              : 'Conforme o papel que veio com a nota. Para trocar, toque em outra equipe.'}
+          </p>
+          <div className="conf-equipe-opcoes mt-2" role="radiogroup" aria-labelledby="conf-equipe-rotulo">
+            {EQUIPES.map((e) => (
+              <button
+                key={e.valor}
+                type="button"
+                role="radio"
+                aria-checked={equipe === e.valor}
+                className={equipe === e.valor ? 'ativo' : undefined}
+                disabled={salvandoEquipe !== null}
+                onClick={() => escolherEquipe(e.valor)}
+              >
+                {salvandoEquipe === e.valor ? 'Salvando...' : e.rotulo}
+              </button>
+            ))}
+          </div>
+          {erroEquipe && <p className="mt-1 text-sm text-bad">{erroEquipe}</p>}
+        </div>
       )}
 
       {temSucata && (
@@ -111,6 +166,7 @@ export function ConferenciaPainel({ movimentacaoId, status, temSucata, pesoSucat
           <button className="btn btn-primary btn-lg h-12" disabled={!podeConferir || conferindo} onClick={conferir}>
             {conferindo ? 'Conferindo...' : 'Conferir recebimento'}
           </button>
+          {equipePendente && <p className="mt-1 text-sm font-semibold text-warn">Falta escolher a equipe da geração.</p>}
           {erroConferir && <p className="mt-1 text-sm text-bad">{erroConferir}</p>}
         </div>
       )}

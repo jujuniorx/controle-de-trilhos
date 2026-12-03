@@ -1,6 +1,7 @@
 import { nfsEmTexto, rotuloNfs } from '@/lib/nf';
 import { BotaoExcluirMovimentacao } from '@/components/admin/BotaoExcluirMovimentacao';
 import Link from 'next/link';
+import { exigeEquipeGeracao } from '@/lib/services/conferencia';
 import { listarPendentesConferencia } from '@/lib/services/movimentacao';
 import { listarAguardandoChegada } from '@/lib/services/remetido';
 import { normalizarLocal } from '@/lib/domain/local';
@@ -120,6 +121,9 @@ export default async function PendenciasPage() {
                     <span className={`badge ${STATUS_BADGE[m.status] ?? 'badge-muted'}`}>
                       {STATUS_TEXTO[m.status] ?? m.status}
                     </span>
+                    {exigeEquipeGeracao(m.tipo, m.grupos) && !m.equipeGeracao && (
+                      <span className="badge badge-warn ml-1.5">Sem equipe</span>
+                    )}
                   </td>
                   <td className="text-right">
                     <div className="acoes-linha">

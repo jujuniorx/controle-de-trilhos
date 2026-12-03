@@ -1,9 +1,10 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { pesoSucataRealSchema } from '@/lib/validation/conferencia';
-import { informarPesoSucataReal, conferirRecebimento, ConferenciaError } from '@/lib/services/conferencia';
+import { informarPesoSucataReal, conferirRecebimento, informarEquipeGeracao, ConferenciaError, type EquipeGeracaoConferencia } from '@/lib/services/conferencia';
 import { enviarDocumentoPesagem, obterUrlTemporariaDocumento, DocumentoPesagemError } from '@/lib/services/documentoPesagem';
 import { informarNumeroDocumentoRemetido } from '@/lib/services/remetido';
 import { ErroRegraNegocio } from '@/lib/services/errors';
@@ -73,6 +74,19 @@ export async function editarDadosRecebimentoAction(movimentacaoId: string, dados
     return { ok: true };
   } catch (erro) {
     return { ok: false, erro: erro instanceof ErroRegraNegocio ? erro.message : 'Não foi possível salvar os dados.' };
+  }
+}
+
+/** Equipe da geração escolhida pelo admin conforme o papel que veio com a nota. */
+export async function informarEquipeGeracaoAction(movimentacaoId: string, equipe: EquipeGeracaoConferencia): Promise<AcaoResultado> {
+  const usuario = await usuarioAtual();
+  try {
+    await informarEquipeGeracao(movimentacaoId, equipe, usuario);
+    revalidatePath(`/admin/recebimentos/${movimentacaoId}`);
+    revalidatePath('/admin/pendencias');
+    return { ok: true };
+  } catch (erro) {
+    return { ok: false, erro: mensagemErro(erro) };
   }
 }
 
