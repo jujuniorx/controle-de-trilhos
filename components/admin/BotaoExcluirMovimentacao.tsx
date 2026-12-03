@@ -8,7 +8,7 @@ import { excluirMovimentacaoAction } from '@/app/admin/(protegido)/actions-exclu
  * Excluir uma movimentação (vai para a Lixeira, restaurável por qualquer admin), com motivo obrigatório.
  * Disponível para qualquer admin.
  */
-export function BotaoExcluirMovimentacao({ id, rotulo }: { id: string; rotulo: string }) {
+export function BotaoExcluirMovimentacao({ id, rotulo, aposExcluir }: { id: string; rotulo: string; /** Para onde ir depois de excluir (na tela de detalhe, a lista). */ aposExcluir?: string }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState('');
@@ -50,6 +50,7 @@ export function BotaoExcluirMovimentacao({ id, rotulo }: { id: string; rotulo: s
               try {
                 const r = await excluirMovimentacaoAction(id, motivo);
                 if (!r.ok) setErro(r.erro ?? 'Não foi possível excluir.');
+                else if (aposExcluir) router.push(aposExcluir);
                 else router.refresh();
               } catch {
                 setErro('Sem conexão. Tente de novo.');

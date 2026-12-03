@@ -130,11 +130,16 @@ export async function definirMovimentaEstoque(id: string, movimenta: boolean, at
   });
 }
 
-const incluirLista = { grupos: { include: { medicoes: true } }, vagoes: { orderBy: { ordem: 'asc' } } } as const satisfies Prisma.MovimentacaoInclude;
+const incluirLista = {
+  grupos: { include: { medicoes: true } },
+  vagoes: { orderBy: { ordem: 'asc' } },
+  // Recebimentos lançados pelo checklist do Pátio: a folha de onde vieram.
+  checklistVagao: { select: { id: true, data: true, origem: true, responsavelPatio: true } },
+} as const satisfies Prisma.MovimentacaoInclude;
 export type ItemListaVagao = Prisma.MovimentacaoGetPayload<{ include: typeof incluirLista }>;
 
 /** Remetidos ou recebimentos de vagão, do mais recente para o mais antigo. */
-export function listarVagoes(tipo: 'REMETIDO' | 'RECEBIMENTO', limite = 200): Promise<ItemListaVagao[]> {
+export function listarVagoes(tipo: 'REMETIDO' | 'RECEBIMENTO', limite = 500): Promise<ItemListaVagao[]> {
   return prisma.movimentacao.findMany({
     where: { tipo, tipoTransporte: 'VAGAO' },
     include: incluirLista,

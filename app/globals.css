@@ -2692,3 +2692,31 @@ html[data-intro][data-cena="recua"] .setor-tile { animation: sobe-fade .6s ease-
 .conf-equipe-opcoes button.ativo { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
 .conf-equipe-opcoes button:disabled { opacity: .7; cursor: progress; }
 .conf-equipe-opcoes button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ── Admin · Vagões (remetidos por B.O., recebidos por checklist) ── */
+.vg-filtros { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.vg-meses { display: flex; flex-wrap: wrap; gap: 6px; }
+.vg-meses .chip-periodo { min-height: 34px; padding: 0 12px; font-size: .82rem; }
+.vg-meses .chip-periodo[data-ativo] { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
+.vg-totais { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.vg-lista { display: grid; gap: 10px; }
+.vg-cartao { display: grid; gap: 12px; }
+.vg-cartao-cab { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.vg-trilheiro {
+  min-width: 64px; height: 48px; padding: 0 12px; display: grid; place-items: center; border-radius: 12px;
+  background: var(--surface-3, var(--surface-2)); font-family: var(--font-condensed), sans-serif; font-size: 1.35rem; font-weight: 700; letter-spacing: .04em;
+}
+.vg-cartao-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .9rem; color: var(--ink-muted); min-width: 0; }
+.vg-cartao-meta span:first-child { color: var(--ink); font-weight: 600; }
+.vg-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.vg-tag { display: inline-flex; align-items: baseline; gap: 5px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); font-size: .88rem; color: var(--ink); }
+.vg-tag b { font-family: var(--font-condensed), sans-serif; font-size: 1.05rem; }
+.vg-tag span { color: var(--ink-muted); }
+a.vg-tag:hover { border-color: var(--line-2); }
+.vg-placa { border-left: 3px solid var(--warn, #f59e0b); }
+.vg-placa.ok { border-left-color: var(--ok, #22c55e); }
+.vg-estoque { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .86rem; }
+@media (max-width: 640px) {
+  .vg-cartao-cab { grid-template-columns: auto minmax(0, 1fr); }
+  .vg-ver { grid-column: 1 / -1; justify-self: start; }
+}

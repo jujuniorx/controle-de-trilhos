@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BotaoExcluirMovimentacao } from '@/components/admin/BotaoExcluirMovimentacao';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { buscarRemetidoVagao } from '@/lib/services/vagaoRemetido';
@@ -157,6 +158,12 @@ export default async function RemetidoVagaoPage({ params }: { params: Promise<{ 
       <section className="card">
         <h2 className="card-title">Histórico</h2>
         <HistoricoMovimentacao historico={mov.historico} />
+      </section>
+
+      <section className="card space-y-2">
+        <h2 className="card-title">Excluir remetido</h2>
+        <p className="text-sm text-ink-muted">Use só se o B.O. foi lançado errado. Ele vai para a Lixeira e pode ser restaurado.</p>
+        <BotaoExcluirMovimentacao id={mov.id} rotulo={`Remetido do ${mov.trilheiro ?? 'trilheiro'} de ${fmtData(mov.dataMovimentacao)}`} aposExcluir="/admin/vagoes" />
       </section>
     </main>
   );

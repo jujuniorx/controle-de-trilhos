@@ -4,40 +4,91 @@ import { listarVagoes, type ItemListaVagao } from '@/lib/services/vagaoRemetido'
 import { normalizarLocal } from '@/lib/domain/local';
 import { pecasDoGrupo } from '@/lib/domain/regras';
 import { nfsEmTexto } from '@/lib/nf';
-import { BotaoExcluirMovimentacao } from '@/components/admin/BotaoExcluirMovimentacao';
+import { hojeSP } from '@/lib/services/relatorioSetor';
 import { IconeMais } from '@/components/icones/Icones';
 
 type Aba = 'remetidos' | 'recebidos';
 
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const fmt = (n: number) => n.toLocaleString('pt-BR');
+
+/** Datas de vagão são gravadas à meia-noite UTC do dia: a data em UTC é o dia certo. */
+function isoDia(d: Date | null): string {
+  return d ? d.toISOString().slice(0, 10) : '';
+}
 function fmtData(d: Date | null): string {
   return d ? d.toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '—';
 }
-const fmt = (n: number) => n.toLocaleString('pt-BR');
+function rotuloMes(ym: string): string {
+  const [a, m] = ym.split('-').map(Number);
+  return `${MESES[m - 1] ?? ''} de ${a}`;
+}
+const placaDe = (m: ItemListaVagao) => (m.origem ?? '').replace(/^VAGÃO\s*/i, '') || '—';
+const barrasDe = (m: ItemListaVagao) => m.grupos.reduce((t, g) => t + pecasDoGrupo(g.medicoes), 0);
+const metrosDe = (m: ItemListaVagao) => m.grupos.reduce((t, g) => t + Number(g.metrosTotal), 0);
 
-/** "40 TLS TR68 Novo Pangang" / "13 TLS TR60 Reemprego": o que o trilheiro levou, numa linha. */
-function resumoTls(mov: ItemListaVagao): string {
-  return mov.grupos
-    .map((g) => `${fmt(pecasDoGrupo(g.medicoes))} TLS ${g.perfil} ${g.tipoMaterial === 'NOVO' ? `Novo${g.fabricante ? ` ${g.fabricante}` : ''}` : 'Reemprego'}`)
-    .join(' · ');
+/** TLS do remetido agrupados por perfil e tipo: [{ qtd: 38, perfil: 'TR68', tipo: 'Novo Pangang' }]. */
+function tlsDe(m: ItemListaVagao): { qtd: number; perfil: string; tipo: string }[] {
+  const mapa = new Map<string, { qtd: number; perfil: string; tipo: string }>();
+  for (const g of m.grupos) {
+    const tipo = g.tipoMaterial === 'NOVO' ? `Novo${g.fabricante ? ` ${g.fabricante}` : ''}` : 'Reemprego';
+    const chave = `${g.perfil}|${tipo}`;
+    const atual = mapa.get(chave) ?? { qtd: 0, perfil: g.perfil, tipo };
+    atual.qtd += pecasDoGrupo(g.medicoes);
+    mapa.set(chave, atual);
+  }
+  return [...mapa.values()];
 }
 
-/** Recebimento de vagão (Pátio): barras novas por perfil. */
-function resumoBarras(mov: ItemListaVagao): string {
-  const barras = mov.grupos.reduce((t, g) => t + pecasDoGrupo(g.medicoes), 0);
-  const metros = mov.grupos.reduce((t, g) => t + Number(g.metrosTotal), 0);
-  return `${fmt(barras)} ${barras === 1 ? 'barra' : 'barras'} · ${fmt(Math.round(metros))} m`;
-}
-
-export default async function VagoesPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
+export default async function VagoesPage({ searchParams }: { searchParams: Promise<{ aba?: string; mes?: string }> }) {
   await requireAdmin();
-  const { aba: abaParam } = await searchParams;
+  const { aba: abaParam, mes: mesParam } = await searchParams;
   const aba: Aba = abaParam === 'recebidos' ? 'recebidos' : 'remetidos';
-  const itens = await listarVagoes(aba === 'remetidos' ? 'REMETIDO' : 'RECEBIMENTO');
+  const hoje = hojeSP();
+  const mesAtual = hoje.slice(0, 7);
+  const mes = mesParam === 'todos' ? 'todos' : /^\d{4}-\d{2}$/.test(mesParam ?? '') ? (mesParam as string) : mesAtual;
+
+  const todos = await listarVagoes(aba === 'remetidos' ? 'REMETIDO' : 'RECEBIMENTO');
+  const itens = mes === 'todos' ? todos : todos.filter((m) => isoDia(m.dataMovimentacao).startsWith(mes));
+
+  // Últimos 6 meses para o filtro.
+  const meses = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(Date.UTC(Number(mesAtual.slice(0, 4)), Number(mesAtual.slice(5, 7)) - 1 - i, 1));
+    return d.toISOString().slice(0, 7);
+  });
+  const link = (extra: { aba?: Aba; mes?: string }) => {
+    const p = new URLSearchParams({ aba: extra.aba ?? aba, mes: extra.mes ?? mes });
+    return `/admin/vagoes?${p.toString()}`;
+  };
+  const textoPeriodo = mes === 'todos' ? 'em todo o histórico' : `em ${rotuloMes(mes)}`;
+
+  // ── Remetidos: totais por trilheiro ──
+  const porTrilheiro = new Map<string, number>();
+  for (const m of itens) {
+    const t = m.trilheiro ?? 'Sem trilheiro';
+    porTrilheiro.set(t, (porTrilheiro.get(t) ?? 0) + m.grupos.reduce((a, g) => a + pecasDoGrupo(g.medicoes), 0));
+  }
+
+  // ── Recebidos: agrupados pela folha do checklist; os antigos ficam avulsos ──
+  const folhas = new Map<string, { id: string; data: Date; origem: string; responsavel: string; vagoes: ItemListaVagao[] }>();
+  const avulsos: ItemListaVagao[] = [];
+  for (const m of itens) {
+    if (m.checklistVagao) {
+      const f = folhas.get(m.checklistVagao.id) ?? { id: m.checklistVagao.id, data: m.checklistVagao.data, origem: m.checklistVagao.origem, responsavel: m.checklistVagao.responsavelPatio, vagoes: [] };
+      f.vagoes.push(m);
+      folhas.set(f.id, f);
+    } else avulsos.push(m);
+  }
+  const barrasRecebidas = itens.reduce((t, m) => t + barrasDe(m), 0);
+  const metrosRecebidos = itens.reduce((t, m) => t + metrosDe(m), 0);
 
   return (
-    <main className="mx-auto w-full max-w-3xl xl:max-w-5xl space-y-4">
+    <main className="mx-auto w-full max-w-3xl xl:max-w-5xl space-y-5">
       <div className="page-header !mb-0">
-        <h1 className="page-title">Vagões</h1>
+        <div>
+          <h1 className="page-title">Vagões</h1>
+          <p className="page-sub">{aba === 'remetidos' ? 'B.O. do trilheiro lançado pelo Administrativo.' : 'Vagões de trilho novo que o Pátio registrou na chegada.'}</p>
+        </div>
         {aba === 'remetidos' && (
           <Link href="/admin/vagoes/lancar" className="btn btn-primary btn-sm">
             <IconeMais size={15} /> Lançar remetido
@@ -45,70 +96,138 @@ export default async function VagoesPage({ searchParams }: { searchParams: Promi
         )}
       </div>
 
-      <nav className="est-chips" aria-label="Recebidos e remetidos">
-        <Link href="/admin/vagoes?aba=remetidos" className="est-chip" aria-current={aba === 'remetidos' ? 'true' : undefined}>
-          Remetidos
-        </Link>
-        <Link href="/admin/vagoes?aba=recebidos" className="est-chip" aria-current={aba === 'recebidos' ? 'true' : undefined}>
-          Recebidos
-        </Link>
-      </nav>
+      <div className="vg-filtros">
+        <nav className="est-chips" aria-label="Remetidos e recebidos">
+          <Link href={link({ aba: 'remetidos' })} className="est-chip" aria-current={aba === 'remetidos' ? 'true' : undefined}>Remetidos</Link>
+          <Link href={link({ aba: 'recebidos' })} className="est-chip" aria-current={aba === 'recebidos' ? 'true' : undefined}>Recebidos</Link>
+        </nav>
+        <nav className="vg-meses" aria-label="Mês">
+          {meses.map((m) => (
+            <Link key={m} href={link({ mes: m })} className="chip-periodo" aria-current={mes === m ? 'page' : undefined} data-ativo={mes === m ? '1' : undefined}>
+              {rotuloMes(m).replace(/ de \d{4}$/, '').replace(/^./, (c) => c.toUpperCase())}
+            </Link>
+          ))}
+          <Link href={link({ mes: 'todos' })} className="chip-periodo" aria-current={mes === 'todos' ? 'page' : undefined} data-ativo={mes === 'todos' ? '1' : undefined}>Todos</Link>
+        </nav>
+      </div>
 
-      <section className="card">
-        {aba === 'remetidos' ? (
-          <p className="mb-3 text-sm text-ink-muted">B.O. do trilheiro lançado pelo Administrativo. Sai nos relatórios e no Excel de remetidos como VAGÕES.</p>
-        ) : (
-          <p className="mb-3 text-sm text-ink-muted">Vagões de trilho novo que o Pátio registrou na chegada.</p>
-        )}
+      {aba === 'remetidos' ? (
+        <>
+          <section className="vg-totais" aria-label={`TLS remetidos ${textoPeriodo}`}>
+            <div className="stat-tile">
+              <p className="stat-label">B.O. lançados</p>
+              <p className="stat-value">{fmt(itens.length)}</p>
+            </div>
+            {[...porTrilheiro.entries()].sort().map(([t, qtd]) => (
+              <div key={t} className="stat-tile">
+                <p className="stat-label">TLS · {t}</p>
+                <p className="stat-value">{fmt(qtd)}</p>
+              </div>
+            ))}
+          </section>
 
-        {itens.length === 0 ? (
-          <p className="text-sm text-ink-muted">{aba === 'remetidos' ? 'Nenhum remetido de vagão lançado ainda.' : 'Nenhum vagão recebido ainda.'}</p>
-        ) : (
-          <div className="tbl-wrap tbl-cards tbl-acoes-fixas">
-            <table>
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>{aba === 'remetidos' ? 'Trilheiro' : 'Vagão'}</th>
-                  <th>NF</th>
-                  <th>{aba === 'remetidos' ? 'Destino' : 'Responsável'}</th>
-                  <th>{aba === 'remetidos' ? 'TLS' : 'Barras'}</th>
-                  {aba === 'remetidos' && <th>Estoque</th>}
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {itens.map((m) => (
-                  <tr key={m.id}>
-                    <td data-label="Data">{fmtData(m.dataMovimentacao)}</td>
-                    <td data-label={aba === 'remetidos' ? 'Trilheiro' : 'Vagão'} className="font-mono">
-                      {aba === 'remetidos' ? m.trilheiro ?? '—' : (m.origem ?? '').replace(/^VAGÃO\s*/i, '') || '—'}
-                    </td>
-                    <td data-label="NF" className="font-mono">{nfsEmTexto(m) || '—'}</td>
-                    <td data-label={aba === 'remetidos' ? 'Destino' : 'Responsável'} className="celula-nome">
-                      {aba === 'remetidos' ? normalizarLocal(m.destino) : m.responsavelPatio ?? '—'}
-                    </td>
-                    <td data-label={aba === 'remetidos' ? 'TLS' : 'Barras'}>{aba === 'remetidos' ? resumoTls(m) : resumoBarras(m)}</td>
-                    {aba === 'remetidos' && (
-                      <td data-label="Estoque">
-                        <span className={`badge whitespace-nowrap ${m.movimentaEstoque ? 'badge-ok' : 'badge-muted'}`}>{m.movimentaEstoque ? 'Tira do estoque' : 'Não mexe'}</span>
-                      </td>
-                    )}
-                    <td className="text-right">
-                      <div className="acoes-linha">
-                        <Link href={aba === 'remetidos' ? `/admin/vagoes/${m.id}` : `/admin/recebimentos/${m.id}`} className="btn btn-ghost btn-sm">
-                          Ver detalhes
-                        </Link>
-                        {aba === 'remetidos' && <BotaoExcluirMovimentacao id={m.id} rotulo={`Remetido do ${m.trilheiro ?? 'trilheiro'} de ${fmtData(m.dataMovimentacao)}`} />}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+          {itens.length === 0 ? (
+            <p className="card text-sm text-ink-muted">Nenhum remetido de vagão {textoPeriodo}.</p>
+          ) : (
+            <div className="vg-lista">
+              {itens.map((m) => (
+                <article key={m.id} className="card vg-cartao">
+                  <div className="vg-cartao-cab">
+                    <span className="vg-trilheiro">{m.trilheiro ?? '—'}</span>
+                    <div className="vg-cartao-meta">
+                      <span>{fmtData(m.dataMovimentacao)}</span>
+                      <span>Destino {normalizarLocal(m.destino) || '—'}</span>
+                      <span className="font-mono">NF {nfsEmTexto(m) || '—'}</span>
+                    </div>
+                    <Link href={`/admin/vagoes/${m.id}`} className="btn btn-ghost btn-sm vg-ver">Ver detalhes</Link>
+                  </div>
+                  <ul className="vg-tags" aria-label="TLS remetidos">
+                    {tlsDe(m).map((t) => (
+                      <li key={`${t.perfil}-${t.tipo}`} className="vg-tag">
+                        <b>{fmt(t.qtd)}</b> TLS {t.perfil} <span>{t.tipo}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="vg-estoque">
+                    <span className={`badge ${m.movimentaEstoque ? 'badge-ok' : 'badge-muted'}`}>{m.movimentaEstoque ? 'Tira do estoque' : 'Não mexe no estoque'}</span>
+                    <span className="text-ink-muted">{m.movimentaEstoque ? 'Os TLS saem do estoque de trilhos.' : 'Fica registrado, mas o estoque não muda (já estava na planilha).'}</span>
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <section className="vg-totais" aria-label={`Vagões recebidos ${textoPeriodo}`}>
+            <div className="stat-tile"><p className="stat-label">Vagões</p><p className="stat-value">{fmt(itens.length)}</p></div>
+            <div className="stat-tile"><p className="stat-label">Barras</p><p className="stat-value">{fmt(barrasRecebidas)}</p></div>
+            <div className="stat-tile"><p className="stat-label">Metros</p><p className="stat-value">{fmt(Math.round(metrosRecebidos))}</p><p className="stat-unit">m</p></div>
+            <div className="stat-tile"><p className="stat-label">A conferir</p><p className="stat-value">{fmt(itens.filter((m) => m.status !== 'CONFERIDO').length)}</p></div>
+          </section>
+
+          {itens.length === 0 && <p className="card text-sm text-ink-muted">Nenhum vagão recebido {textoPeriodo}.</p>}
+
+          {[...folhas.values()].map((f) => {
+            const conferidos = f.vagoes.filter((v) => v.status === 'CONFERIDO').length;
+            const cargas = new Set(f.vagoes.map((v) => v.cargaNumero ?? 0)).size;
+            const barras = f.vagoes.reduce((t, v) => t + barrasDe(v), 0);
+            const metros = f.vagoes.reduce((t, v) => t + metrosDe(v), 0);
+            return (
+              <article key={f.id} className="card vg-cartao">
+                <div className="vg-cartao-cab">
+                  <span className="vg-trilheiro">{f.origem}</span>
+                  <div className="vg-cartao-meta">
+                    <span>Checklist de {fmtData(f.data)}</span>
+                    <span>{cargas} {cargas === 1 ? 'carga' : 'cargas'} · {f.vagoes.length} {f.vagoes.length === 1 ? 'vagão' : 'vagões'}</span>
+                    <span>{fmt(barras)} barras · {fmt(Math.round(metros))} m</span>
+                    <span>{f.responsavel}</span>
+                  </div>
+                  <Link href={`/admin/vagoes/checklist/${f.id}`} className="btn btn-ghost btn-sm vg-ver">Ver checklist</Link>
+                </div>
+                <p className="vg-estoque">
+                  <span className={`badge ${conferidos === f.vagoes.length ? 'badge-ok' : 'badge-warn'}`}>{conferidos} de {f.vagoes.length} conferidos</span>
+                </p>
+                <ul className="vg-tags" aria-label="Vagões da folha">
+                  {[...f.vagoes].sort((a, b) => (a.cargaNumero ?? 0) - (b.cargaNumero ?? 0)).map((v) => (
+                    <li key={v.id}>
+                      <Link href={`/admin/recebimentos/${v.id}`} className={`vg-tag vg-placa${v.status === 'CONFERIDO' ? ' ok' : ''}`} title={v.status === 'CONFERIDO' ? 'Conferido' : 'A conferir'}>
+                        <span className="font-mono">{placaDe(v)}</span> <span>{fmt(barrasDe(v))} barras</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          })}
+
+          {avulsos.length > 0 && (
+            <section className="card space-y-3">
+              <h2 className="card-title">Lançados um a um (antes do checklist)</h2>
+              <div className="tbl-wrap tbl-cards tbl-acoes-fixas">
+                <table>
+                  <thead>
+                    <tr><th>Data</th><th>Vagão</th><th>NF</th><th>Responsável</th><th>Barras</th><th>Status</th><th></th></tr>
+                  </thead>
+                  <tbody>
+                    {avulsos.map((m) => (
+                      <tr key={m.id}>
+                        <td data-label="Data">{fmtData(m.dataMovimentacao)}</td>
+                        <td data-label="Vagão" className="font-mono">{placaDe(m)}</td>
+                        <td data-label="NF" className="font-mono">{nfsEmTexto(m) || '—'}</td>
+                        <td data-label="Responsável" className="celula-nome">{m.responsavelPatio ?? '—'}</td>
+                        <td data-label="Barras">{fmt(barrasDe(m))} · {fmt(Math.round(metrosDe(m)))} m</td>
+                        <td data-label="Status"><span className={`badge ${m.status === 'CONFERIDO' ? 'badge-ok' : 'badge-warn'}`}>{m.status === 'CONFERIDO' ? 'Conferido' : 'A conferir'}</span></td>
+                        <td className="text-right"><Link href={`/admin/recebimentos/${m.id}`} className="btn btn-ghost btn-sm">Ver detalhes</Link></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
+      )}
     </main>
   );
 }
