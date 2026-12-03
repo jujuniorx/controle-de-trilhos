@@ -4,7 +4,7 @@
 // (um abre, o outro fecha) com os mesmos trilhos. Por isso a carga tem os dois códigos e uma lista de barras só.
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { IconeAlerta, IconeCheck, IconeFechar, IconeMais } from '@/components/icones/Icones';
+import { IconeAlerta, IconeCheck, IconeFechar, IconeMais, IlustracaoCargaVagoes } from '@/components/icones/Icones';
 import { MARCAS, MARCA_LABEL, PERFIS } from '@/lib/validation/recebimento';
 import { COMPRIMENTOS_VAGAO, METROS_BARRA_VAGAO, ORIGENS_VAGAO } from '@/lib/validation/vagao';
 import { criarChecklistVagaoAction } from '../actions';
@@ -401,6 +401,10 @@ export function ChecklistVagaoForm() {
               )}
             </div>
 
+            <figure className="chk-carga-desenho">
+              <IlustracaoCargaVagoes className="chk-carga-svg" />
+              <figcaption className="sr-only">Dois vagões engatados formam uma carga; os trilhos vão de um ao outro.</figcaption>
+            </figure>
             <div className="chk-vagoes-par">
               {c.vagoes.map((v, vi) => (
                 <div key={vi} className="field">
@@ -421,7 +425,7 @@ export function ChecklistVagaoForm() {
                 </div>
               ))}
             </div>
-            <p className="chk-dica">Os dois vagões levam os mesmos trilhos: lance as barras uma vez só, para a carga.</p>
+            <p className="chk-dica">Os trilhos vão de um vagão ao outro: lance as barras uma vez só, para a carga.</p>
 
             <div className="chk-vagao">
               <div className="chk-linhas">
