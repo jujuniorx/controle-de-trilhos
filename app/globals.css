@@ -2726,10 +2726,34 @@ a.vg-tag:hover { border-color: var(--line-2); }
 .chk-compr button.ativo { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
 .chk-compr button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .chk-compr-outro { width: 96px; text-align: right; font-weight: 700; }
-.chk-vagoes-par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .chk-dica { font-size: .88rem; color: var(--ink-muted); margin-top: -4px; }
-@media (max-width: 520px) { .chk-vagoes-par { grid-template-columns: minmax(0, 1fr); } }
-.chk-carga-desenho { margin: 0; padding: 12px 12px 0; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-muted); }
-.chk-carga-svg { display: block; max-width: 100%; height: auto; }
-.chk-carga-svg .ilustr-trilhos { color: var(--ink); stroke: var(--ink); }
-.chk-carga-desenho + .chk-vagoes-par { margin-top: -6px; }
+
+/* ── Checklist: cada campo de código é um vagão plataforma (cabeceira, plataforma, longarina, truques) ── */
+.vgn-par { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; padding: 6px 4px 0; }
+.vgn { display: grid; grid-template-rows: auto auto auto; min-width: 0; color: var(--ink-muted); }
+.vgn-topo { display: grid; }
+.vgn-cabeceira { justify-self: start; width: 78px; height: 66px; margin: 0 0 -2px 10px; color: var(--ink-muted); }
+.vgn-2 .vgn-cabeceira { justify-self: end; margin: 0 10px -2px 0; transform: scaleX(-1); }
+.vgn-cabeceira .vgn-painel { fill: color-mix(in srgb, var(--warn, #f5b301) 22%, transparent); }
+.vgn-plataforma { height: 10px; border: 2px solid currentColor; border-bottom: 0; border-radius: 3px 3px 0 0; background: var(--surface-2); }
+.vgn-longarina {
+  position: relative; display: grid; gap: 2px; padding: 8px 14px 9px; cursor: text;
+  border: 2px solid currentColor; border-radius: 0 0 6px 6px; background: var(--surface);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.vgn-longarina:focus-within { color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+.vgn-rotulo { font-family: var(--font-condensed), sans-serif; font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--rotulo-patio, var(--ink-muted)); }
+.vgn-codigo {
+  width: 100%; min-height: 36px; padding: 0; border: 0 !important; background: transparent !important; box-shadow: none !important;
+  font-family: var(--font-mono, ui-monospace), Consolas, monospace; font-size: 1.15rem; font-weight: 700; letter-spacing: .08em; color: var(--ink);
+}
+.vgn-codigo::placeholder { color: var(--ink-dim); font-weight: 500; }
+.vgn-codigo:focus { outline: none; }
+.vgn-rodas { display: flex; justify-content: space-between; padding: 0 14px; margin-top: -1px; }
+.vgn-truque { width: 64px; height: 24px; color: var(--ink-muted); }
+.vgn-engate { position: absolute; left: 50%; bottom: 40px; width: 26px; height: 0; border-top: 2px solid var(--ink-muted); transform: translateX(-50%); }
+@media (max-width: 560px) {
+  .vgn-par { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
+  .vgn-engate { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .vgn-longarina { transition: none; } }

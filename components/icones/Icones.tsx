@@ -310,54 +310,26 @@ export function IconeCompartilhar(props: Props) {
   );
 }
 
-/**
- * Desenho de uma carga de trilhos: dois vagões plataforma engatados, cada um com a cabeceira
- * (com mãos-francesas) na ponta de fora, e os trilhos atravessando os dois. Mesmo traço dos ícones;
- * a largura acompanha o contêiner e o traço não engrossa nem afina com o tamanho.
- */
-export function IlustracaoCargaVagoes({ className, ...rest }: SVGProps<SVGSVGElement>) {
-  const t = { vectorEffect: 'non-scaling-stroke' as const };
+/** Cabeceira do vagão plataforma (painel com travamento em V e a mão-francesa para dentro da plataforma). */
+export function DesenhoCabeceiraVagao({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 640 118"
-      width="100%"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-      className={className}
-      {...rest}
-    >
-      {/* Via */}
-      <path d="M8 112h624" {...t} opacity={0.35} />
-      {/* Vagão 1: plataforma, longarina e cabeceira à esquerda */}
-      <path d="M18 72h292v10H18z" {...t} />
-      <path d="M40 82l20 14h196l20-14" {...t} opacity={0.6} />
-      <path d="M22 24h48v48H22z" {...t} />
-      <path d="M22 24l24 48 24-48" {...t} />
-      <path d="M70 24l34 48" {...t} />
-      {/* Truques do vagão 1 */}
-      <circle cx="66" cy="100" r="9" {...t} />
-      <circle cx="90" cy="100" r="9" {...t} />
-      <circle cx="238" cy="100" r="9" {...t} />
-      <circle cx="262" cy="100" r="9" {...t} />
-      {/* Engate */}
-      <path d="M310 77h20" {...t} />
-      {/* Vagão 2: plataforma, longarina e cabeceira à direita */}
-      <path d="M330 72h292v10H330z" {...t} />
-      <path d="M364 82l20 14h196l20-14" {...t} opacity={0.6} />
-      <path d="M570 24h48v48h-48z" {...t} />
-      <path d="M570 24l24 48 24-48" {...t} />
-      <path d="M570 24l-34 48" {...t} />
-      <circle cx="378" cy="100" r="9" {...t} />
-      <circle cx="402" cy="100" r="9" {...t} />
-      <circle cx="550" cy="100" r="9" {...t} />
-      <circle cx="574" cy="100" r="9" {...t} />
-      {/* Trilhos: atravessam os dois vagões, de cabeceira a cabeceira */}
-      <path d="M80 66h480M80 60h480M80 54h480" {...t} strokeWidth={3} className="ilustr-trilhos" />
+    <svg viewBox="0 0 72 60" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M3 4h40v54H3z" className="vgn-painel" />
+      <path d="M3 4l20 54L43 4" />
+      <path d="M43 4l26 54" />
+    </svg>
+  );
+}
+
+/** Truque do vagão: duas rodas e a lateral do truque. */
+export function DesenhoTruqueVagao({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M6 4h52l-6 9H12z" />
+      <circle cx="17" cy="14" r="8" />
+      <circle cx="47" cy="14" r="8" />
+      <circle cx="17" cy="14" r="2" />
+      <circle cx="47" cy="14" r="2" />
     </svg>
   );
 }

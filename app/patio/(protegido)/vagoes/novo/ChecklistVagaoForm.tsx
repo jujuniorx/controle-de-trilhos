@@ -4,7 +4,7 @@
 // (um abre, o outro fecha) com os mesmos trilhos. Por isso a carga tem os dois códigos e uma lista de barras só.
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { IconeAlerta, IconeCheck, IconeFechar, IconeMais, IlustracaoCargaVagoes } from '@/components/icones/Icones';
+import { DesenhoCabeceiraVagao, DesenhoTruqueVagao, IconeAlerta, IconeCheck, IconeFechar, IconeMais } from '@/components/icones/Icones';
 import { MARCAS, MARCA_LABEL, PERFIS } from '@/lib/validation/recebimento';
 import { COMPRIMENTOS_VAGAO, METROS_BARRA_VAGAO, ORIGENS_VAGAO } from '@/lib/validation/vagao';
 import { criarChecklistVagaoAction } from '../actions';
@@ -401,31 +401,38 @@ export function ChecklistVagaoForm() {
               )}
             </div>
 
-            <figure className="chk-carga-desenho">
-              <IlustracaoCargaVagoes className="chk-carga-svg" />
-              <figcaption className="sr-only">Dois vagões engatados formam uma carga; os trilhos vão de um ao outro.</figcaption>
-            </figure>
-            <div className="chk-vagoes-par">
+            <div className="vgn-par" role="group" aria-label={`Vagões da ${ordinal(ci + 1)}`}>
               {c.vagoes.map((v, vi) => (
-                <div key={vi} className="field">
-                  <label htmlFor={`chk-vagao-${c.id}-${vi}`}>Vagão {vi + 1}</label>
-                  <input
-                    id={`chk-vagao-${c.id}-${vi}`}
-                    className="h-11 chk-input-placa"
-                    placeholder="Ex.: PER-355073-7"
-                    autoCapitalize="characters"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={v}
-                    onChange={(e) => {
-                      const valor = e.target.value.toLocaleUpperCase('pt-BR');
-                      mudarCarga(c.id, (x) => ({ ...x, vagoes: (vi === 0 ? [valor, x.vagoes[1]] : [x.vagoes[0], valor]) as [string, string] }));
-                    }}
-                  />
+                <div key={vi} className={`vgn ${vi === 0 ? 'vgn-1' : 'vgn-2'}`}>
+                  <div className="vgn-topo" aria-hidden="true">
+                    <DesenhoCabeceiraVagao className="vgn-cabeceira" />
+                    <span className="vgn-plataforma" />
+                  </div>
+                  <label className="vgn-longarina" htmlFor={`chk-vagao-${c.id}-${vi}`}>
+                    <span className="vgn-rotulo">Vagão {vi + 1}</span>
+                    <input
+                      id={`chk-vagao-${c.id}-${vi}`}
+                      className="vgn-codigo"
+                      placeholder="PER-000000-0"
+                      autoCapitalize="characters"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      value={v}
+                      onChange={(e) => {
+                        const valor = e.target.value.toLocaleUpperCase('pt-BR');
+                        mudarCarga(c.id, (x) => ({ ...x, vagoes: (vi === 0 ? [valor, x.vagoes[1]] : [x.vagoes[0], valor]) as [string, string] }));
+                      }}
+                    />
+                  </label>
+                  <div className="vgn-rodas" aria-hidden="true">
+                    <DesenhoTruqueVagao className="vgn-truque" />
+                    <DesenhoTruqueVagao className="vgn-truque" />
+                  </div>
                 </div>
               ))}
+              <span className="vgn-engate" aria-hidden="true" />
             </div>
-            <p className="chk-dica">Os trilhos vão de um vagão ao outro: lance as barras uma vez só, para a carga.</p>
+            <p className="chk-dica">Digite o código pintado em cada vagão. Os dois levam os mesmos trilhos: as barras são lançadas uma vez só, para a carga.</p>
 
             <div className="chk-vagao">
               <div className="chk-linhas">
