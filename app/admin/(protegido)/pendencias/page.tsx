@@ -42,8 +42,8 @@ export default async function PendenciasPage() {
     <main className="mx-auto w-full max-w-7xl space-y-6">
       <div className="boas-vindas">
         <h1 className="page-title">Movimentações pendentes de conferência</h1>
-        <Link href="/admin/relatorios" className="btn btn-ghost btn-sm">
-          Relatórios
+        <Link href="/admin/movimentacoes" className="btn btn-ghost btn-sm">
+          Movimentações
         </Link>
       </div>
 

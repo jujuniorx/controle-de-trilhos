@@ -8,6 +8,7 @@ const SECOES: Record<string, string> = {
   '/admin': 'Início',
   '/admin/pendencias': 'Pendências',
   '/admin/producao': 'Produção',
+  '/admin/movimentacoes': 'Movimentações',
   '/admin/relatorios': 'Relatórios',
   '/admin/informativo': 'Informativo',
   '/admin/portaria': 'Portaria',

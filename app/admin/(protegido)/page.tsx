@@ -19,7 +19,8 @@ type Secao = { href: string; nome: string; descricao: string };
 const SECOES: Secao[] = [
   { href: '/admin/pendencias', nome: 'Pendências', descricao: 'Conferir o que chegou do Pátio' },
   { href: '/admin/producao', nome: 'Produção', descricao: 'Soldas, paradas e impressão do dia' },
-  { href: '/admin/relatorios', nome: 'Relatórios', descricao: 'Movimentações por período' },
+  { href: '/admin/movimentacoes', nome: 'Movimentações', descricao: 'Carretas e vagões por período' },
+  { href: '/admin/relatorios', nome: 'Relatórios', descricao: 'Gerar relatórios por setor' },
   { href: '/admin/portaria', nome: 'Portaria', descricao: 'Cargas e descargas' },
   { href: '/admin/usina', nome: 'Usina', descricao: 'Lançamentos da usina' },
   { href: '/admin/vagoes', nome: 'Vagões', descricao: 'B.O. do trilheiro e vagões recebidos' },

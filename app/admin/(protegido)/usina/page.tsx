@@ -225,7 +225,10 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
       {/* ── Geração de trilho ──────────────────────────────────────── */}
       {setor === 'geracao' && (
       <section className="space-y-4" aria-labelledby="geracao">
-        <h2 id="geracao" className="section-title">Geração de trilho</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="geracao" className="section-title">Geração de trilho</h2>
+          <a href="/admin/relatorios/geracao/venda-direta" className="btn btn-secondary h-11">Venda direta</a>
+        </div>
         <div className="grid gap-3 sm:grid-cols-3">
           {ger.porLider.map((l) => (
             <div className="card space-y-2" key={l.valor}>

@@ -32,5 +32,6 @@ export async function lancarVendaDiretaAction(
   });
   revalidatePath('/admin/relatorios/geracao/venda-direta');
   revalidatePath('/admin/relatorios');
+  revalidatePath('/admin/usina');
   return { ok: true };
 }
