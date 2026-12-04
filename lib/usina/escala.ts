@@ -1,25 +1,97 @@
 // Escala da usina: para cada caminhão, trilheiro e equipe da geração, a situação de cada dia
-// (operação, folga, deslocamento, manutenção ou confraternização) e o responsável de cada fim de semana.
+// (operação, folga, deslocamento, ... e as que forem criadas) e o responsável de cada fim de semana.
 // Fica guardada por semana (segunda a domingo) como JSON em EscalaSemana.conteudo; a tela mostra o mês.
+// As situações ficam na tabela SituacaoEscala; cada dia guarda só o código da situação.
 
-export const SITUACOES = [
-  { codigo: 'O', rotulo: 'Operação', letra: '', fundo: '#1f9d55', texto: '#ffffff' },
-  { codigo: 'F', rotulo: 'Folga', letra: 'F', fundo: '#ffffff', texto: '#374151' },
-  { codigo: 'D', rotulo: 'Deslocamento', letra: 'D', fundo: '#2563c9', texto: '#ffffff' },
-  { codigo: 'M', rotulo: 'Manutenção', letra: 'M', fundo: '#f59e0b', texto: '#1a1a1a' },
-  { codigo: 'C', rotulo: 'Confraternização', letra: 'C', fundo: '#dc2626', texto: '#ffffff' },
+/** Cores que podem ser escolhidas. Cada uma já vem com a cor da letra que fica legível sobre ela. */
+export const PALETA = [
+  { chave: 'verde', nome: 'Verde', fundo: '#1f9d55', texto: '#ffffff' },
+  { chave: 'branco', nome: 'Branco', fundo: '#ffffff', texto: '#374151' },
+  { chave: 'azul', nome: 'Azul', fundo: '#2563c9', texto: '#ffffff' },
+  { chave: 'laranja', nome: 'Laranja', fundo: '#f59e0b', texto: '#1a1a1a' },
+  { chave: 'vermelho', nome: 'Vermelho', fundo: '#dc2626', texto: '#ffffff' },
+  { chave: 'roxo', nome: 'Roxo', fundo: '#7c3aed', texto: '#ffffff' },
+  { chave: 'rosa', nome: 'Rosa', fundo: '#db2777', texto: '#ffffff' },
+  { chave: 'turquesa', nome: 'Turquesa', fundo: '#0d9488', texto: '#ffffff' },
+  { chave: 'amarelo', nome: 'Amarelo', fundo: '#facc15', texto: '#1a1a1a' },
+  { chave: 'grafite', nome: 'Grafite', fundo: '#475569', texto: '#ffffff' },
 ] as const;
+export const corDa = (chave: string) => PALETA.find((c) => c.chave === chave) ?? PALETA[PALETA.length - 1];
 
-export type Codigo = (typeof SITUACOES)[number]['codigo'] | '';
-const CODIGOS = new Set<string>(SITUACOES.map((s) => s.codigo));
-export const codigoValido = (v: unknown): v is Codigo => v === '' || (typeof v === 'string' && CODIGOS.has(v));
-export const situacao = (c: Codigo) => SITUACOES.find((s) => s.codigo === c) ?? null;
+/** Uma situação da escala (Operação, Folga, ...). */
+export interface Situacao {
+  codigo: string;
+  nome: string;
+  /** Até 2 letras, mostradas dentro do quadradinho. Operação não tem letra. */
+  letra: string;
+  /** Chave da PALETA. */
+  cor: string;
+  ativa: boolean;
+  /** Operação: não pode ser desativada nem apagada (é a que conta no "Em operação"). */
+  fixa: boolean;
+  ordem: number;
+}
 
-/** Fundo, cor e letra de uma célula. Folga é branca com contorno; vazio é tracejado. */
-export function estiloCelula(c: Codigo): { style: { background: string; color: string; border: string }; letra: string } {
-  const s = situacao(c);
+export const CODIGO_OPERACAO = 'O';
+
+export const SITUACOES_PADRAO: Situacao[] = [
+  { codigo: 'O', nome: 'Operação', letra: '', cor: 'verde', ativa: true, fixa: true, ordem: 1 },
+  { codigo: 'F', nome: 'Folga', letra: 'F', cor: 'branco', ativa: true, fixa: false, ordem: 2 },
+  { codigo: 'D', nome: 'Deslocamento', letra: 'D', cor: 'azul', ativa: true, fixa: false, ordem: 3 },
+  { codigo: 'M', nome: 'Manutenção', letra: 'M', cor: 'laranja', ativa: true, fixa: false, ordem: 4 },
+  { codigo: 'C', nome: 'Confraternização', letra: 'C', cor: 'vermelho', ativa: true, fixa: false, ordem: 5 },
+];
+
+/** Código guardado em cada dia: letras e números, até 12. '' = dia sem marcação. */
+export type Codigo = string;
+export const codigoValido = (v: unknown): v is Codigo => v === '' || (typeof v === 'string' && /^[A-Za-z0-9]{1,12}$/.test(v));
+
+export interface EstiloCelula {
+  style: { background: string; color: string; border: string };
+  letra: string;
+}
+
+/** Fundo, cor e letra de uma célula. Branco ganha contorno; dia sem marcação é tracejado. */
+export function estiloSituacao(s: Situacao | null | undefined): EstiloCelula {
   if (!s) return { style: { background: 'transparent', color: 'var(--t3)', border: '1px dashed var(--ln2)' }, letra: '' };
-  return { style: { background: s.fundo, color: s.texto, border: c === 'F' ? '1px solid #cbd5e1' : `1px solid ${s.fundo}` }, letra: s.letra };
+  const c = corDa(s.cor);
+  return { style: { background: c.fundo, color: c.texto, border: c.chave === 'branco' ? '1px solid #cbd5e1' : `1px solid ${c.fundo}` }, letra: s.letra };
+}
+
+export const limparNome = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
+export const limparLetra = (v: unknown) => String(v ?? '').replace(/[^\p{L}\p{N}]/gu, '').toUpperCase().slice(0, 2);
+
+/** Sugere a letra pelo nome: a inicial; se já estiver em uso, as duas primeiras letras. */
+export function sugerirLetra(nome: string, outras: Situacao[]): string {
+  const base = limparLetra(nome.normalize('NFD').replace(/[̀-ͯ]/g, ''));
+  if (!base) return '';
+  const usadas = new Set(outras.filter((o) => o.ativa).map((o) => o.letra));
+  if (!usadas.has(base[0])) return base[0];
+  return base.slice(0, 2);
+}
+
+/**
+ * Confere uma situação nova ou editada contra as outras. Devolve a mensagem de erro, ou null.
+ * Regras que mantêm a escala legível: nome sem repetir e, entre as ativas, cor e letra sem repetir.
+ */
+export function validarSituacao(
+  s: { codigo?: string; nome: string; letra: string; cor: string; ativa?: boolean },
+  todas: Situacao[],
+): string | null {
+  const outras = todas.filter((o) => o.codigo !== s.codigo);
+  const atual = todas.find((o) => o.codigo === s.codigo);
+  if (!s.nome) return 'Escreva o nome da situação.';
+  if (outras.some((o) => o.nome.toLowerCase() === s.nome.toLowerCase())) return `Já existe uma situação chamada ${s.nome}.`;
+  if (!atual?.fixa && !s.letra) return 'Escolha a letra que aparece no quadradinho (1 ou 2 letras).';
+  if (!PALETA.some((c) => c.chave === s.cor)) return 'Escolha uma cor.';
+  const ativa = s.ativa ?? atual?.ativa ?? true;
+  if (ativa) {
+    const mesmaCor = outras.find((o) => o.ativa && o.cor === s.cor);
+    if (mesmaCor) return `A cor ${corDa(s.cor).nome.toLowerCase()} já é da situação ${mesmaCor.nome}. Escolha outra.`;
+    const mesmaLetra = s.letra ? outras.find((o) => o.ativa && o.letra === s.letra) : undefined;
+    if (mesmaLetra) return `A letra ${s.letra} já é da situação ${mesmaLetra.nome}. Escolha outra.`;
+  }
+  return null;
 }
 
 export const GRUPOS_ESCALA = ['Caminhões de solda', 'Trilheiros', 'Geração de trilho'] as const;
@@ -110,7 +182,7 @@ export const sabadoDe = (iso: string) => (diaDaSemana(iso) === 0 ? somarDias(iso
 // ── Leitura e gravação de uma semana ────────────────────────────────────────
 
 // Formato antigo (v1): status OK/FOLGA/DESL./MAN./TITAN/PRUMO/EXTRA, linhas E17, E18, ALECIO, ...
-const STATUS_ANTIGO: Record<string, Codigo> = { OK: 'O', EXTRA: 'O', TITAN: 'O', PRUMO: 'O', FOLGA: 'F', 'DESL.': 'D', 'MAN.': 'M' };
+const STATUS_ANTIGO: Record<string, string> = { OK: 'O', EXTRA: 'O', TITAN: 'O', PRUMO: 'O', FOLGA: 'F', 'DESL.': 'D', 'MAN.': 'M' };
 const ITEM_ANTIGO: Record<string, string> = { E17: 'CW01', E18: 'CW02', ALECIO: 'ALECIO', REGINALDO: 'REGINALDO', E40: 'E40', E42: 'E42', E46: 'E46' };
 
 export function lerSemana(texto: string | null | undefined, segunda: string): EscalaSemanaDados {
@@ -192,7 +264,7 @@ export interface MudancaMes {
 }
 
 /** Lê e limpa o que a tela enviou: só itens conhecidos, só dias do mês, só códigos válidos. */
-export function lerMudanca(mes: string, bruto: unknown): MudancaMes {
+export function lerMudanca(mes: string, bruto: unknown, permitidos?: Set<string>): MudancaMes {
   const noMes = new Set(diasDoMes(mes));
   const x = (bruto ?? {}) as { celulas?: Record<string, Record<string, unknown>>; responsaveis?: Record<string, unknown> };
   const celulas: Celulas = {};
@@ -200,7 +272,7 @@ export function lerMudanca(mes: string, bruto: unknown): MudancaMes {
     celulas[item.id] = {};
     const porDia = x.celulas?.[item.id] ?? {};
     for (const [iso, c] of Object.entries(porDia)) {
-      if (noMes.has(iso) && codigoValido(c)) celulas[item.id][iso] = c;
+      if (noMes.has(iso) && codigoValido(c) && (c === '' || !permitidos || permitidos.has(c))) celulas[item.id][iso] = c;
     }
   }
   const responsaveis: Record<string, string> = {};
@@ -232,6 +304,13 @@ export function aplicarNaSemana(mes: string, segunda: string, textoAtual: string
   const sab = somarDias(segunda, 5);
   if (sab in m.responsaveis) s.responsavel = m.responsaveis[sab];
   return gravarSemana(s);
+}
+
+/** Códigos usados em algum dia do mês. */
+export function codigosDoMes(escala: EscalaMes): Set<string> {
+  const usados = new Set<string>();
+  for (const porDia of Object.values(escala.celulas)) for (const c of Object.values(porDia)) if (c) usados.add(c);
+  return usados;
 }
 
 /** Quantos itens estão em cada situação num dia. */

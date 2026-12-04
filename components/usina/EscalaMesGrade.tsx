@@ -2,7 +2,6 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import {
-  SITUACOES,
   ITENS_ESCALA,
   GRUPOS_ESCALA,
   SIGLA_DIA,
@@ -10,12 +9,15 @@ import {
   ehFimDeSemana,
   somarDias,
   contarDia,
-  situacao,
-  estiloCelula,
+  estiloSituacao,
+  CODIGO_OPERACAO,
   type Celulas,
   type Codigo,
   type EscalaMes,
+  type Situacao,
 } from '@/lib/usina/escala';
+import { SituacoesEscala } from '@/components/usina/SituacoesEscala';
+import { IconeEditar } from '@/components/icones/Icones';
 
 interface Resultado {
   ok: boolean;
@@ -32,14 +34,27 @@ export function EscalaMesGrade({
   escala,
   hoje,
   acao,
+  situacoes,
+  emUso,
+  acoesSituacoes,
 }: {
   escala: EscalaMes;
   hoje: string;
   acao: (anterior: Resultado | undefined, formData: FormData) => Promise<Resultado>;
+  situacoes: Situacao[];
+  emUso: string[];
+  acoesSituacoes: React.ComponentProps<typeof SituacoesEscala>['acoes'];
 }) {
+  const porCodigo = useMemo(() => new Map(situacoes.map((x) => [x.codigo, x])), [situacoes]);
+  const ativas = situacoes.filter((x) => x.ativa);
+  const estiloDe = (c: Codigo) => (c ? estiloSituacao(porCodigo.get(c) ?? { codigo: c, nome: c, letra: '?', cor: 'grafite', ativa: false, fixa: false, ordem: 0 }) : estiloSituacao(null));
+  const nomeDe = (c: Codigo) => (c ? porCodigo.get(c)?.nome ?? 'situação apagada' : 'sem marcação');
+  const [editandoSituacoes, setEditandoSituacoes] = useState(false);
   const [celulas, setCelulas] = useState<Celulas>(() => copiar(escala.celulas));
   const [responsaveis, setResponsaveis] = useState<Record<string, string>>(escala.responsaveis);
-  const [pincel, setPincel] = useState<Codigo>('F');
+  const [pincelEscolhido, setPincel] = useState<Codigo>(() => (situacoes.some((x) => x.codigo === 'F' && x.ativa) ? 'F' : situacoes.find((x) => x.ativa && !x.fixa)?.codigo ?? CODIGO_OPERACAO));
+  // Se a situação escolhida for desativada, o pincel volta para a primeira ativa.
+  const pincel: Codigo = pincelEscolhido === '' || ativas.some((x) => x.codigo === pincelEscolhido) ? pincelEscolhido : ativas[0]?.codigo ?? '';
   const [sujo, setSujo] = useState(false);
   const pintando = useRef(false);
   const tipoPonteiro = useRef('');
@@ -57,13 +72,6 @@ export function EscalaMesGrade({
   useEffect(() => {
     if (estado?.ok) setSujo(false);
   }, [estado]);
-
-  // Volta ao que está salvo quando troca de mês ou depois de salvar.
-  useEffect(() => {
-    setCelulas(copiar(escala.celulas));
-    setResponsaveis(escala.responsaveis);
-    setSujo(false);
-  }, [escala]);
 
   useEffect(() => {
     if (!sujo) return;
@@ -112,7 +120,7 @@ export function EscalaMesGrade({
       const novo = { ...atual };
       for (const item of ITENS_ESCALA) {
         const linha = { ...novo[item.id] };
-        for (const iso of escala.dias) if (!linha[iso]) linha[iso] = 'O';
+        for (const iso of escala.dias) if (!linha[iso]) linha[iso] = CODIGO_OPERACAO;
         novo[item.id] = linha;
       }
       return novo;
@@ -139,6 +147,7 @@ export function EscalaMesGrade({
   const aoClicar = (id: string, iso: string) => (e: MouseEvent<HTMLButtonElement>) => {
     if (e.detail === 0 || tipoPonteiro.current !== 'mouse') marcar(id, iso);
   };
+  const operacao = porCodigo.get(CODIGO_OPERACAO);
 
   const vazios = useMemo(
     () => ITENS_ESCALA.reduce((t, item) => t + escala.dias.filter((iso) => !celulas[item.id]?.[iso]).length, 0),
@@ -148,17 +157,21 @@ export function EscalaMesGrade({
   const primeiroEhDomingo = diaDaSemana(escala.dias[0]) === 0;
 
   return (
-    <form action={acaoForm} className="space-y-4">
-      <input type="hidden" name="mes" value={escala.mes} />
-      <input type="hidden" name="dados" value={JSON.stringify({ celulas, responsaveis })} />
-
+    <div className="space-y-4">
       {/* Pincel */}
       <div className="escala-pincel">
-        <p className="text-sm font-semibold">1. Escolha o que marcar</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold">1. Escolha o que marcar</p>
+          {!editandoSituacoes && (
+            <button type="button" onClick={() => setEditandoSituacoes(true)} className="btn btn-ghost h-10 px-3 text-sm inline-flex items-center gap-1">
+              <IconeEditar /> Situações
+            </button>
+          )}
+        </div>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Situação para marcar">
-          {SITUACOES.map((s) => {
+          {ativas.map((s) => {
             const ativo = pincel === s.codigo;
-            const est = estiloCelula(s.codigo);
+            const est = estiloSituacao(s);
             return (
               <button
                 key={s.codigo}
@@ -170,7 +183,7 @@ export function EscalaMesGrade({
                 data-ativo={ativo ? 'true' : undefined}
               >
                 <span className="escala-amostra" style={est.style}>{est.letra}</span>
-                {s.rotulo}
+                {s.nome}
               </button>
             );
           })}
@@ -182,7 +195,7 @@ export function EscalaMesGrade({
             className="escala-opcao"
             data-ativo={pincel === '' ? 'true' : undefined}
           >
-            <span className="escala-amostra" style={estiloCelula('').style} />
+            <span className="escala-amostra" style={estiloSituacao(null).style} />
             Apagar
           </button>
         </div>
@@ -191,6 +204,12 @@ export function EscalaMesGrade({
           Com o mouse, arraste para marcar vários dias seguidos. Toque no número do dia para marcar todo mundo naquele dia.
         </p>
       </div>
+
+      {editandoSituacoes && <SituacoesEscala situacoes={situacoes} emUso={emUso} acoes={acoesSituacoes} onFechar={() => setEditandoSituacoes(false)} />}
+
+      <form action={acaoForm} className="space-y-4">
+      <input type="hidden" name="mes" value={escala.mes} />
+      <input type="hidden" name="dados" value={JSON.stringify({ celulas, responsaveis })} />
 
       {/* Grade */}
       <div ref={rolagem} className="escala-rolagem">
@@ -260,7 +279,7 @@ export function EscalaMesGrade({
                     </th>
                     {escala.dias.map((iso) => {
                       const c = celulas[item.id]?.[iso] ?? '';
-                      const est = estiloCelula(c);
+                      const est = estiloDe(c);
                       return (
                         <td key={iso} className="escala-celula" data-fds={ehFimDeSemana(iso) ? 'true' : undefined} data-hoje={iso === hoje ? 'true' : undefined}>
                           <button
@@ -269,7 +288,7 @@ export function EscalaMesGrade({
                             onPointerDown={aoApertar(item.id, iso)}
                             onPointerEnter={aoEntrar(item.id, iso)}
                             onClick={aoClicar(item.id, iso)}
-                            aria-label={`${item.rotulo}, dia ${Number(iso.slice(8))}: ${situacao(c)?.rotulo ?? 'sem marcação'}`}
+                            aria-label={`${item.rotulo}, dia ${Number(iso.slice(8))}: ${nomeDe(c)}`}
                           >
                             {est.letra}
                           </button>
@@ -283,10 +302,10 @@ export function EscalaMesGrade({
           </tbody>
           <tfoot>
             <tr>
-              <th scope="row" className="escala-nome escala-rotulo-linha">Em operação</th>
+              <th scope="row" className="escala-nome escala-rotulo-linha">Em {(operacao?.nome ?? 'operação').toLowerCase()}</th>
               {escala.dias.map((iso) => (
                 <td key={iso} className="escala-total" data-fds={ehFimDeSemana(iso) ? 'true' : undefined}>
-                  {contarDia(celulas, iso).O ?? 0}
+                  {contarDia(celulas, iso)[CODIGO_OPERACAO] ?? 0}
                 </td>
               ))}
             </tr>
@@ -311,8 +330,8 @@ export function EscalaMesGrade({
             </button>
           )}
           {vazios > 0 && (
-            <button type="button" onClick={completarVazios} className="btn btn-ghost h-11" title="Os dias sem marcação viram Operação">
-              Completar {vazios} {vazios === 1 ? 'dia vazio' : 'dias vazios'} com Operação
+            <button type="button" onClick={completarVazios} className="btn btn-ghost h-11" title={`Os dias sem marcação viram ${operacao?.nome ?? 'Operação'}`}>
+              Completar {vazios} {vazios === 1 ? 'dia vazio' : 'dias vazios'} com {operacao?.nome ?? 'Operação'}
             </button>
           )}
         </div>
@@ -322,7 +341,8 @@ export function EscalaMesGrade({
           {estado && !estado.ok && <span role="alert" className="text-sm text-bad">{estado.erro}</span>}
         </div>
       </div>
-    </form>
+      </form>
+    </div>
   );
 }
 

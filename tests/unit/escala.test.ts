@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { semanasDoMes, lerSemana, gravarSemana, montarMes, lerMudanca, aplicarNaSemana, outroMes, contarDia } from '@/lib/usina/escala';
+import { semanasDoMes, lerSemana, gravarSemana, montarMes, lerMudanca, aplicarNaSemana, outroMes, contarDia, validarSituacao, sugerirLetra, limparLetra, SITUACOES_PADRAO } from '@/lib/usina/escala';
 
 describe('escala do mês', () => {
   it('lista as segundas das semanas que tocam o mês', () => {
@@ -33,7 +33,7 @@ describe('escala do mês', () => {
     const semana = lerSemana(null, '2026-11-30');
     semana.celulas.E40 = { '2026-11-30': 'F', '2026-12-01': 'F' };
     const texto = gravarSemana(semana);
-    const m = lerMudanca('2026-12', { celulas: { E40: { '2026-12-01': 'O', '2026-11-30': 'D', '2026-12-02': 'X' } }, responsaveis: { '2026-12-05': ' Marcelo ' } });
+    const m = lerMudanca('2026-12', { celulas: { E40: { '2026-12-01': 'O', '2026-11-30': 'D', '2026-12-02': 'X' } }, responsaveis: { '2026-12-05': ' Marcelo ' } }, new Set(SITUACOES_PADRAO.map((x) => x.codigo)));
     const novo = lerSemana(aplicarNaSemana('2026-12', '2026-11-30', texto, m), '2026-11-30');
     expect(novo.celulas.E40).toEqual({ '2026-11-30': 'F', '2026-12-01': 'O' });
     expect(novo.responsavel).toBe('Marcelo');
@@ -49,5 +49,41 @@ describe('escala do mês', () => {
     expect(mes.celulas.CW01['2026-12-09']).toBe('C');
     expect(mes.responsaveis).toEqual({ '2026-12-12': 'Higor' });
     expect(contarDia(mes.celulas, '2026-12-09').C).toBe(2);
+  });
+});
+
+describe('situações da escala', () => {
+  const todas = SITUACOES_PADRAO;
+
+  it('aceita uma situação nova com nome, letra e cor livres', () => {
+    expect(validarSituacao({ nome: 'Treinamento', letra: 'T', cor: 'roxo' }, todas)).toBe(null);
+  });
+
+  it('não deixa repetir nome, cor ou letra de uma situação ativa', () => {
+    expect(validarSituacao({ nome: 'folga', letra: 'X', cor: 'roxo' }, todas)).toBe('Já existe uma situação chamada folga.');
+    expect(validarSituacao({ nome: 'Treinamento', letra: 'T', cor: 'azul' }, todas)).toBe('A cor azul já é da situação Deslocamento. Escolha outra.');
+    expect(validarSituacao({ nome: 'Treinamento', letra: 'D', cor: 'roxo' }, todas)).toBe('A letra D já é da situação Deslocamento. Escolha outra.');
+    expect(validarSituacao({ nome: 'Treinamento', letra: '', cor: 'roxo' }, todas)).toBe('Escolha a letra que aparece no quadradinho (1 ou 2 letras).');
+  });
+
+  it('cor de uma situação desativada pode ser usada por outra', () => {
+    const semConfra = todas.map((s) => (s.codigo === 'C' ? { ...s, ativa: false } : s));
+    expect(validarSituacao({ nome: 'Chuva', letra: 'CH', cor: 'vermelho' }, semConfra)).toBe(null);
+    // e reativar a Confraternização com a cor tomada é barrado
+    const comChuva = [...semConfra, { codigo: 'S1', nome: 'Chuva', letra: 'CH', cor: 'vermelho', ativa: true, fixa: false, ordem: 6 }];
+    const confra = comChuva.find((s) => s.codigo === 'C')!;
+    expect(validarSituacao({ ...confra, ativa: true }, comChuva)).toBe('A cor vermelho já é da situação Chuva. Escolha outra.');
+  });
+
+  it('sugere a letra pelo nome e limpa o que foi digitado', () => {
+    expect(sugerirLetra('Treinamento', todas)).toBe('T');
+    expect(sugerirLetra('Folga extra', todas)).toBe('FO');
+    expect(sugerirLetra('Óleo', todas)).toBe('O');
+    expect(limparLetra(' a-b c')).toBe('AB');
+  });
+
+  it('ao salvar o mês, ignora códigos que não são de nenhuma situação', () => {
+    const m = lerMudanca('2026-12', { celulas: { CW01: { '2026-12-01': 'S1', '2026-12-02': 'ZZ' } } }, new Set(['O', 'S1']));
+    expect(m.celulas.CW01).toEqual({ '2026-12-01': 'S1' });
   });
 });

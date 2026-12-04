@@ -1104,6 +1104,24 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .escala-acoes { display: grid; gap: .5rem; }
 .escala-legenda { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .8rem; color: var(--t2); }
 .escala-legenda span { display: inline-flex; align-items: center; gap: .35rem; }
+/* Situações da escala */
+.escala-situacoes { display: grid; gap: .9rem; padding: .9rem; border: 1px solid var(--ln2); border-radius: 14px; background: var(--surface); }
+.escala-sit-lista { display: grid; gap: .4rem; }
+.escala-sit-linha {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .55rem .65rem;
+  border: 1px solid var(--ln); border-radius: 12px; background: var(--surface);
+}
+.escala-sit-linha[data-inativa="true"] { background: var(--g1); }
+.escala-sit-linha[data-inativa="true"] .escala-amostra-g { opacity: .45; }
+.escala-amostra-g { width: 32px; height: 32px; border-radius: 8px; font-size: .85rem; flex: none; }
+.escala-sit-form { display: grid; gap: .9rem; padding: .9rem; border: 1px solid var(--t1); border-radius: 12px; background: var(--surface); }
+.escala-paleta { display: flex; flex-wrap: wrap; gap: .5rem; }
+.escala-cor {
+  width: 44px; height: 44px; border-radius: 10px; font-size: .9rem; font-weight: 800;
+  outline-offset: 2px;
+}
+.escala-cor[data-ativo="true"] { outline: 3px solid var(--t1); }
+.escala-cor:disabled { opacity: .25; cursor: not-allowed; }
 @media print {
-  .escala-pincel, .escala-acoes { display: none; }
+  .escala-pincel, .escala-acoes, .escala-situacoes { display: none; }
 }

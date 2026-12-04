@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { hojeSP } from '@/lib/services/relatorioSetor';
 import { escalaDoMes } from '@/lib/services/usina';
-import { mesValido, outroMes, rotuloMes, nomeDoMes, SITUACOES, estiloCelula } from '@/lib/usina/escala';
+import { mesValido, outroMes, rotuloMes, nomeDoMes, estiloSituacao, codigosDoMes } from '@/lib/usina/escala';
+import { listarSituacoes, codigosEmUso } from '@/lib/services/situacoesEscala';
 import { EscalaMesGrade } from '@/components/usina/EscalaMesGrade';
 import { IconeBaixar, IconeSeta } from '@/components/icones/Icones';
-import { salvarEscalaAction } from './actions';
+import { salvarEscalaAction, salvarSituacaoAction, mudarAtivaSituacaoAction, apagarSituacaoAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,10 @@ export default async function EscalaPage({ searchParams }: { searchParams: Promi
   const hoje = hojeSP();
   const mesAtual = hoje.slice(0, 7);
   const mes = mesValido(params.mes) ? params.mes : mesAtual;
-  const escala = await escalaDoMes(mes);
+  const [escala, situacoes, emUso] = await Promise.all([escalaDoMes(mes), listarSituacoes(), codigosEmUso()]);
+  // Legenda: as ativas e as desativadas que aparecem neste mês (ex.: Confraternização em dezembro).
+  const doMes = codigosDoMes(escala);
+  const naLegenda = situacoes.filter((x) => x.ativa || doMes.has(x.codigo));
   const anterior = outroMes(mes, -1);
   const seguinte = outroMes(mes, 1);
 
@@ -47,18 +51,26 @@ export default async function EscalaPage({ searchParams }: { searchParams: Promi
       </nav>
 
       <div className="escala-legenda" aria-label="Legenda">
-        {SITUACOES.map((s) => {
-          const est = estiloCelula(s.codigo);
+        {naLegenda.map((x) => {
+          const est = estiloSituacao(x);
           return (
-            <span key={s.codigo}>
+            <span key={x.codigo}>
               <span className="escala-amostra" style={est.style}>{est.letra}</span>
-              {s.rotulo}
+              {x.nome}
             </span>
           );
         })}
       </div>
 
-      <EscalaMesGrade key={mes} escala={escala} hoje={hoje} acao={salvarEscalaAction} />
+      <EscalaMesGrade
+        key={mes}
+        escala={escala}
+        hoje={hoje}
+        acao={salvarEscalaAction}
+        situacoes={situacoes}
+        emUso={[...emUso]}
+        acoesSituacoes={{ salvar: salvarSituacaoAction, mudarAtiva: mudarAtivaSituacaoAction, apagar: apagarSituacaoAction }}
+      />
     </main>
   );
 }

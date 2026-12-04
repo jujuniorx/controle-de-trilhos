@@ -534,6 +534,19 @@ model EscalaSemana {
   atualizadoEm DateTime @updatedAt
 }
 
+// Situações da escala (Operação, Folga, ...). Cada dia da escala guarda só o código.
+// cor = chave da paleta em lib/usina/escala.ts. Operação é fixa: não desativa nem apaga.
+model SituacaoEscala {
+  codigo   String   @id
+  nome     String
+  letra    String
+  cor      String
+  ativa    Boolean  @default(true)
+  fixa     Boolean  @default(false)
+  ordem    Int      @default(0)
+  criadoEm DateTime @default(now())
+}
+
 // Geração de trilho: lançamento diário por líder.
 model GeracaoDia {
   id            String        @id @default(cuid())
