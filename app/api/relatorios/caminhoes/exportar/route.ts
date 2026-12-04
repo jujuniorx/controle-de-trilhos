@@ -32,8 +32,6 @@ export async function GET(request: NextRequest) {
             caminhao: true,
             local: true,
             producaoDiaria: true,
-            inicioMacro1: true,
-            terminoMacro9: true,
             perdaDiaria: true,
             observacao: true,
           },

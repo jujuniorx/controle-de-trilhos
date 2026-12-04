@@ -28,9 +28,16 @@ async function ler(buffer: ExcelJS.Buffer) {
 }
 
 describe('gerarExcelCaminhoes', () => {
-  it('cria as abas Resumo e Lançamentos', async () => {
-    const wb = await ler(await gerarExcelCaminhoes(relatorio, []));
-    expect(wb.worksheets.map((s) => s.name)).toEqual(['Resumo', 'Lançamentos']);
+  const lanc = [
+    { data: new Date(Date.UTC(2026, 10, 2)), caminhao: 'CW01', local: null, producaoDiaria: 20, perdaDiaria: 2, observacao: 'Solda reprovada' },
+    { data: new Date(Date.UTC(2026, 10, 1)), caminhao: 'CW01', local: 'ZRO', producaoDiaria: 10, perdaDiaria: null, observacao: null },
+    { data: new Date(Date.UTC(2026, 10, 3)), caminhao: 'CW01', local: null, producaoDiaria: null, perdaDiaria: null, observacao: null },
+    { data: new Date(Date.UTC(2026, 10, 1)), caminhao: 'CW02', local: 'Pátio', producaoDiaria: null, perdaDiaria: null, observacao: 'Faixa negada' },
+  ];
+
+  it('cria o Resumo e uma aba por caminhão', async () => {
+    const wb = await ler(await gerarExcelCaminhoes(relatorio, lanc));
+    expect(wb.worksheets.map((s) => s.name)).toEqual(['Resumo', 'CW01', 'CW02']);
   });
 
   it('resumo traz as linhas do relatório e o total do período', async () => {
@@ -40,16 +47,13 @@ describe('gerarExcelCaminhoes', () => {
     expect(ws.getRow(6).values).toEqual([undefined, 'Total', 30, 30, 2]);
   });
 
-  it('lançamentos saem em ordem de data e caminhão, com observação', async () => {
-    const lanc = [
-      { data: new Date(Date.UTC(2026, 10, 2)), caminhao: 'CW01', local: null, producaoDiaria: 20, inicioMacro1: '07:00', terminoMacro9: '16:00', perdaDiaria: 2, observacao: 'Solda reprovada' },
-      { data: new Date(Date.UTC(2026, 10, 1)), caminhao: 'CW02', local: 'Pátio', producaoDiaria: null, inicioMacro1: null, terminoMacro9: null, perdaDiaria: null, observacao: null },
-    ];
-    const ws = (await ler(await gerarExcelCaminhoes(relatorio, lanc))).getWorksheet('Lançamentos')!;
-    expect(ws.rowCount).toBe(3);
-    expect(ws.getCell('B2').value).toBe('CW02');
-    expect(ws.getCell('D2').value).toBeNull();
-    expect(ws.getCell('B3').value).toBe('CW01');
-    expect(ws.getCell('H3').value).toBe('Solda reprovada');
+  it('aba do caminhão não tem macros, pula dias vazios, ordena por data e totaliza', async () => {
+    const ws = (await ler(await gerarExcelCaminhoes(relatorio, lanc))).getWorksheet('CW01')!;
+    expect(ws.getRow(1).values).toEqual([undefined, 'Data', 'Dia', 'Local', 'Produção', 'Perda', 'Observação']);
+    expect(ws.rowCount).toBe(4);
+    expect(ws.getCell('C2').value).toBe('ZRO');
+    expect(ws.getCell('F3').value).toBe('Solda reprovada');
+    expect(ws.getCell('A4').value).toBe('Total');
+    expect((ws.getCell('D4').value as { result: number }).result).toBe(30);
   });
 });

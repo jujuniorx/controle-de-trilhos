@@ -1,14 +1,12 @@
 import ExcelJS from 'exceljs';
 import type { RelatorioSetor } from '@/lib/services/relatorioSetor';
 
-/** Um lançamento do caminhão de solda num dia (uma linha da aba "Lançamentos"). */
+/** Um lançamento do caminhão de solda num dia (uma linha da aba do caminhão). */
 export interface LancamentoCaminhao {
   data: Date;
   caminhao: string;
   local: string | null;
   producaoDiaria: number | null;
-  inicioMacro1: string | null;
-  terminoMacro9: string | null;
   perdaDiaria: number | null;
   observacao: string | null;
 }
@@ -67,35 +65,49 @@ function montarResumo(sheet: ExcelJS.Worksheet, r: RelatorioSetor) {
   bordas(sheet, 3);
 }
 
-/** Aba 2: uma linha por caminhão e dia, com macros, perda e a observação digitada no sistema. */
-function montarLancamentos(sheet: ExcelJS.Worksheet, lancamentos: LancamentoCaminhao[]) {
-  sheet.getRow(1).values = ['Data', 'Caminhão', 'Local', 'Produção', 'Início macro 1', 'Término macro 9', 'Perda', 'Observação'];
+const BORDA = { style: 'thin' as const, color: { argb: 'FFBFBFBF' } };
+
+function temConteudo(l: LancamentoCaminhao): boolean {
+  return l.producaoDiaria != null || l.perdaDiaria != null || !!l.local?.trim() || !!l.observacao?.trim();
+}
+
+/** Uma aba por caminhão: só os dias com lançamento, em ordem de data, com o total no fim. */
+function montarCaminhao(sheet: ExcelJS.Worksheet, lancamentos: LancamentoCaminhao[]) {
+  sheet.getRow(1).values = ['Data', 'Dia', 'Local', 'Produção', 'Perda', 'Observação'];
   cabecalho(sheet, 1);
 
-  const ordenados = [...lancamentos].sort((a, b) => a.data.getTime() - b.data.getTime() || a.caminhao.localeCompare(b.caminhao));
-  for (const l of ordenados) {
-    const row = sheet.addRow([
-      l.data,
-      l.caminhao,
-      l.local ?? '',
-      l.producaoDiaria,
-      l.inicioMacro1 ?? '',
-      l.terminoMacro9 ?? '',
-      l.perdaDiaria,
-      l.observacao ?? '',
-    ]);
-    row.getCell(1).numFmt = 'dd/mm/yyyy';
-    row.getCell(1).alignment = { horizontal: 'center' };
-    row.getCell(8).alignment = { wrapText: true, vertical: 'top' };
+  const dias = lancamentos.filter(temConteudo).sort((a, b) => a.data.getTime() - b.data.getTime());
+  for (const l of dias) {
+    const dia = l.data.toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
+    sheet.addRow([l.data, dia, l.local?.trim() ?? '', l.producaoDiaria, l.perdaDiaria, l.observacao?.trim() ?? '']);
   }
 
-  const larguras = [13, 11, 18, 11, 15, 16, 9, 48];
-  larguras.forEach((w, i) => {
+  const ultima = dias.length + 1;
+  const total = sheet.addRow(['Total', '', '', null, null, '']);
+  if (dias.length > 0) {
+    total.getCell(4).value = { formula: `SUM(D2:D${ultima})`, result: dias.reduce((t, l) => t + (l.producaoDiaria ?? 0), 0) };
+    total.getCell(5).value = { formula: `SUM(E2:E${ultima})`, result: dias.reduce((t, l) => t + (l.perdaDiaria ?? 0), 0) };
+  }
+
+  sheet.eachRow((row, n) => {
+    if (n === 1) return;
+    const ehTotal = n === ultima + 1;
+    row.eachCell({ includeEmpty: true }, (cell, c) => {
+      cell.font = { name: FONTE, size: 11, bold: ehTotal };
+      cell.border = { top: BORDA, left: BORDA, bottom: BORDA, right: BORDA };
+      cell.alignment = { vertical: 'middle', horizontal: c === 6 || c === 3 ? 'left' : 'center', wrapText: c === 6 };
+      if (ehTotal) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E2F3' } };
+    });
+    row.getCell(1).numFmt = 'dd/mm/yyyy';
+    row.getCell(4).numFmt = '#,##0';
+    row.getCell(5).numFmt = '#,##0';
+  });
+
+  [12, 8, 16, 11, 9, 80].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
-  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 8 } };
-  bordas(sheet, 1);
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(ultima, 2), column: 6 } };
 }
 
 export async function gerarExcelCaminhoes(r: RelatorioSetor, lancamentos: LancamentoCaminhao[]): Promise<ExcelJS.Buffer> {
@@ -104,13 +116,11 @@ export async function gerarExcelCaminhoes(r: RelatorioSetor, lancamentos: Lancam
   workbook.created = new Date();
 
   montarResumo(workbook.addWorksheet('Resumo'), r);
-  montarLancamentos(workbook.addWorksheet('Lançamentos'), lancamentos);
+  const nomes = [...new Set(lancamentos.map((l) => l.caminhao))].sort();
+  for (const nome of nomes) {
+    montarCaminhao(workbook.addWorksheet(nome), lancamentos.filter((l) => l.caminhao === nome));
+  }
 
-  workbook.eachSheet((sheet) => {
-    sheet.eachRow((row) => {
-      row.font = { ...row.font, name: FONTE, size: row.font?.size ?? 11 };
-    });
-  });
 
   return workbook.xlsx.writeBuffer();
 }
