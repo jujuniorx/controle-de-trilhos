@@ -17,6 +17,7 @@ function hojeSP(): string {
 type Secao = { href: string; nome: string; descricao: string };
 
 const SECOES: Secao[] = [
+  { href: '/admin/escala', nome: 'Escala', descricao: 'Quem está em operação, folga ou deslocamento' },
   { href: '/admin/pendencias', nome: 'Pendências', descricao: 'Conferir o que chegou do Pátio' },
   { href: '/admin/producao', nome: 'Produção', descricao: 'Soldas, paradas e impressão do dia' },
   { href: '/admin/movimentacoes', nome: 'Movimentações', descricao: 'Carretas e vagões por período' },

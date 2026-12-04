@@ -1,0 +1,64 @@
+import Link from 'next/link';
+import { requireAdmin } from '@/lib/services/requireAdmin';
+import { hojeSP } from '@/lib/services/relatorioSetor';
+import { escalaDoMes } from '@/lib/services/usina';
+import { mesValido, outroMes, rotuloMes, nomeDoMes, SITUACOES, estiloCelula } from '@/lib/usina/escala';
+import { EscalaMesGrade } from '@/components/usina/EscalaMesGrade';
+import { IconeBaixar, IconeSeta } from '@/components/icones/Icones';
+import { salvarEscalaAction } from './actions';
+
+export const dynamic = 'force-dynamic';
+
+export default async function EscalaPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+  await requireAdmin();
+  const params = await searchParams;
+  const hoje = hojeSP();
+  const mesAtual = hoje.slice(0, 7);
+  const mes = mesValido(params.mes) ? params.mes : mesAtual;
+  const escala = await escalaDoMes(mes);
+  const anterior = outroMes(mes, -1);
+  const seguinte = outroMes(mes, 1);
+
+  return (
+    <main className="mx-auto w-full max-w-7xl space-y-5">
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">Escala</h1>
+          <p className="text-sm text-ink-muted">Quem está em operação, de folga ou em deslocamento em cada dia do mês.</p>
+        </div>
+        <a href={`/api/usina/escala/pdf?mes=${mes}`} className="btn btn-secondary h-11 inline-flex items-center gap-2">
+          <IconeBaixar /> Baixar PDF
+        </a>
+      </header>
+
+      <nav className="flex flex-wrap items-center gap-2" aria-label="Escolher o mês">
+        <Link href={`?mes=${anterior}`} className="btn btn-ghost h-11 inline-flex items-center gap-1">
+          <IconeSeta style={{ transform: 'rotate(90deg)' }} /> {nomeDoMes(anterior)}
+        </Link>
+        <h2 className="min-w-[12rem] text-center text-lg font-bold">{rotuloMes(mes)}</h2>
+        <Link href={`?mes=${seguinte}`} className="btn btn-ghost h-11 inline-flex items-center gap-1">
+          {nomeDoMes(seguinte)} <IconeSeta style={{ transform: 'rotate(-90deg)' }} />
+        </Link>
+        {mes !== mesAtual && (
+          <Link href="?" className="btn btn-ghost h-11">
+            Voltar para o mês atual
+          </Link>
+        )}
+      </nav>
+
+      <div className="escala-legenda" aria-label="Legenda">
+        {SITUACOES.map((s) => {
+          const est = estiloCelula(s.codigo);
+          return (
+            <span key={s.codigo}>
+              <span className="escala-amostra" style={est.style}>{est.letra}</span>
+              {s.rotulo}
+            </span>
+          );
+        })}
+      </div>
+
+      <EscalaMesGrade key={mes} escala={escala} hoje={hoje} acao={salvarEscalaAction} />
+    </main>
+  );
+}

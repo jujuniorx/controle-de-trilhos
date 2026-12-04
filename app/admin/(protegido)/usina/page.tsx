@@ -28,8 +28,7 @@ import { ehIsoValido, faixaSemanaSegSex, type Periodo } from '@/lib/usina/period
 import { FormularioUsina } from '@/components/usina/FormularioUsina';
 import { observacoesDoPeriodo } from '@/lib/services/observacaoSetor';
 import { ObservacoesDoSetor } from '@/components/usina/ObservacoesDoSetor';
-import { EscalaSemanaResumo } from '@/components/usina/EscalaSemanaResumo';
-import { escalaDaSemana, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, trilheirosDaSemana } from '@/lib/services/usina';
+import { estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, trilheirosDaSemana } from '@/lib/services/usina';
 import {
   salvarManutencaoAction,
   salvarTrilheirosSemanaAction,
@@ -79,8 +78,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
     trilheirosDoPeriodo(periodo, data),
   ]);
   // Consultas independentes rodam juntas: em banco remoto, uma a uma a página demora e pode estourar.
-  const [escalaSemana, diasSemana, serraSemana, caminhoesSemana, geracaoSemana, nomesEquipes, trilheirosSemana, observacoesSemana] = await Promise.all([
-    escalaDaSemana(est.semana),
+  const [diasSemana, serraSemana, caminhoesSemana, geracaoSemana, nomesEquipes, trilheirosSemana, observacoesSemana] = await Promise.all([
     estaleiroDiasDaSemana(est.semana),
     composicoesDaSemana(est.semana),
     caminhoesDaSemana(est.semana),
@@ -111,7 +109,6 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
           <p className="text-sm text-ink-muted">Números da semana, de segunda a domingo. Escolha qualquer dia da semana.</p>
         </div>
         <div className="usina-acoes">
-          <a className="btn btn-ghost h-11" href="/admin/usina/escala">Escala</a>
           <a className="btn btn-ghost h-11" href={`/admin/usina/relatorio-gerencial?data=${data}`}>Relatório gerencial</a>
           <details className="usina-imprimir">
             <summary className="btn btn-secondary h-11 cursor-pointer list-none">
@@ -202,13 +199,6 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
           </FormularioUsina>
         </div>
 
-        <div className="card space-y-3 xl:col-span-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="font-semibold">Escala da semana</p>
-            <a href="/admin/usina/escala" className="btn btn-secondary h-10 px-4 text-sm">Abrir e preencher a escala do mês</a>
-          </div>
-          <EscalaSemanaResumo semana={escalaSemana} hoje={hojeIso()} />
-        </div>
       </section>
 
       )}

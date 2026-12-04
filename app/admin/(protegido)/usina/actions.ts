@@ -2,8 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/services/requireAdmin';
-import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, salvarEscalaDoMes, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
-import { lerMudanca, mesValido } from '@/lib/usina/escala';
+import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
 import { salvarComposicao, salvarComposicoesDias, salvarCaminhao, salvarGiro, trilheirosDaSemana, salvarTrilheirosDias, salvarManutencaoTrilheiro, apagarGiroTrilheiro, apagarManutencaoTrilheiro, zerarTrilheiro, LIDERES, COMPOSICOES, CAMINHOES_ATIVOS, salvarNomeEquipe, TRILHEIROS, type LiderValor, type CarretaGeracaoValor } from '@/lib/services/usina';
 import { PERFIS } from '@/lib/validation/recebimento';
 import { ehIsoValido } from '@/lib/usina/periodo';
@@ -91,22 +90,6 @@ export async function salvarManutencaoAction(_: ResultadoUsina | undefined, form
   if (!semana || !dia) return { ok: false, erro: 'Informe a semana e o dia da manutenção.' };
   await salvarManutencaoSemana(semana, dia);
   atualizar();
-  return { ok: true };
-}
-
-export async function salvarEscalaAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
-  await requireAdmin();
-  const mes = String(formData.get('mes') ?? '');
-  if (!mesValido(mes)) return { ok: false, erro: 'Mês inválido.' };
-  let bruto: unknown;
-  try {
-    bruto = JSON.parse(String(formData.get('dados') ?? '{}'));
-  } catch {
-    return { ok: false, erro: 'Não foi possível ler a escala. Recarregue a página e tente de novo.' };
-  }
-  await salvarEscalaDoMes(mes, lerMudanca(mes, bruto));
-  revalidatePath('/admin/usina/escala');
-  revalidatePath('/admin/usina');
   return { ok: true };
 }
 

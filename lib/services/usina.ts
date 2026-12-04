@@ -670,13 +670,6 @@ export async function escalaDoMes(mes: string) {
   return montarMes(mes, textos);
 }
 
-/** Escala de uma semana (segunda-feira yyyy-mm-dd), para o resumo da página da usina. */
-export async function escalaDaSemana(segunda: string) {
-  const { lerSemana } = await import('@/lib/usina/escala');
-  const e = await prisma.escalaSemana.findUnique({ where: { semanaInicio: dataBanco(segunda) } });
-  return lerSemana(e?.conteudo, segunda);
-}
-
 /** Grava o mês: cada semana que toca o mês recebe só os dias do mês; os outros dias dela ficam como estavam. */
 export async function salvarEscalaDoMes(mes: string, mudanca: import('@/lib/usina/escala').MudancaMes) {
   const { semanasDoMes, aplicarNaSemana } = await import('@/lib/usina/escala');
