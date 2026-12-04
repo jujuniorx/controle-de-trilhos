@@ -138,9 +138,9 @@ function colunasDaTabelaNovo(c: ColunasNovo): string[] {
 // ─── Reemprego ───────────────────────────────────────────────────────────────────────────────────
 
 const CLASSES_REEMPREGO = [
-  { classe: 'G1', rotulo: 'G1 · Linha principal', cor: COR_REAL, uso: 'Pode ir para a linha principal' },
-  { classe: 'G2', rotulo: 'G2 · Desviada e ramais', cor: COR_META, uso: 'Linha desviada e ramais', textoEscuro: true },
-  { classe: 'G3', rotulo: 'G3 · Sem trem de carga', cor: COR_PERDA, uso: 'Só trechos sem trem de carga' },
+  { classe: 'G1', rotulo: 'G1', cor: COR_REAL },
+  { classe: 'G2', rotulo: 'G2', cor: COR_META, textoEscuro: true },
+  { classe: 'G3', rotulo: 'G3', cor: COR_PERDA },
 ];
 
 function modeloReemprego(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
@@ -170,7 +170,6 @@ function modeloReemprego(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio
       titulo: 'Por perfil',
       legenda: CLASSES_REEMPREGO.map((c) => ({ rotulo: c.classe, cor: c.cor })),
       itens,
-      nota: 'G1: linha principal dos corredores. G2: linha desviada e ramais. G3: só trechos sem trem de carga.',
     },
     tabela: {
       titulo: 'Detalhe por perfil',
