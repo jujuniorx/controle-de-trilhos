@@ -79,9 +79,16 @@ export function CentralRelatorios({ relatorios, anos, hoje }: { relatorios: Rela
             </select>
           </label>
           {atual.grupo === 'setor' && atual.slug ? (
-            <Link href={`/admin/relatorios/setor/${atual.slug}?ano=${ano}${mes ? `&mes=${mes}` : ''}`} className="btn btn-primary h-11">
-              Gerar relatório
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/admin/relatorios/setor/${atual.slug}?ano=${ano}${mes ? `&mes=${mes}` : ''}`} className="btn btn-primary h-11">
+                Gerar relatório
+              </Link>
+              {atual.slug === 'caminhoes' && (
+                <a href={`/api/relatorios/caminhoes/exportar?ano=${ano}${mes ? `&mes=${mes}` : ''}`} className="btn btn-secondary h-11">
+                  Baixar Excel
+                </a>
+              )}
+            </div>
           ) : (
             <div className="flex flex-wrap gap-2">
               <a href={`/api/relatorios/exportar?${qsPeriodo}`} className="btn btn-primary h-11">Baixar Excel</a>

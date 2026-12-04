@@ -62,7 +62,14 @@ export default async function RelatorioSetorPage({
           ate={periodo.ate}
           meses={[...MESES_LONGOS]}
         />
-        <BaixarImagemSerra svgId="grafico-setor" nomeArquivo={nomeArquivo} />
+        <div className="flex flex-wrap items-center gap-2">
+          <BaixarImagemSerra svgId="grafico-setor" nomeArquivo={nomeArquivo} />
+          {temObservacao && (
+            <a href={`/api/relatorios/caminhoes/exportar?ano=${periodo.ano}${periodo.mes ? `&mes=${periodo.mes}` : periodo.ate ? `&ate=${periodo.ate}` : ''}`} className="btn btn-secondary h-11">
+              Baixar Excel
+            </a>
+          )}
+        </div>
       </div>
 
       <p className="text-sm text-ink-muted">
