@@ -53,6 +53,13 @@ export default async function RelatoriosPage({
       formato: 'Excel · PDF',
     },
     {
+      chave: 'estoque',
+      grupo: 'planilha' as const,
+      titulo: 'Estoque de trilhos',
+      descricao: 'Trilho novo, reemprego e sucata na data escolhida.',
+      formato: 'PNG',
+    },
+    {
       chave: 'serra',
       grupo: 'planilha' as const,
       titulo: 'Relatório da serra',

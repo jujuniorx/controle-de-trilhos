@@ -26,6 +26,10 @@ export const COR_META_TEXTO = '#b38600';
 export const COR_BOM = '#0f8a64';
 export const COR_PARADA = '#e3e8f1';
 export const COR_CELULA_VAZIA = '#eef1f6';
+export const COR_ROXO = '#7b61c9';
+export const COR_CINZA = '#8a97ab';
+export const COR_LINHA_ALT = '#f8fafd';
+export const COR_ZERO = '#aab6c8';
 
 // Cores como RGB, para as escalas do mapa de calor (do cartão até a cor cheia)
 export const RGB_CARTAO = [243, 246, 251] as const;
@@ -47,6 +51,8 @@ export const TAM = {
   notaCartoes: 19,
   rotuloEixo: 16,
   rodape: 15,
+  tabela: 17,
+  tabelaTitulo: 15,
 } as const;
 
 // Alturas (usadas na conta do layout vertical)
@@ -56,6 +62,9 @@ export const ALT = {
   cartaoUnidade: 340,
   celulaCalor: 50,
   areaCurva: 300,
+  linhaComposicao: 58,
+  linhaTabela: 36,
+  cabecalhoTabela: 52,
 } as const;
 
 export const MESES_LONGOS_CAP = [

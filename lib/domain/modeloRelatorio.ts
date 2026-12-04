@@ -53,6 +53,51 @@ export interface SecaoUnidades {
   casas: number;
 }
 
+/** Uma fatia da barra empilhada de um item (ex.: o TLS de um perfil). */
+export interface ParteComposicao {
+  rotulo: string;
+  valor: number;
+  cor: string;
+  /** Texto escuro dentro da fatia (fundo claro, como o amarelo). */
+  textoEscuro?: boolean;
+}
+
+export interface ItemComposicao {
+  nome: string;
+  /** Texto à direita da barra; "\n" separa a segunda linha (menor). */
+  resumo: string;
+  partes: ParteComposicao[];
+}
+
+/** Uma barra empilhada por item, todas na mesma escala (o maior item ocupa a largura toda). */
+export interface SecaoComposicao {
+  titulo: string;
+  legenda: { rotulo: string; cor: string }[];
+  itens: ItemComposicao[];
+  nota?: string;
+}
+
+export interface ColunaTabela {
+  /** "\n" quebra o título em duas linhas. */
+  titulo: string;
+  /** Peso da coluna: a largura da tabela é repartida na proporção dos pesos. */
+  largura: number;
+  direita?: boolean;
+}
+
+export interface LinhaTabela {
+  celulas: string[];
+  /** Linha de total: fundo do cartão e texto em negrito. */
+  destaque?: boolean;
+}
+
+export interface TabelaDetalhe {
+  titulo: string;
+  nota?: string;
+  colunas: ColunaTabela[];
+  linhas: LinhaTabela[];
+}
+
 export interface CelulaCalor {
   texto: string;
   /** 0 a 1: quanto da cor cheia a célula recebe. */
@@ -99,8 +144,10 @@ export interface ModeloRelatorio {
   destaques: Destaque[];
   notaDestaques?: string;
   secao?: SecaoUnidades;
+  composicao?: SecaoComposicao;
   observacao?: string | null;
   calor?: Calor;
+  tabela?: TabelaDetalhe;
   curva?: Curva;
   /** Os gráficos são por mês (relatório do ano) ou por dia (mês ou semana). */
   porMes: boolean;
@@ -175,7 +222,9 @@ export interface LayoutModelo {
   yDestaques: number;
   yNotaDestaques: number | null;
   secao: null | { yTitulo: number; yCartoes: number; linhas: number; colunas: number; yNotaEscala: number };
+  composicao: null | { yTitulo: number; yLinhas: number; yNota: number };
   obs: null | { y: number; altura: number; linhas: string[] };
+  tabela: null | { yTitulo: number; yCab: number; yLinhas: number };
   calor: null | { yTitulo: number; yMeses: number; y: number; yLegenda: number };
   curva: null | { yTitulo: number; y: number; yBase: number };
   altura: number;
@@ -215,6 +264,30 @@ export function calcularLayout(m: ModeloRelatorio): LayoutModelo {
     fimConteudo = yObs + alturaObs;
   }
 
+  let composicao: LayoutModelo['composicao'] = null;
+  if (m.composicao) {
+    const yTitulo = yProximo;
+    const yLinhas = yTitulo + 30;
+    const yNota = yLinhas + m.composicao.itens.length * ALT.linhaComposicao + 22;
+    composicao = { yTitulo, yLinhas, yNota };
+    const linhasObs = m.observacao?.trim() ? quebrarTexto(m.observacao.trim(), 96) : [];
+    const yObs = yNota + 20;
+    const alturaObs = linhasObs.length ? 58 + linhasObs.length * 26 : 0;
+    obs = { y: yObs, altura: alturaObs, linhas: linhasObs };
+    yProximo = yObs + alturaObs + (linhasObs.length ? 64 : 44);
+    fimConteudo = yObs + alturaObs;
+  }
+
+  let tabela: LayoutModelo['tabela'] = null;
+  if (m.tabela) {
+    const yTitulo = yProximo;
+    const yCab = yTitulo + 22;
+    const yLinhas = yCab + ALT.cabecalhoTabela;
+    tabela = { yTitulo, yCab, yLinhas };
+    fimConteudo = yLinhas + m.tabela.linhas.length * ALT.linhaTabela;
+    yProximo = fimConteudo + 60;
+  }
+
   let calor: LayoutModelo['calor'] = null;
   if (m.calor) {
     const yTitulo = yProximo;
@@ -235,5 +308,5 @@ export function calcularLayout(m: ModeloRelatorio): LayoutModelo {
     altura = y + ALT.areaCurva + 190;
   }
 
-  return { yDestaques, yNotaDestaques, secao, obs, calor, curva, altura };
+  return { yDestaques, yNotaDestaques, secao, composicao, obs, tabela, calor, curva, altura };
 }

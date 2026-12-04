@@ -11,7 +11,9 @@ import {
   type Destaque,
   type ModeloRelatorio,
   type Parada,
+  type SecaoComposicao,
   type SecaoUnidades,
+  type TabelaDetalhe,
 } from '@/lib/domain/modeloRelatorio';
 import {
   ALT,
@@ -20,6 +22,7 @@ import {
   COR_BOM,
   COR_CARTAO,
   COR_CELULA_VAZIA,
+  COR_LINHA_ALT,
   COR_FUNDO,
   COR_GRADE,
   COR_META,
@@ -29,6 +32,7 @@ import {
   COR_REAL,
   COR_SUAVE,
   COR_TEXTO,
+  COR_ZERO,
   ESPACO_CARTOES,
   FONTE,
   LARGURA,
@@ -64,7 +68,9 @@ export function ModeloRelatorioSvg({ m }: { m: ModeloRelatorio }) {
       )}
 
       {m.secao && L.secao && <SecaoPorUnidade secao={m.secao} layout={L.secao} porMes={m.porMes} />}
+      {m.composicao && L.composicao && <Composicao comp={m.composicao} layout={L.composicao} />}
       {L.obs && L.obs.linhas.length > 0 && <CaixaObservacao y={L.obs.y} altura={L.obs.altura} linhas={L.obs.linhas} />}
+      {m.tabela && L.tabela && <Tabela tabela={m.tabela} layout={L.tabela} />}
       {m.calor && L.calor && <MapaCalor calor={m.calor} layout={L.calor} />}
       {m.curva && L.curva && <CurvaDoAno curva={m.curva} layout={L.curva} />}
 
@@ -217,6 +223,131 @@ function FaixaParadaBarras({ parada, xInicio, slot, yBase, alturaMax }: { parada
       <rect x={x0} y={yBase - alturaMax - 40} width={x1 - x0} height={alturaMax + 40} fill={COR_PARADA} />
       <text x={(x0 + x1) / 2} y={yBase - 14} fontSize={16} fontWeight={700} textAnchor="middle" fill={COR_SUAVE}>{parada.rotulo}</text>
     </g>
+  );
+}
+
+function LegendaDaSecao({ titulo, legenda, y }: { titulo: string; legenda: { rotulo: string; cor: string }[]; y: number }) {
+  let x = MARGEM + Math.max(220, Math.round(titulo.length * 15.5 + 60));
+  return (
+    <>
+      <text x={MARGEM} y={y} fontSize={TAM.secao} fontWeight={700} fill={COR_TEXTO}>{titulo}</text>
+      {legenda.map((item) => {
+        const xi = x;
+        x += Math.round(56 + item.rotulo.length * 10.2);
+        return (
+          <g key={item.rotulo}>
+            <rect x={xi} y={y - 19} width={18} height={18} rx={4} fill={item.cor} />
+            <text x={xi + 28} y={y - 3} fontSize={19} fill={COR_SUAVE}>{item.rotulo}</text>
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+/** Uma barra empilhada por item, todas na mesma escala, com o total à direita. */
+function Composicao({ comp, layout }: { comp: SecaoComposicao; layout: NonNullable<ReturnType<typeof calcularLayout>['composicao']> }) {
+  const colunaNome = 120;
+  const colunaResumo = 190;
+  const x0 = MARGEM + colunaNome;
+  const larguraMax = AREA - colunaNome - colunaResumo - 20;
+  const totalDe = (partes: { valor: number }[]) => partes.reduce((t, p) => t + Math.max(0, p.valor), 0);
+  // A escala deixa folga para as fatias mínimas de 4 px não passarem do fim da barra.
+  const maior = Math.max(1, ...comp.itens.map((i) => totalDe(i.partes))) * 1.01;
+  const alturaBarra = 34;
+  return (
+    <>
+      <LegendaDaSecao titulo={comp.titulo} legenda={comp.legenda} y={layout.yTitulo} />
+      {comp.itens.map((item, k) => {
+        const y = layout.yLinhas + k * ALT.linhaComposicao;
+        const yBarra = y + (ALT.linhaComposicao - alturaBarra) / 2;
+        // Fatia que existe mas é pequena demais aparece com 4 px, para não sumir.
+        const larguras = item.partes.map((p) => (p.valor > 0 ? Math.max(4, (p.valor / maior) * larguraMax) : 0));
+        const largura = larguras.reduce((t, w) => t + w, 0);
+        const [resumo, detalhe] = item.resumo.split('\n');
+        let x = x0;
+        return (
+          <g key={item.nome}>
+            <text x={MARGEM} y={yBarra + 26} fontSize={Math.min(24, Math.floor(colunaNome / (item.nome.length * 0.62)))} fontWeight={700} fill={COR_TEXTO}>{item.nome}</text>
+            <rect x={x0} y={yBarra} width={larguraMax} height={alturaBarra} rx={8} fill={COR_CELULA_VAZIA} />
+            <clipPath id={`composicao-${k}`}>
+              <rect x={x0} y={yBarra} width={Math.max(largura, 0)} height={alturaBarra} rx={8} />
+            </clipPath>
+            <g clipPath={`url(#composicao-${k})`}>
+              {item.partes.map((p, j) => {
+                const w = larguras[j]!;
+                const xi = x;
+                x += w;
+                if (w <= 0) return null;
+                const texto = formatarBarra(p.valor, 0);
+                return (
+                  <g key={p.rotulo}>
+                    <rect x={xi} y={yBarra} width={w} height={alturaBarra} fill={p.cor} />
+                    {w >= texto.length * 9 + 14 && (
+                      <text x={xi + w / 2} y={yBarra + 23} fontSize={16} fontWeight={700} textAnchor="middle" fill={p.textoEscuro ? COR_TEXTO : '#ffffff'}>{texto}</text>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+            <text x={MARGEM + AREA} y={detalhe ? yBarra + 15 : yBarra + 24} fontSize={21} fontWeight={700} textAnchor="end" fill={COR_TEXTO}>{resumo}</text>
+            {detalhe && <text x={MARGEM + AREA} y={yBarra + 37} fontSize={16} textAnchor="end" fill={COR_SUAVE}>{detalhe}</text>}
+          </g>
+        );
+      })}
+      {comp.nota && <text x={MARGEM} y={layout.yNota} fontSize={TAM.nota} fill={COR_SUAVE}>{comp.nota}</text>}
+    </>
+  );
+}
+
+/** Tabela detalhada: cabeçalho no cinza do cartão, linhas listradas, total em negrito e zero como "—". */
+function Tabela({ tabela, layout }: { tabela: TabelaDetalhe; layout: NonNullable<ReturnType<typeof calcularLayout>['tabela']> }) {
+  const escala = AREA / tabela.colunas.reduce((t, c) => t + c.largura, 0);
+  const xs: number[] = [];
+  let acum = MARGEM;
+  for (const c of tabela.colunas) {
+    xs.push(acum);
+    acum += c.largura * escala;
+  }
+  const posicao = (i: number) => {
+    const c = tabela.colunas[i]!;
+    const w = c.largura * escala;
+    return c.direita ? { x: xs[i]! + w - 14, ancora: 'end' as const } : { x: xs[i]! + 14, ancora: 'start' as const };
+  };
+  return (
+    <>
+      <text x={MARGEM} y={layout.yTitulo} fontSize={TAM.secao} fontWeight={700} fill={COR_TEXTO}>{tabela.titulo}</text>
+      {tabela.nota && <text x={MARGEM + AREA} y={layout.yTitulo} fontSize={TAM.nota} textAnchor="end" fill={COR_SUAVE}>{tabela.nota}</text>}
+      <rect x={MARGEM} y={layout.yCab} width={AREA} height={ALT.cabecalhoTabela} rx={10} fill={COR_CARTAO} />
+      {tabela.colunas.map((c, i) => {
+        const { x, ancora } = posicao(i);
+        const partes = c.titulo.split('\n');
+        const y0 = layout.yCab + ALT.cabecalhoTabela / 2 + 5 - (partes.length - 1) * 9;
+        return (
+          <text key={c.titulo + i} x={x} y={y0} fontSize={TAM.tabelaTitulo} fontWeight={700} textAnchor={ancora} fill={COR_SUAVE}>
+            {partes.map((t, j) => (
+              <tspan key={j} x={x} dy={j === 0 ? 0 : 18}>{t}</tspan>
+            ))}
+          </text>
+        );
+      })}
+      {tabela.linhas.map((linha, k) => {
+        const y = layout.yLinhas + k * ALT.linhaTabela;
+        const fundo = linha.destaque ? COR_CARTAO : k % 2 === 1 ? COR_LINHA_ALT : null;
+        return (
+          <g key={k}>
+            {fundo && <rect x={MARGEM} y={y} width={AREA} height={ALT.linhaTabela} fill={fundo} />}
+            {linha.celulas.map((t, i) => {
+              const { x, ancora } = posicao(i);
+              return (
+                <text key={i} x={x} y={y + ALT.linhaTabela / 2 + 6} fontSize={TAM.tabela} fontWeight={linha.destaque ? 700 : 400} textAnchor={ancora} fill={t === '—' ? COR_ZERO : COR_TEXTO}>{t}</text>
+              );
+            })}
+          </g>
+        );
+      })}
+      <line x1={MARGEM} x2={MARGEM + AREA} y1={layout.yLinhas + tabela.linhas.length * ALT.linhaTabela} y2={layout.yLinhas + tabela.linhas.length * ALT.linhaTabela} stroke={COR_GRADE} strokeWidth={1.5} />
+    </>
   );
 }
 
