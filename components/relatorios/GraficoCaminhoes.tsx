@@ -1,4 +1,5 @@
 import type { RelatorioSetor } from '@/lib/services/relatorioSetor';
+import { afastarRotulos, diaDoPontoNoMes, escalaDoEixo, hojeSaoPaulo } from '@/lib/domain/curvaAno';
 
 function formatarNumero(valor: number, casas: number): string {
   return valor.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -82,16 +83,20 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
   const totalPerda = (r.totais[4] ?? 0) + (r.totais[5] ?? 0);
   const pctPerda = totalProducao > 0 ? (totalPerda / totalProducao) * 100 : 0;
   // Meta de hoje: a meta de ontem mais 2 soldas por dia (interpolada pelos dias do mês).
-  const hoje = new Date();
+  // Data de São Paulo: o servidor roda em UTC e de madrugada já seria o dia seguinte.
+  const hojeISO = hojeSaoPaulo();
+  const [anoHoje, mesHoje, diaHoje] = hojeISO.split('-').map(Number);
+  const anoCorrente = anoHoje === ano;
   const pesoAnual = META_PESO_MES.reduce((t, v) => t + v, 0);
-  const metaAte = (data: Date) => {
-    const mes = data.getMonth() + 1;
+  const metaAte = (mes: number, dia: number) => {
     const antes = META_PESO_MES.slice(0, mes - 1).reduce((t, v) => t + v, 0);
-    const fracao = data.getDate() / new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+    const fracao = dia / new Date(Date.UTC(ano, mes, 0)).getUTCDate();
     return (META_FIM_ANO * (antes + META_PESO_MES[mes - 1] * fracao)) / pesoAnual;
   };
-  const ontem = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1);
-  const metaHoje = metaAte(ontem) + 2;
+  const ontem = new Date(Date.UTC(anoHoje, mesHoje - 1, diaHoje - 1));
+  const metaHoje = anoCorrente
+    ? Math.min(META_FIM_ANO, (ontem.getUTCFullYear() === ano ? metaAte(ontem.getUTCMonth() + 1, ontem.getUTCDate()) : 0) + 2)
+    : META_FIM_ANO;
 
   const destaques = [
     { rotulo: 'Produção no período', valor: `${formatarNumero(totalProducao, 0)} / ${formatarNumero(META_FIM_ANO, 0)}`, unidade: 'und', detalhe: `meta hoje ${formatarNumero(metaHoje, 0)} · média ${formatarNumero(media, 0)} por ${mensal ? 'mês' : 'dia'}` },
@@ -129,27 +134,52 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
   const diaDoAno = (mes: number, dia: number) => (Date.UTC(ano, mes - 1, dia) - Date.UTC(ano, 0, 1)) / 86400000 + 1;
   const fimDoMes = (mes: number) => diaDoAno(mes, new Date(Date.UTC(ano, mes, 0)).getUTCDate());
   const xDia = (dia: number) => xCurva0 + (dia / diasAno) * larguraCurva;
-  const yValor = (v: number) => yBaseCurva - (v / META_FIM_ANO) * alturaCurva;
+  // Eixo cabe o real e a meta, com folga: o real pode passar da meta sem sair do quadro.
+  const { topo: topoCurva, passo: passoCurva } = escalaDoEixo(META_FIM_ANO, mensal ? totalProducao : 0);
+  const yValor = (v: number) => yBaseCurva - (v / topoCurva) * alturaCurva;
+  const marcasCurva = Array.from({ length: Math.round(topoCurva / passoCurva) + 1 }, (_, k) => k * passoCurva);
 
-  // Pontos da curva: produção acumulada até o último mês com lançamento; meta acumulada o ano todo.
+  // Pontos da curva: começam no zero em 1º de janeiro. O real vai até o último dia com dado
+  // (no mês atual, hoje, não o fim do mês); a meta vai o ano todo.
   let acumReal = 0;
-  const pontosReal = mensal
-    ? linhas.map((l, i) => {
-        acumReal += producaoTotal(i);
-        const mes = Number(l.chave);
-        return { x: xDia(fimDoMes(mes)), y: yValor(acumReal), valor: acumReal };
-      })
-    : [];
+  const pontosReal: { x: number; y: number; valor: number }[] = [];
+  if (mensal) {
+    pontosReal.push({ x: xDia(0), y: yValor(0), valor: 0 });
+    linhas.forEach((l, i) => {
+      const mes = Number(l.chave);
+      const dia = diaDoPontoNoMes(ano, mes, hojeISO);
+      if (dia === null) return;
+      acumReal += producaoTotal(i);
+      pontosReal.push({ x: xDia(diaDoAno(mes, dia)), y: yValor(acumReal), valor: acumReal });
+    });
+  }
   const pesoTotal = META_PESO_MES.reduce((t, v) => t + v, 0);
   let acumPeso = 0;
-  const pontosMeta = META_PESO_MES.map((peso, i) => {
+  const pontosMeta = [{ x: xDia(0), y: yValor(0), valor: 0 }, ...META_PESO_MES.map((peso, i) => {
     acumPeso += peso;
     const valor = (META_FIM_ANO * acumPeso) / pesoTotal;
     return { x: xDia(fimDoMes(i + 1)), y: yValor(valor), valor };
-  });
+  })];
   const caminho = (pts: { x: number; y: number }[]) =>
     pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-  const ultimoReal = pontosReal.length ? pontosReal[pontosReal.length - 1] : null;
+  const ultimoReal = pontosReal.length > 1 ? pontosReal[pontosReal.length - 1] : null;
+  const ultimaMeta = pontosMeta[pontosMeta.length - 1];
+  // Rótulos das pontas: o da meta fica no fim do ano; o do real, junto do ponto. Se os dois se
+  // encostarem (real perto da meta no fim do ano), o do real desce para não ficar por cima.
+  const rotulosCurva = afastarRotulos(
+    [
+      { chave: 'meta', x: ultimaMeta.x, y: ultimaMeta.y - 14, ancora: 'end' as const, texto: `Meta ${formatarNumero(META_FIM_ANO, 0)}`, tamanho: 17 },
+      ...(ultimoReal
+        ? [{ chave: 'real', x: ultimoReal.x - 16, y: ultimoReal.y - 12, ancora: 'end' as const, texto: formatarNumero(ultimoReal.valor, 0), tamanho: 18 }]
+        : []),
+    ],
+    { yMin: yValor(topoCurva), yMax: yBaseCurva - 4 },
+  );
+  const rotuloMeta = rotulosCurva.find((x) => x.chave === 'meta');
+  const rotuloReal = rotulosCurva.find((x) => x.chave === 'real');
+  const textoMetaHoje = anoCorrente
+    ? `Meta até ${String(diaHoje).padStart(2, '0')}/${String(mesHoje).padStart(2, '0')}: ${formatarNumero(metaHoje, 0)}`
+    : `Meta do ano: ${formatarNumero(META_FIM_ANO, 0)}`;
 
 
 
@@ -307,7 +337,7 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
         <g>
           <rect x={MARGEM} y={yCurva} width={AREA} height={alturaCurva + 130} rx={14} fill={COR_CARTAO} />
 
-          {[0, 100, 200, 300, 400, 500].map((v) => (
+          {marcasCurva.map((v) => (
             <g key={v}>
               <line x1={xCurva0} x2={xCurva1} y1={yValor(v)} y2={yValor(v)} stroke={COR_GRADE} strokeWidth={1.5} />
               <text x={xCurva0 - 12} y={yValor(v) + 6} fontSize={16} textAnchor="end" fill={COR_SUAVE}>{v}</text>
@@ -315,14 +345,14 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
           ))}
           <rect
             x={xDia(diaDoAno(FMT_INICIO[0], FMT_INICIO[1]))}
-            y={yValor(META_FIM_ANO)}
+            y={yValor(topoCurva)}
             width={xDia(diaDoAno(FMT_FIM[0], FMT_FIM[1])) - xDia(diaDoAno(FMT_INICIO[0], FMT_INICIO[1]))}
             height={alturaCurva}
             fill="#e3e8f1"
           />
           <text
             x={(xDia(diaDoAno(FMT_INICIO[0], FMT_INICIO[1])) + xDia(diaDoAno(FMT_FIM[0], FMT_FIM[1]))) / 2}
-            y={yValor(META_FIM_ANO) + 26}
+            y={yValor(topoCurva) + 26}
             fontSize={16}
             textAnchor="middle"
             fill={COR_SUAVE}
@@ -340,23 +370,26 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
           {ultimoReal && (
             <g>
               <circle cx={ultimoReal.x} cy={ultimoReal.y} r={7} fill={COR_REAL} stroke="#ffffff" strokeWidth={2} />
-              <text x={ultimoReal.x - 16} y={ultimoReal.y - 12} fontSize={18} fontWeight={700} textAnchor="end" fill={COR_REAL}>
-                {formatarNumero(ultimoReal.valor, 0)}
-              </text>
+              {rotuloReal && (
+                <text x={rotuloReal.x} y={rotuloReal.y} fontSize={rotuloReal.tamanho} fontWeight={700} textAnchor={rotuloReal.ancora} fill={COR_REAL} stroke={COR_CARTAO} strokeWidth={4} paintOrder="stroke">
+                  {rotuloReal.texto}
+                </text>
+              )}
             </g>
           )}
 
-          {pontosMeta.length > 0 && (
-            <text x={pontosMeta[pontosMeta.length - 1].x} y={pontosMeta[pontosMeta.length - 1].y - 14} fontSize={17} fontWeight={700} textAnchor="end" fill="#b38600">
-              Meta {formatarNumero(META_FIM_ANO, 0)}
+          {rotuloMeta && (
+            <text x={rotuloMeta.x} y={rotuloMeta.y} fontSize={rotuloMeta.tamanho} fontWeight={700} textAnchor={rotuloMeta.ancora} fill="#b38600" stroke={COR_CARTAO} strokeWidth={4} paintOrder="stroke">
+              {rotuloMeta.texto}
             </text>
           )}
 
+          {/* Legenda numa faixa própria, acima da área das linhas: nunca fica por cima delas. */}
           <g>
-            <circle cx={xCurva0 + 14} cy={yValor(520) - 6} r={7} fill={COR_REAL} />
-            <text x={xCurva0 + 30} y={yValor(520)} fontSize={17} fontWeight={700} fill={COR_REAL}>Real</text>
-            <circle cx={xCurva0 + 90} cy={yValor(520) - 6} r={7} fill={COR_META} />
-            <text x={xCurva0 + 106} y={yValor(520)} fontSize={17} fontWeight={700} fill="#b38600">Meta até {`${String(hoje.getDate()).padStart(2, '0')}/${String(hoje.getMonth() + 1).padStart(2, '0')}`}: {formatarNumero(metaHoje, 0)}</text>
+            <circle cx={xCurva0 + 14} cy={yCurva + 28} r={7} fill={COR_REAL} />
+            <text x={xCurva0 + 30} y={yCurva + 34} fontSize={17} fontWeight={700} fill={COR_REAL}>Real</text>
+            <circle cx={xCurva0 + 90} cy={yCurva + 28} r={7} fill={COR_META} />
+            <text x={xCurva0 + 106} y={yCurva + 34} fontSize={17} fontWeight={700} fill="#b38600">{textoMetaHoje}</text>
           </g>
         </g>
       )}

@@ -1,5 +1,6 @@
 import type { RelatorioSetor } from '@/lib/services/relatorioSetor';
 import { TURMAS_GERACAO } from '@/lib/domain/geracaoTurmas';
+import { afastarRotulos, diaDoPontoNoMes, hojeSaoPaulo, passoRedondo } from '@/lib/domain/curvaAno';
 
 /**
  * Relatório da geração de trilho como SVG, no mesmo desenho do relatório dos caminhões de solda:
@@ -43,14 +44,6 @@ function corRealizado(fracao: number): string {
 }
 
 /** Passo "redondo" para os rótulos do eixo da curva S. */
-function passoRedondo(maximo: number): number {
-  const bruto = maximo / 5;
-  const ordem = 10 ** Math.floor(Math.log10(Math.max(bruto, 1)));
-  const f = bruto / ordem;
-  const base = f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10;
-  return base * ordem;
-}
-
 export function GraficoGeracao({ r, id }: { r: RelatorioSetor; id: string }) {
   const linhas = r.linhas;
   const meses = linhas.length;
@@ -110,7 +103,7 @@ export function GraficoGeracao({ r, id }: { r: RelatorioSetor; id: string }) {
   const xDia = (dia: number) => xCurva0 + (dia / diasAno) * larguraCurva;
   const maximoCurva = Math.max(totalPlano, totalReal, 1);
   const passo = passoRedondo(maximoCurva);
-  const escalaCurva = Math.ceil(maximoCurva / passo) * passo;
+  const escalaCurva = Math.ceil((maximoCurva * 1.06) / passo) * passo;
   const yValor = (v: number) => yBaseCurva - (v / escalaCurva) * alturaCurva;
   const marcasCurva = Array.from({ length: Math.round(escalaCurva / passo) + 1 }, (_, k) => k * passo);
 
@@ -118,18 +111,36 @@ export function GraficoGeracao({ r, id }: { r: RelatorioSetor; id: string }) {
   let acumReal = 0;
   const pontosPlano: { x: number; y: number; valor: number }[] = [];
   const pontosReal: { x: number; y: number; valor: number }[] = [];
+  // As duas curvas começam no zero em 1º de janeiro. O plano vai até o fim de cada mês; o real
+  // vai até o último dia com dado (no mês atual, hoje, e não o fim do mês).
+  const hojeISO = hojeSaoPaulo();
   if (mensal) {
+    pontosPlano.push({ x: xDia(0), y: yValor(0), valor: 0 });
+    pontosReal.push({ x: xDia(0), y: yValor(0), valor: 0 });
     linhas.forEach((l, i) => {
+      const mes = Number(l.chave);
       acumPlano += planoLinha(i);
+      pontosPlano.push({ x: xDia(fimDoMes(mes)), y: yValor(acumPlano), valor: acumPlano });
+      const dia = diaDoPontoNoMes(ano, mes, hojeISO);
+      if (dia === null) return;
       acumReal += realLinha(i);
-      const x = xDia(fimDoMes(Number(l.chave)));
-      pontosPlano.push({ x, y: yValor(acumPlano), valor: acumPlano });
-      pontosReal.push({ x, y: yValor(acumReal), valor: acumReal });
+      pontosReal.push({ x: xDia(diaDoAno(mes, dia)), y: yValor(acumReal), valor: acumReal });
     });
   }
   const caminho = (pts: { x: number; y: number }[]) =>
     pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-  const ultimoReal = pontosReal.length ? pontosReal[pontosReal.length - 1] : null;
+  const ultimoReal = pontosReal.length > 1 ? pontosReal[pontosReal.length - 1] : null;
+  const ultimoPlano = pontosPlano.length > 1 ? pontosPlano[pontosPlano.length - 1] : null;
+  // Rótulos das pontas: se o do real encostar no do plano, ele se afasta em vez de ficar por cima.
+  const rotulosCurva = afastarRotulos(
+    [
+      ...(ultimoPlano ? [{ chave: 'plano', x: ultimoPlano.x, y: ultimoPlano.y - 14, ancora: 'end' as const, texto: `Plano ${formatarNumero(ultimoPlano.valor, 1)}`, tamanho: 17 }] : []),
+      ...(ultimoReal ? [{ chave: 'real', x: ultimoReal.x - 16, y: ultimoReal.y - 12, ancora: 'end' as const, texto: formatarNumero(ultimoReal.valor, 1), tamanho: 18 }] : []),
+    ],
+    { yMin: yValor(escalaCurva), yMax: yBaseCurva - 4 },
+  );
+  const rotuloPlano = rotulosCurva.find((x) => x.chave === 'plano');
+  const rotuloReal = rotulosCurva.find((x) => x.chave === 'real');
 
   const tonsLegenda = [0, 0.25, 0.5, 0.75, 1];
   const altura = mensal ? yCurva + alturaCurva + 120 : yLegenda + 90;
@@ -277,22 +288,25 @@ export function GraficoGeracao({ r, id }: { r: RelatorioSetor; id: string }) {
           {ultimoReal && (
             <g>
               <circle cx={ultimoReal.x} cy={ultimoReal.y} r={7} fill={COR_CURVA_REAL} stroke="#ffffff" strokeWidth={2} />
-              <text x={ultimoReal.x - 16} y={ultimoReal.y - 12} fontSize={18} fontWeight={700} textAnchor="end" fill={COR_CURVA_REAL}>
-                {formatarNumero(ultimoReal.valor, 1)}
-              </text>
+              {rotuloReal && (
+                <text x={rotuloReal.x} y={rotuloReal.y} fontSize={rotuloReal.tamanho} fontWeight={700} textAnchor={rotuloReal.ancora} fill={COR_CURVA_REAL} stroke={COR_CARTAO} strokeWidth={4} paintOrder="stroke">
+                  {rotuloReal.texto}
+                </text>
+              )}
             </g>
           )}
-          {pontosPlano.length > 0 && (
-            <text x={pontosPlano[pontosPlano.length - 1].x} y={pontosPlano[pontosPlano.length - 1].y - 14} fontSize={17} fontWeight={700} textAnchor="end" fill={COR_CURVA_PLANO}>
-              Plano {formatarNumero(pontosPlano[pontosPlano.length - 1].valor, 1)}
+          {rotuloPlano && (
+            <text x={rotuloPlano.x} y={rotuloPlano.y} fontSize={rotuloPlano.tamanho} fontWeight={700} textAnchor={rotuloPlano.ancora} fill={COR_CURVA_PLANO} stroke={COR_CARTAO} strokeWidth={4} paintOrder="stroke">
+              {rotuloPlano.texto}
             </text>
           )}
 
+          {/* Legenda numa faixa própria, acima da área das linhas: nunca fica por cima delas. */}
           <g>
-            <circle cx={xCurva0 + 14} cy={yValor(escalaCurva * 0.92) - 6} r={7} fill={COR_CURVA_REAL} />
-            <text x={xCurva0 + 30} y={yValor(escalaCurva * 0.92)} fontSize={17} fontWeight={700} fill={COR_CURVA_REAL}>Real acumulado</text>
-            <circle cx={xCurva0 + 190} cy={yValor(escalaCurva * 0.92) - 6} r={7} fill={COR_CURVA_PLANO} />
-            <text x={xCurva0 + 206} y={yValor(escalaCurva * 0.92)} fontSize={17} fontWeight={700} fill={COR_CURVA_PLANO}>Plano acumulado</text>
+            <circle cx={xCurva0 + 14} cy={yCurva + 28} r={7} fill={COR_CURVA_REAL} />
+            <text x={xCurva0 + 30} y={yCurva + 34} fontSize={17} fontWeight={700} fill={COR_CURVA_REAL}>Real acumulado</text>
+            <circle cx={xCurva0 + 190} cy={yCurva + 28} r={7} fill={COR_CURVA_PLANO} />
+            <text x={xCurva0 + 206} y={yCurva + 34} fontSize={17} fontWeight={700} fill={COR_CURVA_PLANO}>Plano acumulado</text>
           </g>
         </g>
       )}
