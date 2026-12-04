@@ -455,6 +455,18 @@ model ObservacaoSetorDia {
   @@unique([data, setor])
 }
 
+/// Observação que aparece na imagem do relatório de um setor (uma por setor e ano), editada pelo admin.
+model ObservacaoRelatorio {
+  id            String   @id @default(cuid())
+  setor         String
+  ano           Int
+  texto         String
+  atualizadoPor String?
+  atualizadoEm  DateTime @updatedAt
+
+  @@unique([setor, ano])
+}
+
 model EstaleiroDia {
   id        String   @id @default(cuid())
   data      DateTime @unique @db.Date

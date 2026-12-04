@@ -12,6 +12,8 @@ import {
 import { GraficoSetor, formatarNumero } from '@/components/relatorios/GraficoSetor';
 import { BaixarImagemSerra } from '@/components/relatorios/BaixarImagemSerra';
 import { alertasDoSetor } from '@/lib/services/alertasSetor';
+import { buscarObservacaoRelatorio } from '@/lib/services/observacaoRelatorio';
+import { ObservacaoRelatorioPainel } from './ObservacaoRelatorioPainel';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +34,9 @@ export default async function RelatorioSetorPage({
   const periodo = periodoDoRelatorio(anoPedido, mesPedido, hoje);
   const r = await montarRelatorioSetor(setor, periodo);
   const alertas = await alertasDoSetor(r, hoje);
+  // Só a imagem dos caminhões de solda tem a faixa de observação.
+  const temObservacao = setor === 'caminhoes';
+  const observacao = temObservacao ? await buscarObservacaoRelatorio(setor, periodo.ano) : null;
   const anoAtual = Number(hoje.slice(0, 4));
   const anos = [anoAtual, anoAtual - 1, anoAtual - 2];
   const sufixoMes = periodo.mes ? `-${String(periodo.mes).padStart(2, '0')}` : '';
@@ -97,10 +102,12 @@ export default async function RelatorioSetorPage({
       ) : (
         <div className="card overflow-x-auto p-0" style={{ background: '#ffffff' }}>
           <div style={{ minWidth: 720 }}>
-            <GraficoSetor r={r} id="grafico-setor" />
+            <GraficoSetor r={r} id="grafico-setor" observacao={observacao} />
           </div>
         </div>
       )}
+
+      {temObservacao && <ObservacaoRelatorioPainel key={`${setor}-${periodo.ano}`} setor={setor} ano={periodo.ano} inicial={observacao ?? ''} />}
 
       <p className="text-xs text-ink-dim">
         Total do período: {r.colunas.map((c, i) => `${c.rotulo} ${formatarNumero(r.totais[i] ?? 0, c.casas)} ${c.unidade}`).join(' · ')}

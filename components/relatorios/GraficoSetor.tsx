@@ -26,8 +26,8 @@ export function formatarNumero(valor: number, casas: number): string {
  * Relatório de um setor como SVG, na mesma linha do gerencial: destaques no topo, gráfico por mês (ou dia)
  * e tabela. A mesma imagem vai para a tela e para o PNG baixado.
  */
-export function GraficoSetor({ r, id }: { r: RelatorioSetor; id: string }) {
-  if (r.slug === 'caminhoes') return <GraficoCaminhoes r={r} id={id} />;
+export function GraficoSetor({ r, id, observacao }: { r: RelatorioSetor; id: string; observacao?: string | null }) {
+  if (r.slug === 'caminhoes') return <GraficoCaminhoes r={r} id={id} observacao={observacao} />;
   if (r.slug === 'geracao') return <GraficoGeracao r={r} id={id} />;
   const n = r.colunas.length;
   const empilhado = r.empilhar.length > 0;

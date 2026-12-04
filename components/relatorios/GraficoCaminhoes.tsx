@@ -38,14 +38,28 @@ const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'S
 const META_FIM_ANO = 518;
 // Peso de cada mês na meta, vindo da coluna Meta das planilhas (520 por caminhão no ano). Só define o formato da curva.
 const META_PESO_MES = [48, 40, 42, 44, 44, 40, 44, 42, 42, 47, 42, 45];
-// Período em que o CW02 ficou em FMT (sem produção). Os dias do período ficam em cinza na curva.
+// Período em que o CW02 ficou em FMT (sem produção), só em 2026. Fica em cinza na curva e nas barras do CW02.
+const FMT_ANO = 2026;
 const FMT_INICIO = [3, 26] as const;
 const FMT_FIM = [8, 17] as const;
-const OBSERVACOES_FIXAS = [
-  'CW02 sem produção de abril a julho,',
-  'por estar em FMT',
-  '(26/03 a 17/08).',
-];
+const COR_FMT = '#e3e8f1';
+
+/** Quebra um texto em linhas de até `max` caracteres, respeitando as quebras que a pessoa fez. */
+function quebrarTexto(texto: string, max: number): string[] {
+  const linhas: string[] = [];
+  for (const paragrafo of texto.split(/\r?\n/)) {
+    let atual = '';
+    for (const palavra of paragrafo.split(/\s+/).filter(Boolean)) {
+      if (atual && (atual + ' ' + palavra).length > max) {
+        linhas.push(atual);
+        atual = palavra;
+      } else atual = atual ? `${atual} ${palavra}` : palavra;
+    }
+    linhas.push(atual);
+  }
+  while (linhas.length && !linhas[linhas.length - 1]) linhas.pop();
+  return linhas;
+}
 
 /** Mistura o branco com o vermelho conforme a taxa; 25% ou mais fica no vermelho cheio. */
 function corTaxa(taxa: number): string {
@@ -60,7 +74,7 @@ function taxa(producao: number, perda: number): number | null {
   return producao > 0 ? perda / producao : null;
 }
 
-export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
+export function GraficoCaminhoes({ r, id, observacao }: { r: RelatorioSetor; id: string; observacao?: string | null }) {
   const linhas = r.linhas;
   const meses = linhas.length;
   const mensal = !r.periodo.mes;
@@ -98,10 +112,19 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
     ? Math.min(META_FIM_ANO, (ontem.getUTCFullYear() === ano ? metaAte(ontem.getUTCMonth() + 1, ontem.getUTCDate()) : 0) + 2)
     : META_FIM_ANO;
 
+  // No ano corrente, o que importa é a distância para a meta de hoje (verde acima, vermelho abaixo).
+  const difMeta = Math.round(totalProducao - metaHoje);
+  const detalheProducao =
+    mensal && anoCorrente
+      ? difMeta >= 0
+        ? `${formatarNumero(difMeta, 0)} acima da meta de hoje (${formatarNumero(metaHoje, 0)})`
+        : `${formatarNumero(-difMeta, 0)} abaixo da meta de hoje (${formatarNumero(metaHoje, 0)})`
+      : `meta ${formatarNumero(metaHoje, 0)} · média ${formatarNumero(media, 0)} por ${mensal ? 'mês' : 'dia'}`;
+  const corDetalheProducao = mensal && anoCorrente ? (difMeta >= 0 ? '#0f8a64' : COR_PERDA) : COR_SUAVE;
   const destaques = [
-    { rotulo: 'Produção no período', valor: `${formatarNumero(totalProducao, 0)} / ${formatarNumero(META_FIM_ANO, 0)}`, unidade: 'und', detalhe: `meta hoje ${formatarNumero(metaHoje, 0)} · média ${formatarNumero(media, 0)} por ${mensal ? 'mês' : 'dia'}` },
-    { rotulo: 'Melhor período', valor: nomeMelhor, unidade: '', detalhe: `${formatarNumero(maiorMes, 0)} und` },
-    { rotulo: 'Perdas no período', valor: formatarNumero(totalPerda, 0), unidade: 'und', detalhe: `${formatarNumero(pctPerda, 1)}% da produção` },
+    { rotulo: 'Produção no período', valor: formatarNumero(totalProducao, 0), unidade: `de ${formatarNumero(META_FIM_ANO, 0)} und`, detalhe: detalheProducao, corDetalhe: corDetalheProducao, negrito: mensal && anoCorrente },
+    { rotulo: 'Melhor período', valor: nomeMelhor, unidade: '', detalhe: `${formatarNumero(maiorMes, 0)} und`, corDetalhe: COR_SUAVE, negrito: false },
+    { rotulo: 'Perdas no período', valor: formatarNumero(totalPerda, 0), unidade: 'und', detalhe: `${formatarNumero(pctPerda, 1)}% da produção`, corDetalhe: COR_SUAVE, negrito: false },
   ];
   const larguraCard = (AREA - 32) / 3;
 
@@ -110,12 +133,17 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
   const yPeriodo = 112;
   const yDestaques = 140;
   const alturaDestaques = 136;
-  const yPaineisTitulo = yDestaques + alturaDestaques + 62;
+  const yPaineisTitulo = yDestaques + alturaDestaques + 86;
   const yGrafico = yPaineisTitulo + 22;
   const alturaGrafico = 340;
   const yBaseGrafico = yGrafico + 300;
   const alturaMaxBarra = 160;
-  const yMapaTitulo = yGrafico + alturaGrafico + 176;
+  // Faixa da observação, na largura toda, logo abaixo dos caminhões (só aparece se houver texto).
+  const linhasObs = observacao?.trim() ? quebrarTexto(observacao.trim(), 96) : [];
+  const yNotaEscala = yGrafico + alturaGrafico + 32;
+  const yObs = yNotaEscala + 20;
+  const alturaObs = linhasObs.length ? 58 + linhasObs.length * 26 : 0;
+  const yMapaTitulo = yObs + alturaObs + (linhasObs.length ? 64 : 44);
   const yMesesMapa = yMapaTitulo + 40;
   const yMapa = yMesesMapa + 14;
   const alturaCelula = 50;
@@ -124,7 +152,8 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
   const yLegenda = yMapa + CAMINHOES.length * alturaCelula + 26;
 
   // Curva S (só no relatório do ano)
-  const yCurva = yLegenda + 80;
+  const yCurvaTitulo = yLegenda + 96;
+  const yCurva = yCurvaTitulo + 20;
   const alturaCurva = 300;
   const yBaseCurva = yCurva + 60 + alturaCurva;
   const xCurva0 = MARGEM + 90;
@@ -213,8 +242,9 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
             <text x={x + 22} y={yDestaques + 38} fontSize={17} fontWeight={700} fill={COR_SUAVE}>{d.rotulo.toUpperCase()}</text>
             <text x={x + 22} y={yDestaques + 96} fontSize={48} fontWeight={700} fill={COR_TEXTO}>
               {d.valor}
-              {d.unidade && <tspan fontSize={24} fontWeight={400} fill={COR_SUAVE}> {d.unidade}</tspan>}            </text>
-            <text x={x + 22} y={yDestaques + 124} fontSize={19} fill={COR_SUAVE}>{d.detalhe}</text>
+              {d.unidade && <tspan dx={10} fontSize={24} fontWeight={400} fill={COR_SUAVE}>{d.unidade}</tspan>}
+            </text>
+            <text x={x + 22} y={yDestaques + 124} fontSize={19} fontWeight={d.negrito ? 700 : 400} fill={d.corDetalhe}>{d.detalhe}</text>
           </g>
         );
       })}
@@ -244,6 +274,21 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
             <text x={x + 20} y={yGrafico + 76} fontSize={19} fill={COR_SUAVE}>
               {formatarNumero(producaoCw, 0)} und · perdas {formatarNumero(perdaCw, 0)}
             </text>
+            {/* CW02 parado em FMT: o trecho fica em cinza nas barras também, para o buraco ter motivo. */}
+            {k === 1 && mensal && ano === FMT_ANO && (() => {
+              const xMes = (mes: number, dia: number) => {
+                const dias = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+                return x + 16 + (mes - 1 + (dia - 1) / dias) * largSlotCw;
+              };
+              const x0 = xMes(FMT_INICIO[0], FMT_INICIO[1]);
+              const x1 = xMes(FMT_FIM[0], FMT_FIM[1]);
+              return (
+                <g>
+                  <rect x={x0} y={yBaseGrafico - alturaMaxBarra - 40} width={x1 - x0} height={alturaMaxBarra + 40} fill={COR_FMT} />
+                  <text x={(x0 + x1) / 2} y={yBaseGrafico - 14} fontSize={16} fontWeight={700} textAnchor="middle" fill={COR_SUAVE}>FMT</text>
+                </g>
+              );
+            })()}
             <line x1={x + 16} x2={x + larguraCard - 16} y1={yBaseGrafico} y2={yBaseGrafico} stroke={COR_GRADE} strokeWidth={2} />
             {linhas.map((l, i) => {
               const s = producaoDe(i, k);
@@ -257,33 +302,49 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
                 <g key={l.chave}>
                   <rect x={cx - largBarraCw / 2} y={topoSoldas} width={largBarraCw} height={Math.max(0, hs)} rx={3} fill={COR_PRODUCAO} />
                   <rect x={cx - largBarraCw / 2} y={topoPilha} width={largBarraCw} height={Math.max(0, hp)} rx={3} fill={COR_PERDA} />
-                  {s > 0 && (
-                    <text x={cx} y={topoPilha - 6} fontSize={18} fontWeight={700} textAnchor="middle" fill={COR_TEXTO}>
-                      {formatarNumero(s, 0)}
-                    </text>
-                  )}
-                  {p > 0 && (
-                    <text x={cx} y={topoPilha - (s > 0 ? 28 : 6)} fontSize={18} fontWeight={700} textAnchor="middle" fill={COR_PERDA}>
-                      {formatarNumero(p, 0)}
-                    </text>
-                  )}
                   {(mensal || i % 5 === 0) && (
-                    <text x={cx} y={yBaseGrafico + 28} fontSize={16} textAnchor="middle" fill={COR_SUAVE}>{nomeCurto(l)}</text>
+                    <text x={cx} y={yBaseGrafico + 28} fontSize={16} textAnchor="middle" fill={COR_SUAVE}>
+                      {/* Cartão estreito: só a inicial do mês, senão os nomes grudam. */}
+                      {mensal && largSlotCw < 36 ? nomeCurto(l).charAt(0) : nomeCurto(l)}
+                    </text>
                   )}
                 </g>
               );
             })}
+            {/* Números das barras: quando o de uma barra encosta no da vizinha, ele se afasta. */}
+            {afastarRotulos(
+              // Primeiro os números das soldas (ficam no lugar), depois os das perdas (se afastam se preciso).
+              linhas.flatMap((l, i) => {
+                const s = producaoDe(i, k);
+                const p = perdaDe(i, k);
+                const cx = x + 16 + i * largSlotCw + largSlotCw / 2;
+                const topoPilha = yBaseGrafico - ((s + p) / maiorCw) * alturaMaxBarra;
+                const lista: { chave: string; cor: string; x: number; y: number; ancora: 'middle'; texto: string; tamanho: number }[] = [];
+                if (s > 0) lista.push({ chave: `${l.chave}-s`, cor: COR_TEXTO, x: cx, y: topoPilha - 6, ancora: 'middle', texto: formatarNumero(s, 0), tamanho: 18 });
+                if (p > 0) lista.push({ chave: `${l.chave}-p`, cor: COR_PERDA, x: cx, y: topoPilha - (s > 0 ? 28 : 6), ancora: 'middle', texto: formatarNumero(p, 0), tamanho: 18 });
+                return lista;
+              }).sort((a, b) => Number(a.cor === COR_PERDA) - Number(b.cor === COR_PERDA)),
+              { yMin: yGrafico + 88, yMax: yBaseGrafico - 4 },
+              // Números de cores diferentes lado a lado parecem um só ("199 6"): pedem mais distância.
+              (novo, posto) => (novo.cor === posto.cor ? 3 : 10),
+            ).map((rt) => (
+              <text key={rt.chave} x={rt.x} y={rt.y} fontSize={rt.tamanho} fontWeight={700} textAnchor="middle" fill={rt.cor} stroke={COR_CARTAO} strokeWidth={4} paintOrder="stroke">
+                {rt.texto}
+              </text>
+            ))}
           </g>
         );
       })}
-      <text x={MARGEM} y={yGrafico + alturaGrafico + 46} fontSize={17} fill={COR_SUAVE}>Cada caminhão tem sua escala.</text>
-      <g>
-        <rect x={MARGEM + larguraCard + 16} y={yGrafico + alturaGrafico + 16} width={larguraCard} height={136} rx={14} fill={COR_CARTAO} />
-        <text x={MARGEM + larguraCard + 38} y={yGrafico + alturaGrafico + 46} fontSize={17} fontWeight={700} fill={COR_SUAVE}>OBSERVAÇÃO</text>
-        {OBSERVACOES_FIXAS.map((texto, i) => (
-          <text key={texto} x={MARGEM + larguraCard + 38} y={yGrafico + alturaGrafico + 76 + i * 26} fontSize={18} fill={COR_TEXTO}>{texto}</text>
-        ))}
-      </g>
+      <text x={MARGEM} y={yNotaEscala} fontSize={17} fill={COR_SUAVE}>Cada caminhão tem sua escala.</text>
+      {linhasObs.length > 0 && (
+        <g>
+          <rect x={MARGEM} y={yObs} width={AREA} height={alturaObs} rx={14} fill={COR_CARTAO} />
+          <text x={MARGEM + 22} y={yObs + 32} fontSize={17} fontWeight={700} fill={COR_SUAVE}>OBSERVAÇÃO</text>
+          {linhasObs.map((texto, i) => (
+            <text key={i} x={MARGEM + 22} y={yObs + 62 + i * 26} fontSize={18} fill={COR_TEXTO}>{texto}</text>
+          ))}
+        </g>
+      )}
 
       <text x={MARGEM} y={yMapaTitulo} fontSize={28} fontWeight={700} fill={COR_TEXTO}>Taxa de perda por mês</text>
       {linhas.map((l, i) => (
@@ -335,6 +396,7 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
 
       {mensal && (
         <g>
+          <text x={MARGEM} y={yCurvaTitulo} fontSize={28} fontWeight={700} fill={COR_TEXTO}>Curva do ano: real x meta acumulada</text>
           <rect x={MARGEM} y={yCurva} width={AREA} height={alturaCurva + 130} rx={14} fill={COR_CARTAO} />
 
           {marcasCurva.map((v) => (
@@ -343,12 +405,13 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
               <text x={xCurva0 - 12} y={yValor(v) + 6} fontSize={16} textAnchor="end" fill={COR_SUAVE}>{v}</text>
             </g>
           ))}
+          {ano === FMT_ANO && (<>
           <rect
             x={xDia(diaDoAno(FMT_INICIO[0], FMT_INICIO[1]))}
             y={yValor(topoCurva)}
             width={xDia(diaDoAno(FMT_FIM[0], FMT_FIM[1])) - xDia(diaDoAno(FMT_INICIO[0], FMT_INICIO[1]))}
             height={alturaCurva}
-            fill="#e3e8f1"
+            fill={COR_FMT}
           />
           <text
             x={(xDia(diaDoAno(FMT_INICIO[0], FMT_INICIO[1])) + xDia(diaDoAno(FMT_FIM[0], FMT_FIM[1]))) / 2}
@@ -359,6 +422,7 @@ export function GraficoCaminhoes({ r, id }: { r: RelatorioSetor; id: string }) {
           >
             CW02 em FMT
           </text>
+          </>)}
 
           {MESES_CURTOS.map((nome, i) => (
             <text key={nome} x={xDia(diaDoAno(i + 1, 1))} y={yBaseCurva + 26} fontSize={16} fill={COR_SUAVE}>{nome}</text>

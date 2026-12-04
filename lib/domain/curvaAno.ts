@@ -58,7 +58,12 @@ function caixa(r: Rotulo) {
  * Afasta na vertical os rótulos que se encostariam (na ordem dada, o primeiro fica onde está e os
  * seguintes descem/sobem o mínimo), sem sair dos limites [yMin, yMax] da área do gráfico.
  */
-export function afastarRotulos<R extends Rotulo>(rotulos: R[], limites: { yMin: number; yMax: number }, folga = 6): R[] {
+export function afastarRotulos<R extends Rotulo>(
+  rotulos: R[],
+  limites: { yMin: number; yMax: number },
+  folgaEntre: number | ((novo: R, posto: R) => number) = 6,
+): R[] {
+  const folgaDe = (a: R, b: R) => (typeof folgaEntre === 'number' ? folgaEntre : folgaEntre(a, b));
   const postos: R[] = [];
   for (const original of rotulos) {
     const r = { ...original };
@@ -66,9 +71,11 @@ export function afastarRotulos<R extends Rotulo>(rotulos: R[], limites: { yMin: 
       const c = caixa(r);
       const batida = postos.find((p) => {
         const o = caixa(p);
+        const folga = folgaDe(r, p);
         return c.x0 < o.x1 + folga && o.x0 < c.x1 + folga && c.y0 < o.y1 + folga && o.y0 < c.y1 + folga;
       });
       if (!batida) break;
+      const folga = folgaDe(r, batida);
       const o = caixa(batida);
       // Vai para o lado onde já estava (abaixo se estava mais baixo); se não couber, para o outro.
       const abaixo = o.y1 + folga + r.tamanho;
