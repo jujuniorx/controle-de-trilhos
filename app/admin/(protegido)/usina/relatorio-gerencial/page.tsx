@@ -5,12 +5,11 @@ import { Setor, Resumo, TrilheirosBloco, CaminhoesBloco } from '@/components/usi
 import { CampoObservacao, CHAVE_SETOR } from '@/components/usina/ObservacoesSetorRelatorio';
 import { ehIsoValido, modoValido, linksModo, rotuloPeriodo, colunasValidas, desdeValido, ultimoFimDeSemana, rotuloFaixaCurta, TODAS_COLUNAS, type Coluna } from '@/lib/usina/periodo';
 import { BotaoCompartilharPdf } from '@/components/usina/BotaoCompartilharPdf';
+import { OpcoesRelatorio } from './OpcoesRelatorio';
 
 export const dynamic = 'force-dynamic';
 
 const br = (iso: string) => iso.split('-').reverse().join('/');
-
-const NOME_COLUNA: Record<Coluna, string> = { dia: 'Dia', semana: 'Semana', mes: 'No mês' };
 
 /** Explica, com as colunas escolhidas, o que cada número dos setores quer dizer. */
 function legendaColunas(colunas: Coluna[], modo: string): string {
@@ -61,48 +60,13 @@ export default async function RelatorioGerencialUsina({ searchParams }: { search
           <div className="space-y-1">
             <p className="kv-label">Formato</p>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Formato do relatório">
-              {linksModo('/admin/usina/relatorio-gerencial', modo, varios ? { data, desde } : { data }, true).map((l) => (
+              {linksModo('/admin/usina/relatorio-gerencial', modo, { data, ...(colunas.length < TODAS_COLUNAS.length ? { col: colunas.join(',') } : {}) }, true).map((l) => (
                 <a key={l.modo} href={l.href} aria-current={l.ativo ? 'true' : undefined} className={`btn h-11 ${l.ativo ? 'btn-secondary' : 'btn-ghost'}`}>{l.rotulo}</a>
               ))}
             </div>
           </div>
 
-          <form action="" method="get" className="space-y-1" aria-label="Colunas do relatório">
-            <input type="hidden" name="data" value={data} />
-            <input type="hidden" name="modo" value={modo} />
-            {varios && <input type="hidden" name="desde" value={desde} />}
-            <p className="kv-label">Colunas</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {TODAS_COLUNAS.map((c) => (
-                <label key={c} className="flex h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm">
-                  <input type="checkbox" name="col" value={c} defaultChecked={colunas.includes(c)} />
-                  {NOME_COLUNA[c]}
-                </label>
-              ))}
-              <button className="btn btn-ghost h-11" type="submit">Aplicar colunas</button>
-            </div>
-          </form>
-
-          <form action="" className="space-y-1">
-            <input type="hidden" name="modo" value={modo} />
-            {colunas.length < TODAS_COLUNAS.length && colunas.map((c) => <input key={c} type="hidden" name="col" value={c} />)}
-            <div className="flex flex-wrap items-end gap-2">
-              {modo === 'diario' && (
-                <div className="space-y-1">
-                  <label className="kv-label" htmlFor="desde">De (opcional)</label>
-                  <input id="desde" name="desde" type="date" defaultValue={varios ? desde : ''} max={data} className="h-11" />
-                </div>
-              )}
-              <div className="space-y-1">
-                <label className="kv-label" htmlFor="data">{modo === 'diario' ? 'Até o dia' : 'Dia'}</label>
-                <input id="data" name="data" type="date" defaultValue={data} className="h-11" />
-              </div>
-              <button className="btn btn-ghost h-11" type="submit">Ver</button>
-            </div>
-            {modo === 'diario' && (
-              <p className="text-xs text-ink-muted">Deixe &quot;De&quot; vazio para um dia só. Com &quot;De&quot;, o relatório soma os dias e mostra a observação de cada um.</p>
-            )}
-          </form>
+          <OpcoesRelatorio modo={modo} data={data} desde={desde} varios={varios} colunas={colunas} />
 
           {modo === 'diario' && (
             <div className="space-y-1">
