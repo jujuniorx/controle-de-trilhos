@@ -14,6 +14,7 @@ import { BaixarImagemSerra } from '@/components/relatorios/BaixarImagemSerra';
 import { alertasDoSetor } from '@/lib/services/alertasSetor';
 import { buscarObservacaoRelatorio } from '@/lib/services/observacaoRelatorio';
 import { ObservacaoRelatorioPainel } from './ObservacaoRelatorioPainel';
+import { FiltroPeriodoRelatorio } from './FiltroPeriodoRelatorio';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,35 +54,14 @@ export default async function RelatorioSetorPage({
       </div>
 
       <div className="card flex flex-wrap items-end justify-between gap-4">
-        <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Período do relatório">
-          <label className="flex flex-col gap-1">
-            <span className="field-label">Ano</span>
-            <select name="ano" defaultValue={periodo.ano} className="h-11">
-              {anos.map((a) => (
-                <option key={a} value={a}>{a}</option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="field-label">Mês</span>
-            <select name="mes" defaultValue={periodo.mes ?? ''} className="h-11">
-              <option value="">Ano inteiro</option>
-              {MESES_LONGOS.map((m, i) => (
-                <option key={m} value={i + 1}>{m.charAt(0).toUpperCase() + m.slice(1)}</option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="field-label">Até (no ano inteiro)</span>
-            <select name="ate" defaultValue={periodo.ate ?? ''} className="h-11">
-              <option value="">Hoje</option>
-              {MESES_LONGOS.slice(0, 11).map((m, i) => (
-                <option key={m} value={i + 1}>Fim de {m}</option>
-              ))}
-            </select>
-          </label>
-          <button type="submit" className="btn btn-secondary h-11">Gerar</button>
-        </form>
+        <FiltroPeriodoRelatorio
+          anos={anos}
+          anoAtual={anoAtual}
+          ano={periodo.ano}
+          mes={periodo.mes}
+          ate={periodo.ate}
+          meses={[...MESES_LONGOS]}
+        />
         <BaixarImagemSerra svgId="grafico-setor" nomeArquivo={nomeArquivo} />
       </div>
 
