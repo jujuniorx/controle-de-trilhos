@@ -96,7 +96,7 @@ export function GraficoSetor({ r, id, observacao }: { r: RelatorioSetor; id: str
       <rect x={0} y={0} width={LARGURA} height={altura} fill="#ffffff" />
 
       <text x={MARGEM} y={60} fontSize={36} fontWeight={700} fill={COR_TEXTO}>{r.titulo}</text>
-      <text x={MARGEM} y={94} fontSize={20} fill={COR_SUAVE}>{r.periodo.rotulo.replace(/ \(até .*\)$/, '')}</text>
+      <text x={MARGEM} y={94} fontSize={20} fill={COR_SUAVE}>{r.periodo.ate ? r.periodo.rotulo : r.periodo.rotulo.replace(/ \(até .*\)$/, '')}</text>
 
       {destaques.map((d, i) => {
         const x = MARGEM + i * (larguraDestaque + 16);

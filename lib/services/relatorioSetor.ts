@@ -47,6 +47,8 @@ export interface ColunaRelatorio {
 export interface PeriodoRelatorio {
   ano: number;
   mes: number | null;
+  /** No ano inteiro: mês em que o relatório foi cortado (até o último dia dele), ou null. */
+  ate: number | null;
   inicio: string;
   fim: string;
   /** Verdadeiro quando o período ainda não acabou (ano ou mês em andamento). */
@@ -78,7 +80,11 @@ const br = (iso: string) => iso.split('-').reverse().join('/');
  * Lê ano e mês da URL. Ano fora do intervalo cai no ano atual; mês vazio ou inválido é o ano inteiro.
  * O fim do período nunca passa de hoje.
  */
-export function periodoDoRelatorio(anoPedido: string | undefined, mesPedido: string | undefined, hoje: string): PeriodoRelatorio {
+/**
+ * Período do relatório: ano inteiro ou um mês. No ano inteiro, `atePedido` (1 a 12) corta no último
+ * dia daquele mês (ex.: até novembro = 01/01 a 30/11), para fechar o relatório num mês já encerrado.
+ */
+export function periodoDoRelatorio(anoPedido: string | undefined, mesPedido: string | undefined, hoje: string, atePedido?: string): PeriodoRelatorio {
   const anoAtual = Number(hoje.slice(0, 4));
   const anoNum = Number(anoPedido);
   const ano = Number.isInteger(anoNum) && anoNum >= 2020 && anoNum <= anoAtual ? anoNum : anoAtual;
@@ -87,14 +93,17 @@ export function periodoDoRelatorio(anoPedido: string | undefined, mesPedido: str
 
   const inicio = `${ano}-${pad(mes ?? 1)}-01`;
   const ultimoDia = new Date(Date.UTC(ano, mes ?? 12, 0)).getUTCDate();
-  const fimPrevisto = `${ano}-${pad(mes ?? 12)}-${pad(ultimoDia)}`;
+  const ateNum = Number(atePedido);
+  const ate = !mes && Number.isInteger(ateNum) && ateNum >= 1 && ateNum < 12 ? ateNum : null;
+  const fimAno = `${ano}-${pad(mes ?? 12)}-${pad(ultimoDia)}`;
+  const fimPrevisto = ate ? `${ano}-${pad(ate)}-${pad(new Date(Date.UTC(ano, ate, 0)).getUTCDate())}` : fimAno;
   const fim = fimPrevisto < hoje ? fimPrevisto : hoje;
-  const parcial = fim < fimPrevisto;
+  const parcial = fim < fimAno;
   const rotulo = mes
     ? `${MESES_LONGOS[mes - 1][0].toUpperCase()}${MESES_LONGOS[mes - 1].slice(1)} de ${ano}`
     : `Ano de ${ano}`;
 
-  return { ano, mes, inicio, fim, parcial, rotulo: parcial ? `${rotulo} (até ${br(fim)})` : rotulo };
+  return { ano, mes, ate, inicio, fim, parcial, rotulo: parcial ? `${rotulo} (até ${br(fim)})` : rotulo };
 }
 
 type Registro = { data: Date; valores: number[] };

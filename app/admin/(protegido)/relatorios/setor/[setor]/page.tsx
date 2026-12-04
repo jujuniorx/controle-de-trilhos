@@ -23,15 +23,15 @@ export default async function RelatorioSetorPage({
   searchParams,
 }: {
   params: Promise<{ setor: string }>;
-  searchParams: Promise<{ ano?: string; mes?: string }>;
+  searchParams: Promise<{ ano?: string; mes?: string; ate?: string }>;
 }) {
   await requireAdmin();
   const { setor } = await params;
   if (!ehSetor(setor)) notFound();
 
-  const { ano: anoPedido, mes: mesPedido } = await searchParams;
+  const { ano: anoPedido, mes: mesPedido, ate: atePedido } = await searchParams;
   const hoje = hojeSP();
-  const periodo = periodoDoRelatorio(anoPedido, mesPedido, hoje);
+  const periodo = periodoDoRelatorio(anoPedido, mesPedido, hoje, atePedido);
   const r = await montarRelatorioSetor(setor, periodo);
   const alertas = await alertasDoSetor(r, hoje);
   // Só a imagem dos caminhões de solda tem a faixa de observação.
@@ -39,7 +39,7 @@ export default async function RelatorioSetorPage({
   const observacao = temObservacao ? await buscarObservacaoRelatorio(setor, periodo.ano) : null;
   const anoAtual = Number(hoje.slice(0, 4));
   const anos = [anoAtual, anoAtual - 1, anoAtual - 2];
-  const sufixoMes = periodo.mes ? `-${String(periodo.mes).padStart(2, '0')}` : '';
+  const sufixoMes = periodo.mes ? `-${String(periodo.mes).padStart(2, '0')}` : periodo.ate ? `-ate-${String(periodo.ate).padStart(2, '0')}` : '';
   const nomeArquivo = `relatorio-${setor}-${periodo.ano}${sufixoMes}.png`;
 
   return (
@@ -71,6 +71,15 @@ export default async function RelatorioSetorPage({
               ))}
             </select>
           </label>
+          <label className="flex flex-col gap-1">
+            <span className="field-label">Até (no ano inteiro)</span>
+            <select name="ate" defaultValue={periodo.ate ?? ''} className="h-11">
+              <option value="">Hoje</option>
+              {MESES_LONGOS.slice(0, 11).map((m, i) => (
+                <option key={m} value={i + 1}>Fim de {m}</option>
+              ))}
+            </select>
+          </label>
           <button type="submit" className="btn btn-secondary h-11">Gerar</button>
         </form>
         <BaixarImagemSerra svgId="grafico-setor" nomeArquivo={nomeArquivo} />
@@ -78,7 +87,7 @@ export default async function RelatorioSetorPage({
 
       <p className="text-sm text-ink-muted">
         {periodo.rotulo}
-        {periodo.parcial && ' · período em andamento, ainda não fechado'}
+        {periodo.parcial && !periodo.ate && ' · período em andamento, ainda não fechado'}
       </p>
 
       {alertas.length > 0 && (

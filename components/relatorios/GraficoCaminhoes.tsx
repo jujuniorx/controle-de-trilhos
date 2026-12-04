@@ -98,27 +98,32 @@ export function GraficoCaminhoes({ r, id, observacao }: { r: RelatorioSetor; id:
   const pctPerda = totalProducao > 0 ? (totalPerda / totalProducao) * 100 : 0;
   // Meta de hoje: a meta de ontem mais 2 soldas por dia (interpolada pelos dias do mês).
   // Data de São Paulo: o servidor roda em UTC e de madrugada já seria o dia seguinte.
-  const hojeISO = hojeSaoPaulo();
-  const [anoHoje, mesHoje, diaHoje] = hojeISO.split('-').map(Number);
-  const anoCorrente = anoHoje === ano;
+  // A data de corte é o fim do período escolhido (hoje, ou o último dia do mês em "até").
+  const hoje = hojeSaoPaulo();
+  const hojeISO = r.periodo.fim;
+  const [, mesHoje, diaHoje] = hojeISO.split('-').map(Number);
+  const corteEHoje = hojeISO === hoje;
+  const anoCorrente = true;
   const pesoAnual = META_PESO_MES.reduce((t, v) => t + v, 0);
   const metaAte = (mes: number, dia: number) => {
     const antes = META_PESO_MES.slice(0, mes - 1).reduce((t, v) => t + v, 0);
     const fracao = dia / new Date(Date.UTC(ano, mes, 0)).getUTCDate();
     return (META_FIM_ANO * (antes + META_PESO_MES[mes - 1] * fracao)) / pesoAnual;
   };
-  const ontem = new Date(Date.UTC(anoHoje, mesHoje - 1, diaHoje - 1));
-  const metaHoje = anoCorrente
+  // Hoje: meta de ontem + 2 (o dia ainda não acabou). Data de corte no passado: a meta daquele dia.
+  const ontem = new Date(Date.UTC(ano, mesHoje - 1, diaHoje - 1));
+  const metaHoje = corteEHoje
     ? Math.min(META_FIM_ANO, (ontem.getUTCFullYear() === ano ? metaAte(ontem.getUTCMonth() + 1, ontem.getUTCDate()) : 0) + 2)
-    : META_FIM_ANO;
+    : metaAte(mesHoje, diaHoje);
+  const nomeMeta = corteEHoje ? 'meta de hoje' : `meta até ${String(diaHoje).padStart(2, '0')}/${String(mesHoje).padStart(2, '0')}`;
 
-  // No ano corrente, o que importa é a distância para a meta de hoje (verde acima, vermelho abaixo).
+  // O que importa é a distância para a meta na data de corte (verde acima, vermelho abaixo).
   const difMeta = Math.round(totalProducao - metaHoje);
   const detalheProducao =
     mensal && anoCorrente
       ? difMeta >= 0
-        ? `${formatarNumero(difMeta, 0)} acima da meta de hoje (${formatarNumero(metaHoje, 0)})`
-        : `${formatarNumero(-difMeta, 0)} abaixo da meta de hoje (${formatarNumero(metaHoje, 0)})`
+        ? `${formatarNumero(difMeta, 0)} acima da ${nomeMeta} (${formatarNumero(metaHoje, 0)})`
+        : `${formatarNumero(-difMeta, 0)} abaixo da ${nomeMeta} (${formatarNumero(metaHoje, 0)})`
       : `meta ${formatarNumero(metaHoje, 0)} · média ${formatarNumero(media, 0)} por ${mensal ? 'mês' : 'dia'}`;
   const corDetalheProducao = mensal && anoCorrente ? (difMeta >= 0 ? '#0f8a64' : COR_PERDA) : COR_SUAVE;
   const destaques = [
@@ -232,7 +237,7 @@ export function GraficoCaminhoes({ r, id, observacao }: { r: RelatorioSetor; id:
       <rect x={0} y={0} width={LARGURA} height={altura} fill="#ffffff" />
 
       <text x={MARGEM} y={yTitulo} fontSize={44} fontWeight={700} fill={COR_TEXTO}>{r.titulo}</text>
-      <text x={MARGEM} y={yPeriodo} fontSize={26} fill={COR_SUAVE}>{r.periodo.rotulo.replace(/ \(até .*\)$/, '')}</text>
+      <text x={MARGEM} y={yPeriodo} fontSize={26} fill={COR_SUAVE}>{r.periodo.ate ? r.periodo.rotulo : r.periodo.rotulo.replace(/ \(até .*\)$/, '')}</text>
 
       {destaques.map((d, i) => {
         const x = MARGEM + i * (larguraCard + 16);

@@ -1,6 +1,6 @@
 import type { RelatorioSetor } from '@/lib/services/relatorioSetor';
 import { TURMAS_GERACAO } from '@/lib/domain/geracaoTurmas';
-import { afastarRotulos, diaDoPontoNoMes, hojeSaoPaulo, passoRedondo } from '@/lib/domain/curvaAno';
+import { afastarRotulos, diaDoPontoNoMes, passoRedondo } from '@/lib/domain/curvaAno';
 
 /**
  * Relatório da geração de trilho como SVG, no mesmo desenho do relatório dos caminhões de solda:
@@ -113,7 +113,8 @@ export function GraficoGeracao({ r, id }: { r: RelatorioSetor; id: string }) {
   const pontosReal: { x: number; y: number; valor: number }[] = [];
   // As duas curvas começam no zero em 1º de janeiro. O plano vai até o fim de cada mês; o real
   // vai até o último dia com dado (no mês atual, hoje, e não o fim do mês).
-  const hojeISO = hojeSaoPaulo();
+  // Data de corte: o fim do período escolhido (hoje, ou o último dia do mês em "até").
+  const hojeISO = r.periodo.fim;
   if (mensal) {
     pontosPlano.push({ x: xDia(0), y: yValor(0), valor: 0 });
     pontosReal.push({ x: xDia(0), y: yValor(0), valor: 0 });
@@ -160,7 +161,7 @@ export function GraficoGeracao({ r, id }: { r: RelatorioSetor; id: string }) {
       <rect x={0} y={0} width={LARGURA} height={altura} fill="#ffffff" />
 
       <text x={MARGEM} y={yTitulo} fontSize={44} fontWeight={700} fill={COR_TEXTO}>{r.titulo}</text>
-      <text x={MARGEM} y={yPeriodo} fontSize={26} fill={COR_SUAVE}>{r.periodo.rotulo.replace(/ \(até .*\)$/, '')}</text>
+      <text x={MARGEM} y={yPeriodo} fontSize={26} fill={COR_SUAVE}>{r.periodo.ate ? r.periodo.rotulo : r.periodo.rotulo.replace(/ \(até .*\)$/, '')}</text>
 
       {destaques.map((d, i) => {
         const x = MARGEM + i * (larguraCard + 16);
