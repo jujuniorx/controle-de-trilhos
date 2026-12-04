@@ -1,5 +1,17 @@
 import { PaginaPdf, A4_PAISAGEM, montarPdfVarias, larguraTexto } from '@/lib/pdf/simples';
-import { ESTILO_STATUS, ITENS_ESCALA, ITENS_SEM_LOCAL, GRUPOS_ESCALA, STATUS_ESCALA, TIPOS_CICLO, diasDaSemana, type EscalaSemanaValor } from '@/lib/usina/escala';
+import {
+  SITUACOES,
+  ITENS_ESCALA,
+  GRUPOS_ESCALA,
+  SIGLA_DIA,
+  diaDaSemana,
+  ehFimDeSemana,
+  contarDia,
+  rotuloMes,
+  situacao,
+  sabadoDe,
+  type EscalaMes,
+} from '@/lib/usina/escala';
 
 type Cor = [number, number, number];
 
@@ -9,146 +21,118 @@ const hex = (h: string): Cor => {
 };
 
 const BRANCO: Cor = [1, 1, 1];
-const PAPEL: Cor = [0.975, 0.98, 0.985];
 const NAVY: Cor = [0.07, 0.1, 0.15];
-const NAVY_2: Cor = [0.13, 0.17, 0.24];
 const TINTA: Cor = [0.1, 0.12, 0.16];
 const CINZA: Cor = [0.42, 0.45, 0.5];
 const LINHA: Cor = [0.84, 0.86, 0.9];
-const AZUL: Cor = [0.16, 0.42, 0.95];
+const BORDA_FOLGA: Cor = [0.8, 0.84, 0.88];
 const FIM_SEMANA: Cor = [0.945, 0.952, 0.965];
-const TINTA_SUAVE: Cor = [0.28, 0.32, 0.38];
 
 const L = A4_PAISAGEM.largura; // 842
 const H = A4_PAISAGEM.altura; // 595
-const M = 36;
-
-const dataBr = (iso: string) => iso.split('-').reverse().join('/');
-
-/** Corta o texto para caber na largura, com reticencias. */
-function caber(texto: string, tamanho: number, largura: number, fonte: 'normal' | 'negrito' = 'normal'): string {
-  if (larguraTexto(texto, tamanho, fonte) <= largura) return texto;
-  let t = texto;
-  while (t.length > 1 && larguraTexto(t + '...', tamanho, fonte) > largura) t = t.slice(0, -1);
-  return t + '...';
-}
+const M = 28;
+const W_NOME = 92;
 
 function centralizado(p: PaginaPdf, texto: string, x: number, w: number, y: number, tamanho: number, fonte: 'normal' | 'negrito', c: Cor) {
-  const t = caber(texto, tamanho, w - 6, fonte);
-  p.texto(t, x + (w - larguraTexto(t, tamanho, fonte)) / 2, y, tamanho, fonte, c);
+  p.texto(texto, x + (w - larguraTexto(texto, tamanho, fonte)) / 2, y, tamanho, fonte, c);
 }
 
-/** Contorno de uma celula (para destacar o MMD). */
-function contorno(p: PaginaPdf, x: number, y: number, w: number, h: number, c: Cor, espessura: number) {
-  p.linha(x, y, x + w, y, c, espessura);
-  p.linha(x, y + h, x + w, y + h, c, espessura);
-  p.linha(x, y, x, y + h, c, espessura);
-  p.linha(x + w, y, x + w, y + h, c, espessura);
+function contorno(p: PaginaPdf, x: number, y: number, w: number, h: number, c: Cor) {
+  p.linha(x, y, x + w, y, c, 0.6);
+  p.linha(x, y + h, x + w, y + h, c, 0.6);
+  p.linha(x, y, x, y + h, c, 0.6);
+  p.linha(x + w, y, x + w, y + h, c, 0.6);
 }
 
-/** Gera o PDF da escala da semana (A4 paisagem): cabecalho, legenda, grade e rodape. */
-export function gerarEscalaPdf(semana: string, valor: EscalaSemanaValor, emitidoEm: string): Buffer {
+/** PDF da escala do mês (A4 paisagem): cabeçalho, legenda, grade com o responsável do fim de semana e o total em operação. */
+export function gerarEscalaPdf(escala: EscalaMes, emitidoEm: string): Buffer {
   const p = new PaginaPdf();
   p.retangulo(0, 0, L, H, BRANCO);
 
-  // Cabecalho em faixa escura
-  p.retangulo(0, H - 92, L, 92, NAVY);
-  p.texto('Escala da semana', M, H - 60, 22, 'negrito', BRANCO);
-  const dias = diasDaSemana(semana);
-  const periodo = `${dias[0].data} a ${dias[6].data}/${semana.slice(0, 4)}`;
-  const xPeriodo = L - M - larguraTexto(periodo, 13, 'negrito');
-  p.texto('PERÍODO', xPeriodo - 0, H - 30, 7, 'negrito', [0.6, 0.66, 0.76]);
-  p.texto(periodo, L - M - larguraTexto(periodo, 13, 'negrito'), H - 52, 13, 'negrito', BRANCO);
+  // Cabeçalho
+  p.retangulo(0, H - 70, L, 70, NAVY);
+  p.texto('Escala', M, H - 44, 22, 'negrito', BRANCO);
+  const titulo = rotuloMes(escala.mes);
+  p.texto(titulo, L - M - larguraTexto(titulo, 15, 'negrito'), H - 42, 15, 'negrito', BRANCO);
 
   // Legenda
-  const legenda = STATUS_ESCALA.filter((s) => s.valor !== '-');
-  let xl = M;
-  const yl = H - 112;
-  p.texto('LEGENDA', xl, yl + 2, 6.5, 'negrito', CINZA);
-  xl += 52;
-  for (const s of legenda) {
-    const est = ESTILO_STATUS[s.valor];
-    const w = larguraTexto(s.rotulo, 7.5, 'negrito') + 14;
-    p.retangulo(xl, yl - 2, w, 14, hex(est.fundo));
-    p.texto(s.rotulo, xl + 7, yl + 2, 7.5, 'negrito', hex(est.texto));
-    xl += w + 6;
+  let x = M;
+  const yLeg = H - 92;
+  for (const s of SITUACOES) {
+    p.retangulo(x, yLeg - 2, 12, 12, hex(s.fundo));
+    if (s.codigo === 'F') contorno(p, x, yLeg - 2, 12, 12, BORDA_FOLGA);
+    if (s.letra) centralizado(p, s.letra, x, 12, yLeg + 1, 7.5, 'negrito', hex(s.texto));
+    p.texto(s.rotulo, x + 16, yLeg + 1, 8.5, 'normal', TINTA);
+    x += 16 + larguraTexto(s.rotulo, 8.5) + 16;
   }
-  p.texto('MMD = empresa de manutenção (destacada)', xl + 8, yl + 2, 7, 'normal', CINZA);
 
   // Grade
-  const xQuem = M;
-  const wQuem = 124;
-  const wDia = (L - 2 * M - wQuem) / 7;
-  const xDia = (i: number) => xQuem + wQuem + i * wDia;
-  let y = H - 128;
+  const dias = escala.dias;
+  const wDia = (L - 2 * M - W_NOME) / dias.length;
+  const xDia = (i: number) => M + W_NOME + i * wDia;
+  let y = H - 112;
 
-  // Cabecalho dos dias
-  p.retangulo(xQuem, y - 30, L - 2 * M, 30, NAVY_2);
-  p.texto('QUEM', xQuem + 8, y - 19, 7.5, 'negrito', BRANCO);
-  dias.forEach((d, i) => {
-    centralizado(p, d.nome.toUpperCase(), xDia(i), wDia, y - 14, 9, 'negrito', BRANCO);
-    centralizado(p, d.data, xDia(i), wDia, y - 26, 7, 'normal', [0.75, 0.8, 0.88]);
+  // Fundo dos fins de semana em toda a altura da grade
+  const alturaGrade = 26 + 16 + GRUPOS_ESCALA.length * 13 + ITENS_ESCALA.length * 20 + 16;
+  dias.forEach((iso, i) => {
+    if (ehFimDeSemana(iso)) p.retangulo(xDia(i), y - alturaGrade, wDia, alturaGrade, FIM_SEMANA);
   });
-  y -= 30;
 
-  // Plantao: so sabado e domingo
-  p.retangulo(xQuem, y - 24, L - 2 * M, 24, [0.93, 0.95, 0.98]);
-  p.texto('PLANTÃO', xQuem + 8, y - 15, 7.5, 'negrito', NAVY);
-  dias.forEach((_, i) => {
-    const nome = valor.plantao[i] ?? '';
-    if (i < 5) {
-      centralizado(p, '-', xDia(i), wDia, y - 15, 8, 'normal', CINZA);
-    } else {
-      centralizado(p, nome || '-', xDia(i), wDia, y - 15, 8.5, 'negrito', TINTA);
-    }
+  // Cabeçalho dos dias
+  dias.forEach((iso, i) => {
+    centralizado(p, SIGLA_DIA[diaDaSemana(iso)], xDia(i), wDia, y - 9, 6.5, 'normal', CINZA);
+    centralizado(p, String(Number(iso.slice(8))), xDia(i), wDia, y - 21, 9, 'negrito', TINTA);
   });
-  y -= 24;
+  y -= 26;
+  p.linha(M, y, L - M, y, LINHA, 0.6);
+
+  // Responsável do fim de semana
+  p.texto('FIM DE SEMANA', M, y - 11, 6.5, 'negrito', CINZA);
+  dias.forEach((iso, i) => {
+    const dow = diaDaSemana(iso);
+    if (dow !== 6 && !(dow === 0 && i === 0)) return;
+    const nome = escala.responsaveis[sabadoDe(iso)];
+    if (!nome) return;
+    const span = dow === 6 && i + 1 < dias.length ? 2 : 1;
+    let t = nome.toUpperCase();
+    while (t.length > 1 && larguraTexto(t, 7, 'negrito') > wDia * span - 2) t = t.slice(0, -1);
+    centralizado(p, t, xDia(i), wDia * span, y - 11, 7, 'negrito', TINTA);
+  });
+  y -= 16;
+  p.linha(M, y, L - M, y, LINHA, 0.6);
 
   for (const grupo of GRUPOS_ESCALA) {
-    y -= 4;
-    p.texto(grupo.toUpperCase(), xQuem, y - 9, 7, 'negrito', AZUL);
-    p.linha(xQuem + larguraTexto(grupo.toUpperCase(), 7, 'negrito') + 8, y - 6, L - M, y - 6, LINHA, 0.6);
-    y -= 12;
-
+    p.texto(grupo.toUpperCase(), M, y - 10, 6.5, 'negrito', CINZA);
+    y -= 13;
     for (const item of ITENS_ESCALA.filter((it) => it.grupo === grupo)) {
-      const cfg = valor.config[item.id];
-      const semLocal = ITENS_SEM_LOCAL.has(item.id);
-      const tipoRotulo = cfg?.tipo === 'e18' ? '10x4' : TIPOS_CICLO.find((t) => t.valor === cfg?.tipo)?.rotulo ?? '';
-      const altura = semLocal ? 19 : 19 + 12;
-      const nome = item.rotulo.replace(' · ', ' ');
-      // Nome do item e tipo de escala
-      p.retangulo(xQuem, y - altura, wQuem - 4, altura, PAPEL);
-      p.retangulo(xQuem, y - altura, 3, altura, NAVY_2);
-      p.texto(nome, xQuem + 10, y - (semLocal ? 13 : 13), semLocal ? 9.5 : 11, semLocal ? 'normal' : 'negrito', semLocal ? CINZA : TINTA);
-      if (tipoRotulo && tipoRotulo !== 'Manual' && !semLocal) p.texto(tipoRotulo, xQuem + 10, y - altura + 3, 7, 'normal', CINZA);
-
-      const linhas = valor.linhas[item.id] ?? [];
-      linhas.forEach((c, i) => {
-        const est = ESTILO_STATUS[c.status] ?? ESTILO_STATUS['-'];
-        const fimDeSemana = i >= 5;
-        const x = xDia(i) + 1.5;
-        const w = wDia - 3;
-        // Status
-        if (c.status !== '-') p.retangulo(x, y - 18, w, 17, hex(est.fundo));
-        else p.retangulo(x, y - 18, w, 17, fimDeSemana ? FIM_SEMANA : PAPEL);
-        const rotulo = STATUS_ESCALA.find((st) => st.valor === c.status)?.rotulo ?? '·';
-        centralizado(p, c.status === '-' ? '-' : rotulo, x, w, y - 13, 9, 'negrito', hex(est.texto));
-        if (semLocal) return;
-        // Local
-        p.retangulo(x, y - altura, w, 11, fimDeSemana ? FIM_SEMANA : BRANCO);
-        if (c.local) centralizado(p, c.local, x, w, y - altura + 2.5, 7.5, 'normal', TINTA_SUAVE);
-        // MMD destacada
-        if (c.local.trim().toUpperCase() === 'MMD') contorno(p, x, y - altura, w, altura, AZUL, 1.6);
+      p.texto(item.rotulo, M + 2, y - 12, 9, 'negrito', TINTA);
+      if (item.detalhe) p.texto(item.detalhe, M + 4 + larguraTexto(item.rotulo, 9, 'negrito'), y - 12, 7, 'normal', CINZA);
+      dias.forEach((iso, i) => {
+        const c = escala.celulas[item.id]?.[iso] ?? '';
+        const s = situacao(c);
+        const cx = xDia(i) + 1;
+        const cw = wDia - 2;
+        if (!s) return;
+        p.retangulo(cx, y - 18, cw, 16, hex(s.fundo));
+        if (c === 'F') contorno(p, cx, y - 18, cw, 16, BORDA_FOLGA);
+        if (s.letra) centralizado(p, s.letra, cx, cw, y - 13, 8, 'negrito', hex(s.texto));
       });
-      y -= altura + 2;
+      y -= 20;
     }
   }
 
-  // Rodape
+  // Total em operação
+  p.linha(M, y, L - M, y, LINHA, 0.6);
+  p.texto('EM OPERAÇÃO', M, y - 11, 6.5, 'negrito', CINZA);
+  dias.forEach((iso, i) => {
+    centralizado(p, String(contarDia(escala.celulas, iso).O ?? 0), xDia(i), wDia, y - 11, 7.5, 'negrito', TINTA);
+  });
+
+  // Rodapé
   p.linha(M, 30, L - M, 30, LINHA, 0.6);
-  p.texto('Controle de Trilhos · Escala da semana', M, 18, 7, 'normal', CINZA);
+  p.texto('Controle de Trilhos · Escala', M, 18, 7, 'normal', CINZA);
   const emitido = `Emitido em ${emitidoEm}`;
   p.texto(emitido, L - M - larguraTexto(emitido, 7), 18, 7, 'normal', CINZA);
 
-  return montarPdfVarias([p], `Escala da semana ${dataBr(semana)}`, A4_PAISAGEM);
+  return montarPdfVarias([p], `Escala ${rotuloMes(escala.mes)}`, A4_PAISAGEM);
 }

@@ -28,12 +28,10 @@ import { ehIsoValido, faixaSemanaSegSex, type Periodo } from '@/lib/usina/period
 import { FormularioUsina } from '@/components/usina/FormularioUsina';
 import { observacoesDoPeriodo } from '@/lib/services/observacaoSetor';
 import { ObservacoesDoSetor } from '@/components/usina/ObservacoesDoSetor';
-import { EscalaGrade } from '@/components/usina/EscalaGrade';
-import { lerEscala, diasDaSemana } from '@/lib/usina/escala';
-import { montarEscalaDaSemana, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, trilheirosDaSemana } from '@/lib/services/usina';
+import { EscalaSemanaResumo } from '@/components/usina/EscalaSemanaResumo';
+import { escalaDaSemana, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, trilheirosDaSemana } from '@/lib/services/usina';
 import {
   salvarManutencaoAction,
-  salvarEscalaAction,
   salvarTrilheirosSemanaAction,
   salvarManutencaoTrilheiroAction,
   salvarEstaleiroSemanaAction,
@@ -80,10 +78,9 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
     geracaoDoPeriodo(periodo, data),
     trilheirosDoPeriodo(periodo, data),
   ]);
-  const escalaSalva = lerEscala(est.escala);
   // Consultas independentes rodam juntas: em banco remoto, uma a uma a página demora e pode estourar.
   const [escalaSemana, diasSemana, serraSemana, caminhoesSemana, geracaoSemana, nomesEquipes, trilheirosSemana, observacoesSemana] = await Promise.all([
-    montarEscalaDaSemana(est.semana),
+    escalaDaSemana(est.semana),
     estaleiroDiasDaSemana(est.semana),
     composicoesDaSemana(est.semana),
     caminhoesDaSemana(est.semana),
@@ -105,7 +102,6 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
     return { data, rotulo: `${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'][i]} ${br(data)}` };
   });
   const totalSemana = diasSemana.reduce((t, d) => ({ soldas: t.soldas + (d.soldas ?? 0), cortes: t.cortes + (d.cortes ?? 0) }), { soldas: 0, cortes: 0 });
-  const escalaLegada = !escalaSalva && est.escala.trim() !== '';
 
   return (
     <main className="mx-auto w-full max-w-7xl space-y-8">
@@ -115,6 +111,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
           <p className="text-sm text-ink-muted">Números da semana, de segunda a domingo. Escolha qualquer dia da semana.</p>
         </div>
         <div className="usina-acoes">
+          <a className="btn btn-ghost h-11" href="/admin/usina/escala">Escala</a>
           <a className="btn btn-ghost h-11" href={`/admin/usina/relatorio-gerencial?data=${data}`}>Relatório gerencial</a>
           <details className="usina-imprimir">
             <summary className="btn btn-secondary h-11 cursor-pointer list-none">
@@ -208,15 +205,9 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
         <div className="card space-y-3 xl:col-span-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="font-semibold">Escala da semana</p>
-            <a href={`/api/usina/escala/pdf?semana=${est.semana}`} className="btn btn-ghost h-10 px-4 text-sm">Baixar PDF da escala</a>
+            <a href="/admin/usina/escala" className="btn btn-secondary h-10 px-4 text-sm">Abrir e preencher a escala do mês</a>
           </div>
-          <p className="text-sm text-ink-muted">Preencha a semana toda. Use o seletor de status e, se for o caso, o local onde estava.</p>
-          {escalaLegada && (
-            <p className="rounded-lg border border-[var(--ln)] p-3 text-sm text-ink-muted">
-              Escala anterior em texto: {est.escala}. Ao salvar a grade abaixo, ela é substituída.
-            </p>
-          )}
-          <EscalaGrade valor={escalaSemana} dias={diasDaSemana(est.semana)} semana={est.semana} acao={salvarEscalaAction} />
+          <EscalaSemanaResumo semana={escalaSemana} hoje={hojeIso()} />
         </div>
       </section>
 

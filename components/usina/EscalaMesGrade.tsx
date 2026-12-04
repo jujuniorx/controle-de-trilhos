@@ -1,0 +1,339 @@
+'use client';
+
+import { useActionState, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import {
+  SITUACOES,
+  ITENS_ESCALA,
+  GRUPOS_ESCALA,
+  SIGLA_DIA,
+  diaDaSemana,
+  ehFimDeSemana,
+  somarDias,
+  contarDia,
+  situacao,
+  estiloCelula,
+  type Celulas,
+  type Codigo,
+  type EscalaMes,
+} from '@/lib/usina/escala';
+
+interface Resultado {
+  ok: boolean;
+  erro?: string;
+}
+
+const copiar = (c: Celulas): Celulas => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, { ...v }]));
+
+/**
+ * Escala do mês. Escolha uma situação e toque nos dias; com o mouse dá para arrastar.
+ * Tocar no número do dia marca todos naquele dia. Nada é preenchido sozinho.
+ */
+export function EscalaMesGrade({
+  escala,
+  hoje,
+  acao,
+}: {
+  escala: EscalaMes;
+  hoje: string;
+  acao: (anterior: Resultado | undefined, formData: FormData) => Promise<Resultado>;
+}) {
+  const [celulas, setCelulas] = useState<Celulas>(() => copiar(escala.celulas));
+  const [responsaveis, setResponsaveis] = useState<Record<string, string>>(escala.responsaveis);
+  const [pincel, setPincel] = useState<Codigo>('F');
+  const [sujo, setSujo] = useState(false);
+  const pintando = useRef(false);
+  const tipoPonteiro = useRef('');
+  const rolagem = useRef<HTMLDivElement>(null);
+
+  const acaoSegura = async (anterior: Resultado | undefined, fd: FormData): Promise<Resultado> => {
+    try {
+      return await acao(anterior, fd);
+    } catch {
+      return { ok: false, erro: 'Não foi salvo: esta tela está desatualizada. Recarregue a página (F5) e marque de novo.' };
+    }
+  };
+  const [estado, acaoForm, salvando] = useActionState(acaoSegura, undefined);
+
+  useEffect(() => {
+    if (estado?.ok) setSujo(false);
+  }, [estado]);
+
+  // Volta ao que está salvo quando troca de mês ou depois de salvar.
+  useEffect(() => {
+    setCelulas(copiar(escala.celulas));
+    setResponsaveis(escala.responsaveis);
+    setSujo(false);
+  }, [escala]);
+
+  useEffect(() => {
+    if (!sujo) return;
+    const avisar = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
+  }, [sujo]);
+
+  useEffect(() => {
+    const parar = () => {
+      pintando.current = false;
+    };
+    window.addEventListener('pointerup', parar);
+    window.addEventListener('pointercancel', parar);
+    return () => {
+      window.removeEventListener('pointerup', parar);
+      window.removeEventListener('pointercancel', parar);
+    };
+  }, []);
+
+  // Abre o mês com o dia de hoje à vista.
+  useEffect(() => {
+    const el = rolagem.current?.querySelector<HTMLElement>(`[data-dia="${hoje}"]`);
+    if (el && rolagem.current) rolagem.current.scrollLeft = Math.max(0, el.offsetLeft - 160);
+  }, [hoje, escala.mes]);
+
+  function marcar(id: string, iso: string) {
+    setCelulas((atual) => {
+      if ((atual[id]?.[iso] ?? '') === pincel) return atual;
+      return { ...atual, [id]: { ...atual[id], [iso]: pincel } };
+    });
+    setSujo(true);
+  }
+
+  function marcarDia(iso: string) {
+    setCelulas((atual) => {
+      const novo = { ...atual };
+      for (const item of ITENS_ESCALA) novo[item.id] = { ...novo[item.id], [iso]: pincel };
+      return novo;
+    });
+    setSujo(true);
+  }
+
+  function completarVazios() {
+    setCelulas((atual) => {
+      const novo = { ...atual };
+      for (const item of ITENS_ESCALA) {
+        const linha = { ...novo[item.id] };
+        for (const iso of escala.dias) if (!linha[iso]) linha[iso] = 'O';
+        novo[item.id] = linha;
+      }
+      return novo;
+    });
+    setSujo(true);
+  }
+
+  function desfazer() {
+    setCelulas(copiar(escala.celulas));
+    setResponsaveis(escala.responsaveis);
+    setSujo(false);
+  }
+
+  const aoApertar = (id: string, iso: string) => (e: PointerEvent<HTMLButtonElement>) => {
+    tipoPonteiro.current = e.pointerType;
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    pintando.current = true;
+    marcar(id, iso);
+  };
+  const aoEntrar = (id: string, iso: string) => () => {
+    if (pintando.current) marcar(id, iso);
+  };
+  // Toque e teclado marcam no clique; o mouse já marcou ao apertar.
+  const aoClicar = (id: string, iso: string) => (e: MouseEvent<HTMLButtonElement>) => {
+    if (e.detail === 0 || tipoPonteiro.current !== 'mouse') marcar(id, iso);
+  };
+
+  const vazios = useMemo(
+    () => ITENS_ESCALA.reduce((t, item) => t + escala.dias.filter((iso) => !celulas[item.id]?.[iso]).length, 0),
+    [celulas, escala.dias],
+  );
+
+  const primeiroEhDomingo = diaDaSemana(escala.dias[0]) === 0;
+
+  return (
+    <form action={acaoForm} className="space-y-4">
+      <input type="hidden" name="mes" value={escala.mes} />
+      <input type="hidden" name="dados" value={JSON.stringify({ celulas, responsaveis })} />
+
+      {/* Pincel */}
+      <div className="escala-pincel">
+        <p className="text-sm font-semibold">1. Escolha o que marcar</p>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Situação para marcar">
+          {SITUACOES.map((s) => {
+            const ativo = pincel === s.codigo;
+            const est = estiloCelula(s.codigo);
+            return (
+              <button
+                key={s.codigo}
+                type="button"
+                role="radio"
+                aria-checked={ativo}
+                onClick={() => setPincel(s.codigo)}
+                className="escala-opcao"
+                data-ativo={ativo ? 'true' : undefined}
+              >
+                <span className="escala-amostra" style={est.style}>{est.letra}</span>
+                {s.rotulo}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={pincel === ''}
+            onClick={() => setPincel('')}
+            className="escala-opcao"
+            data-ativo={pincel === '' ? 'true' : undefined}
+          >
+            <span className="escala-amostra" style={estiloCelula('').style} />
+            Apagar
+          </button>
+        </div>
+        <p className="text-sm font-semibold">2. Toque nos dias</p>
+        <p className="hint">
+          Com o mouse, arraste para marcar vários dias seguidos. Toque no número do dia para marcar todo mundo naquele dia.
+        </p>
+      </div>
+
+      {/* Grade */}
+      <div ref={rolagem} className="escala-rolagem">
+        <table className="escala-tabela">
+          <thead>
+            <tr>
+              <th className="escala-nome escala-topo" scope="col">
+                <span className="sr-only">Quem</span>
+              </th>
+              {escala.dias.map((iso) => (
+                <th
+                  key={iso}
+                  scope="col"
+                  data-dia={iso}
+                  className="escala-cab"
+                  data-fds={ehFimDeSemana(iso) ? 'true' : undefined}
+                  data-hoje={iso === hoje ? 'true' : undefined}
+                >
+                  <span className="escala-sigla">{SIGLA_DIA[diaDaSemana(iso)]}</span>
+                  <button
+                    type="button"
+                    onClick={() => marcarDia(iso)}
+                    className="escala-numero"
+                    title={`Marcar todos no dia ${iso.slice(8)}`}
+                    aria-label={`Marcar todos no dia ${iso.slice(8)}`}
+                  >
+                    {Number(iso.slice(8))}
+                  </button>
+                </th>
+              ))}
+            </tr>
+            <tr>
+              <th scope="row" className="escala-nome escala-rotulo-linha">Fim de semana</th>
+              {escala.dias.map((iso, i) => {
+                const dow = diaDaSemana(iso);
+                if (dow === 0 && !(i === 0 && primeiroEhDomingo)) return null;
+                if (dow !== 6 && dow !== 0) return <td key={iso} className="escala-resp-vazio" />;
+                const sab = dow === 6 ? iso : somarDias(iso, -1);
+                const span = dow === 6 && i + 1 < escala.dias.length ? 2 : 1;
+                return (
+                  <td key={iso} colSpan={span} className="escala-resp">
+                    <input
+                      value={responsaveis[sab] ?? ''}
+                      onChange={(e) => {
+                        setResponsaveis((r) => ({ ...r, [sab]: e.target.value }));
+                        setSujo(true);
+                      }}
+                      maxLength={40}
+                      size={1}
+                      placeholder="Nome"
+                      aria-label={`Responsável do fim de semana de ${sab.slice(8)}/${sab.slice(5, 7)}`}
+                      list="escala-responsaveis"
+                    />
+                  </td>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {GRUPOS_ESCALA.map((grupo) => (
+              <GrupoEscala key={grupo} grupo={grupo} colunas={escala.dias.length}>
+                {ITENS_ESCALA.filter((it) => it.grupo === grupo).map((item) => (
+                  <tr key={item.id}>
+                    <th scope="row" className="escala-nome">
+                      <span className="escala-item">{item.rotulo}</span>
+                      {item.detalhe && <span className="escala-detalhe">{item.detalhe}</span>}
+                    </th>
+                    {escala.dias.map((iso) => {
+                      const c = celulas[item.id]?.[iso] ?? '';
+                      const est = estiloCelula(c);
+                      return (
+                        <td key={iso} className="escala-celula" data-fds={ehFimDeSemana(iso) ? 'true' : undefined} data-hoje={iso === hoje ? 'true' : undefined}>
+                          <button
+                            type="button"
+                            style={est.style}
+                            onPointerDown={aoApertar(item.id, iso)}
+                            onPointerEnter={aoEntrar(item.id, iso)}
+                            onClick={aoClicar(item.id, iso)}
+                            aria-label={`${item.rotulo}, dia ${Number(iso.slice(8))}: ${situacao(c)?.rotulo ?? 'sem marcação'}`}
+                          >
+                            {est.letra}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </GrupoEscala>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" className="escala-nome escala-rotulo-linha">Em operação</th>
+              {escala.dias.map((iso) => (
+                <td key={iso} className="escala-total" data-fds={ehFimDeSemana(iso) ? 'true' : undefined}>
+                  {contarDia(celulas, iso).O ?? 0}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <datalist id="escala-responsaveis">
+        {[...new Set(Object.values(responsaveis).filter(Boolean))].map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
+
+      {/* Ações */}
+      <div className="escala-acoes">
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className="btn btn-primary h-11" disabled={salvando}>
+            {salvando ? 'Salvando...' : 'Salvar escala'}
+          </button>
+          {sujo && (
+            <button type="button" onClick={desfazer} className="btn btn-ghost h-11">
+              Desfazer alterações
+            </button>
+          )}
+          {vazios > 0 && (
+            <button type="button" onClick={completarVazios} className="btn btn-ghost h-11" title="Os dias sem marcação viram Operação">
+              Completar {vazios} {vazios === 1 ? 'dia vazio' : 'dias vazios'} com Operação
+            </button>
+          )}
+        </div>
+        <div aria-live="polite">
+          {sujo && !salvando && <span className="form-sujo">Alterações ainda não salvas</span>}
+          {estado?.ok && !sujo && <span className="text-sm text-ok">Escala salva.</span>}
+          {estado && !estado.ok && <span role="alert" className="text-sm text-bad">{estado.erro}</span>}
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function GrupoEscala({ grupo, colunas, children }: { grupo: string; colunas: number; children: React.ReactNode }) {
+  return (
+    <>
+      <tr className="escala-grupo">
+        <th scope="rowgroup" className="escala-nome">{grupo}</th>
+        <td colSpan={colunas} />
+      </tr>
+      {children}
+    </>
+  );
+}

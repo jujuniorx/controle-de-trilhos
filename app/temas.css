@@ -1046,3 +1046,64 @@ html[data-intro]:not([data-cena="recua"]) .home-linha-dica { animation: none !im
   .home-entrada .fundo-trilhos { position: absolute !important; }
   .linha-tour, .home-linha-dica { display: none !important; }
 }
+
+/* ---------- Escala do mês ---------- */
+.escala-pincel { display: grid; gap: .6rem; padding: .9rem; border: 1px solid var(--ln2); border-radius: 14px; background: var(--surface); }
+.escala-opcao {
+  display: inline-flex; align-items: center; gap: .5rem; height: 44px; padding: 0 .9rem;
+  border: 1px solid var(--ln2); border-radius: 10px; background: var(--surface); color: var(--t1);
+  font-size: .9rem; font-weight: 600;
+}
+.escala-opcao[data-ativo="true"] { border-color: var(--t1); box-shadow: 0 0 0 2px var(--t1); }
+.escala-amostra {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+  border-radius: 6px; font-size: .75rem; font-weight: 800;
+}
+.escala-rolagem { overflow-x: auto; border: 1px solid var(--ln2); border-radius: 14px; background: var(--surface); }
+.escala-tabela { border-collapse: separate; border-spacing: 0; font-size: .85rem; }
+.escala-cab, .escala-celula, .escala-total { width: 34px; min-width: 34px; max-width: 34px; }
+.escala-tabela th, .escala-tabela td { padding: 0; }
+.escala-nome {
+  position: sticky; left: 0; z-index: 2; min-width: 108px; max-width: 108px; padding: 0 .6rem !important;
+  background: var(--surface); text-align: left; border-right: 1px solid var(--ln2);
+}
+.escala-item { display: block; font-weight: 700; line-height: 1.1; }
+.escala-detalhe { display: block; font-size: .7rem; color: var(--t3); line-height: 1.1; }
+.escala-rotulo-linha { font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--t2); }
+.escala-cab { min-width: 34px; padding: .35rem 0 .2rem !important; text-align: center; border-bottom: 1px solid var(--ln2); }
+.escala-cab[data-fds="true"] { background: var(--g2); }
+.escala-cab[data-hoje="true"] .escala-numero { background: var(--t1); color: var(--surface); }
+.escala-sigla { display: block; font-size: .65rem; font-weight: 600; color: var(--t3); text-transform: lowercase; }
+.escala-numero {
+  width: 28px; height: 28px; margin-top: 2px; border-radius: 8px; font-weight: 700; color: var(--t1);
+}
+.escala-numero:hover { background: var(--g3); }
+.escala-resp { max-width: 68px; padding: 3px 2px !important; border-bottom: 1px solid var(--ln2); background: var(--g2); }
+.escala-resp input {
+  width: 100%; min-width: 0; height: 28px; padding: 0 4px; border: 1px solid var(--ln2); border-radius: 6px;
+  background: var(--surface); text-align: center; font-size: .75rem; font-weight: 700; color: var(--t1);
+}
+.escala-resp-vazio { border-bottom: 1px solid var(--ln2); }
+.escala-grupo th {
+  padding-top: .7rem !important; padding-bottom: .25rem !important; font-size: .68rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .05em; color: var(--t3);
+}
+.escala-celula { padding: 2px 1px !important; text-align: center; }
+.escala-celula[data-hoje="true"] { background: var(--g3); }
+.escala-celula button {
+  width: 30px; height: 30px; border-radius: 6px; font-size: .8rem; font-weight: 800;
+  user-select: none; -webkit-user-select: none; cursor: pointer;
+}
+.escala-celula button:focus-visible, .escala-numero:focus-visible { outline: 2px solid var(--t1); outline-offset: 1px; }
+.escala-total {
+  padding: .35rem 0 !important; text-align: center; font-size: .75rem; font-weight: 700; color: var(--t2);
+  border-top: 1px solid var(--ln2);
+}
+.escala-total[data-fds="true"] { background: var(--g2); }
+tfoot .escala-nome { border-top: 1px solid var(--ln2); }
+.escala-acoes { display: grid; gap: .5rem; }
+.escala-legenda { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .8rem; color: var(--t2); }
+.escala-legenda span { display: inline-flex; align-items: center; gap: .35rem; }
+@media print {
+  .escala-pincel, .escala-acoes { display: none; }
+}

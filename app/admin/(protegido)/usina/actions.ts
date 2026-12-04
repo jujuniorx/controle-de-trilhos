@@ -2,8 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/services/requireAdmin';
-import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, salvarEscalaSemana, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
-import { ITENS_ESCALA, escalaVazia, gravarEscala, statusValido, cfgDeObjeto } from '@/lib/usina/escala';
+import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, salvarEscalaDoMes, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
+import { lerMudanca, mesValido } from '@/lib/usina/escala';
 import { salvarComposicao, salvarComposicoesDias, salvarCaminhao, salvarGiro, trilheirosDaSemana, salvarTrilheirosDias, salvarManutencaoTrilheiro, apagarGiroTrilheiro, apagarManutencaoTrilheiro, zerarTrilheiro, LIDERES, COMPOSICOES, CAMINHOES_ATIVOS, salvarNomeEquipe, TRILHEIROS, type LiderValor, type CarretaGeracaoValor } from '@/lib/services/usina';
 import { PERFIS } from '@/lib/validation/recebimento';
 import { ehIsoValido } from '@/lib/usina/periodo';
@@ -96,32 +96,17 @@ export async function salvarManutencaoAction(_: ResultadoUsina | undefined, form
 
 export async function salvarEscalaAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
   await requireAdmin();
-  const semana = dataDoForm(formData.get('semana'));
-  if (!semana) return { ok: false, erro: 'Semana inválida.' };
-  const valor = escalaVazia();
-  // Plantao so existe no sabado (indice 5) e no domingo (indice 6).
-  for (let i = 5; i < 7; i++) {
-    valor.plantao[i] = String(formData.get(`plantao_${i}`) ?? '').trim().slice(0, 40);
-  }
-  for (const item of ITENS_ESCALA) {
-    for (let i = 0; i < 7; i++) {
-      const status = String(formData.get(`st_${item.id}_${i}`) ?? '-');
-      valor.linhas[item.id][i] = {
-        status: statusValido(status) ? status : '-',
-        local: String(formData.get(`lc_${item.id}_${i}`) ?? '').trim().slice(0, 40),
-      };
-    }
-  }
-  let bruto: Record<string, unknown> = {};
+  const mes = String(formData.get('mes') ?? '');
+  if (!mesValido(mes)) return { ok: false, erro: 'Mês inválido.' };
+  let bruto: unknown;
   try {
-    bruto = JSON.parse(String(formData.get('config_json') ?? '{}')) as Record<string, unknown>;
+    bruto = JSON.parse(String(formData.get('dados') ?? '{}'));
   } catch {
-    bruto = {};
+    return { ok: false, erro: 'Não foi possível ler a escala. Recarregue a página e tente de novo.' };
   }
-  for (const item of ITENS_ESCALA) {
-    valor.config[item.id] = cfgDeObjeto(bruto[item.id]);
-  }
-  await salvarEscalaSemana(semana, gravarEscala(valor));
+  await salvarEscalaDoMes(mes, lerMudanca(mes, bruto));
+  revalidatePath('/admin/usina/escala');
+  revalidatePath('/admin/usina');
   return { ok: true };
 }
 

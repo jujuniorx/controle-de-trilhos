@@ -175,14 +175,6 @@ export async function salvarManutencaoSemana(semana: string, diaManutencao: stri
   });
 }
 
-export async function salvarEscalaSemana(semana: string, conteudo: string) {
-  await prisma.escalaSemana.upsert({
-    where: { semanaInicio: dataBanco(inicioDaSemana(semana)) },
-    update: { conteudo },
-    create: { semanaInicio: dataBanco(inicioDaSemana(semana)), conteudo },
-  });
-}
-
 // ─── Geração de trilho ────────────────────────────────────────────────────────
 // As equipes têm nome fixo (Equipe 1, 2 e 3); quem está em cada uma fica em EquipeGeracao e pode mudar.
 export const LIDERES = [
@@ -668,18 +660,39 @@ export async function salvarManutencaoTrilheiro(v: { data: string; trilheiro: (t
   await prisma.trilheiroManutencao.create({ data: { ...v, data: dataBanco(v.data) } });
 }
 
-/** Texto salvo da escala da semana (JSON ou texto antigo). Vazio quando nao ha escala salva. */
-export async function buscarEscalaSemana(semana: string): Promise<string> {
-  const e = await prisma.escalaSemana.findUnique({ where: { semanaInicio: dataBanco(semana) } });
-  return e?.conteudo ?? '';
+/** Escala do mês (yyyy-mm): junta as semanas salvas que tocam o mês. */
+export async function escalaDoMes(mes: string) {
+  const { montarMes, semanasDoMes } = await import('@/lib/usina/escala');
+  const semanas = semanasDoMes(mes);
+  const linhas = await prisma.escalaSemana.findMany({ where: { semanaInicio: { in: semanas.map(dataBanco) } } });
+  const textos: Record<string, string | null> = {};
+  for (const l of linhas) textos[l.semanaInicio.toISOString().slice(0, 10)] = l.conteudo;
+  return montarMes(mes, textos);
 }
 
-/** Escala da semana pronta para exibir: salva, ou gerada pelo ciclo com os locais da semana anterior. */
-export async function montarEscalaDaSemana(semana: string) {
-  const { montarEscalaSemana, semanaAnterior } = await import('@/lib/usina/escala');
-  const ant = semanaAnterior(semana);
-  const [texto, textoAnt] = await Promise.all([buscarEscalaSemana(semana), buscarEscalaSemana(ant)]);
-  return montarEscalaSemana(semana, texto, montarEscalaSemana(ant, textoAnt));
+/** Escala de uma semana (segunda-feira yyyy-mm-dd), para o resumo da página da usina. */
+export async function escalaDaSemana(segunda: string) {
+  const { lerSemana } = await import('@/lib/usina/escala');
+  const e = await prisma.escalaSemana.findUnique({ where: { semanaInicio: dataBanco(segunda) } });
+  return lerSemana(e?.conteudo, segunda);
+}
+
+/** Grava o mês: cada semana que toca o mês recebe só os dias do mês; os outros dias dela ficam como estavam. */
+export async function salvarEscalaDoMes(mes: string, mudanca: import('@/lib/usina/escala').MudancaMes) {
+  const { semanasDoMes, aplicarNaSemana } = await import('@/lib/usina/escala');
+  const semanas = semanasDoMes(mes);
+  await prisma.$transaction(async (tx) => {
+    const atuais = await tx.escalaSemana.findMany({ where: { semanaInicio: { in: semanas.map(dataBanco) } } });
+    const porSemana = new Map(atuais.map((a) => [a.semanaInicio.toISOString().slice(0, 10), a.conteudo]));
+    for (const segunda of semanas) {
+      const conteudo = aplicarNaSemana(mes, segunda, porSemana.get(segunda), mudanca);
+      await tx.escalaSemana.upsert({
+        where: { semanaInicio: dataBanco(segunda) },
+        update: { conteudo },
+        create: { semanaInicio: dataBanco(segunda), conteudo },
+      });
+    }
+  });
 }
 
 /**
