@@ -1,7 +1,8 @@
 import { prisma } from '@/lib/db';
 import { METROS_POR_BARRA } from '@/lib/domain/informativo';
 import { buscarMovimentacoesRelatorio, pesoMovimentacao } from '@/lib/services/relatorio';
-import { CAMINHOES_ATIVOS } from '@/lib/services/usina';
+import { pesosPorChave } from '@/lib/services/graficosRelatorio';
+import { CAMINHOES_ATIVOS, TRILHEIROS } from '@/lib/services/usina';
 import { TURMAS_GERACAO } from '@/lib/domain/geracaoTurmas';
 
 /** Relatórios por setor: cada um sai como imagem (PNG) por ano inteiro ou por mês. */
@@ -71,6 +72,8 @@ export interface RelatorioSetor {
   linhas: LinhaRelatorio[];
   /** Colunas que compõem a primeira (total) e aparecem empilhadas no gráfico. Vazio = barra simples. */
   empilhar: number[];
+  /** Data (AAAA-MM-DD) do último lançamento com valor dentro do período, ou null se não houve nenhum. */
+  ultimoLancamento: string | null;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -110,6 +113,8 @@ type Registro = { data: Date; valores: number[] };
 
 interface DefinicaoSetor {
   colunas: ColunaRelatorio[];
+  /** Colunas que contam como lançamento para a data "até" do subtítulo (padrão: todas). Na geração, só o real. */
+  colunasLancamento?: number[];
   coletar: (inicio: string, fim: string) => Promise<Registro[]>;
   empilhar?: number[];
 }
@@ -119,6 +124,26 @@ const faixa = (inicio: string, fim: string) => ({
   lte: new Date(`${fim}T00:00:00Z`),
 });
 
+/** Materiais do pátio, na ordem das colunas de recebido e enviado. */
+export const MATERIAIS_PATIO = [
+  { codigo: 'NOVO', nome: 'Novo' },
+  { codigo: 'REEMPREGO', nome: 'Reemprego' },
+  { codigo: 'SUCATA', nome: 'Sucata' },
+] as const;
+
+/**
+ * Peso da movimentação por material, na mesma regra do pesoMovimentacao (a soma dá o mesmo total).
+ * Recebimento cai nas 3 primeiras posições e enviado nas 3 últimas. O peso real da sucata sem grupo de
+ * sucata (chave "Outros") conta como sucata.
+ */
+export function pesoPorMaterial(mov: Parameters<typeof pesoMovimentacao>[0]): number[] {
+  const porMaterial = pesosPorChave(mov, (g) => g.tipoMaterial);
+  const doMaterial = (codigo: string) => (porMaterial.get(codigo) ?? 0) + (codigo === 'SUCATA' ? (porMaterial.get('Outros') ?? 0) : 0);
+  const valores = MATERIAIS_PATIO.map((m) => doMaterial(m.codigo));
+  const zeros = MATERIAIS_PATIO.map(() => 0);
+  return mov.tipo === 'RECEBIMENTO' ? [...valores, ...zeros] : [...zeros, ...valores];
+}
+
 const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
   patio: {
     colunas: [
@@ -126,13 +151,16 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
       { rotulo: 'Peças', casas: 0, unidade: 'pç' },
       { rotulo: 'Metros', casas: 1, unidade: 'm' },
       { rotulo: 'Toneladas', casas: 3, unidade: 't' },
+      // 4-6: recebido por material (Novo, Reemprego, Sucata); 7-9: enviado por material, em toneladas.
+      ...MATERIAIS_PATIO.flatMap((m) => [{ rotulo: `Recebido ${m.nome}`, casas: 3, unidade: 't' }]),
+      ...MATERIAIS_PATIO.flatMap((m) => [{ rotulo: `Enviado ${m.nome}`, casas: 3, unidade: 't' }]),
     ],
     coletar: async (inicio, fim) => {
       const movs = await buscarMovimentacoesRelatorio({ dataInicio: inicio, dataFim: fim });
       return movs.map((mov) => {
         const pecas = mov.grupos.reduce((t, g) => t + g.medicoes.reduce((a, m) => a + m.quantidade, 0), 0);
         const metros = mov.grupos.reduce((t, g) => t + Number(g.metrosTotal), 0);
-        return { data: mov.dataMovimentacao ?? mov.createdAt, valores: [1, pecas, metros, pesoMovimentacao(mov)] };
+        return { data: mov.dataMovimentacao ?? mov.createdAt, valores: [1, pecas, metros, pesoMovimentacao(mov), ...pesoPorMaterial(mov)] };
       });
     },
   },
@@ -141,21 +169,25 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
     colunas: [
       { rotulo: 'Trilhos (barras)', casas: 0, unidade: 'und' },
       { rotulo: 'Metros', casas: 1, unidade: 'm' },
+      // 2-3: barras de cada composição.
+      { rotulo: 'Barras W61', casas: 0, unidade: 'und' },
+      { rotulo: 'Barras W62', casas: 0, unidade: 'und' },
     ],
     coletar: async (inicio, fim) => {
       const linhas = await prisma.composicaoDia.findMany({
         where: { data: faixa(inicio, fim) },
-        select: { data: true, barras: true },
+        select: { data: true, barras: true, ativo: true },
       });
       return linhas.map((l) => {
         const barras = l.barras ?? 0;
-        return { data: l.data, valores: [barras, barras * METROS_POR_BARRA] };
+        return { data: l.data, valores: [barras, barras * METROS_POR_BARRA, l.ativo === 'W61' ? barras : 0, l.ativo === 'W62' ? barras : 0] };
       });
     },
   },
 
   geracao: {
     // 0-4: plano por turma; 5-9: real por turma (ordem de TURMAS_GERACAO).
+    colunasLancamento: TURMAS_GERACAO.map((_, k) => TURMAS_GERACAO.length + k),
     colunas: [
       ...TURMAS_GERACAO.map((t) => ({ rotulo: `Plano ${t.nome}`, casas: 1, unidade: 'm' })),
       ...TURMAS_GERACAO.map((t) => ({ rotulo: `Real ${t.nome}`, casas: 1, unidade: 'm' })),
@@ -281,15 +313,20 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
       { rotulo: 'Giros', casas: 0, unidade: 'und' },
       { rotulo: 'Carregados', casas: 0, unidade: 'und' },
       { rotulo: 'Descarregados', casas: 0, unidade: 'und' },
+      // 3-5: descarregados de cada trilheiro (E40, E42, E46).
+      ...TRILHEIROS.map((t) => ({ rotulo: `Descarregados ${t}`, casas: 0, unidade: 'und' })),
     ],
     coletar: async (inicio, fim) => {
       const giros = await prisma.trilheiroGiro.findMany({
         where: { boEm: faixa(inicio, fim) },
-        select: { boEm: true, carregados: true, descarregados: true },
+        select: { boEm: true, carregados: true, descarregados: true, trilheiro: true },
       });
       return giros
         .filter((g) => g.boEm)
-        .map((g) => ({ data: g.boEm as Date, valores: [1, g.carregados, g.descarregados] }));
+        .map((g) => ({
+          data: g.boEm as Date,
+          valores: [1, g.carregados, g.descarregados, ...TRILHEIROS.map((t) => (g.trilheiro === t ? g.descarregados : 0))],
+        }));
     },
   },
 };
@@ -322,8 +359,14 @@ export async function montarRelatorioSetor(slug: SetorSlug, periodo: PeriodoRela
   const linhas: LinhaRelatorio[] = baldes.map((b) => ({ chave: b.chave, rotulo: b.rotulo, valores: def.colunas.map(() => 0) }));
   const indice = new Map(linhas.map((l, i) => [l.chave, i]));
   const totais = def.colunas.map(() => 0);
+  const colunasLancamento = def.colunasLancamento ?? def.colunas.map((_, c) => c);
+  let ultimoLancamento: string | null = null;
 
   for (const r of registros) {
+    if (colunasLancamento.some((c) => (r.valores[c] ?? 0) !== 0)) {
+      const dia = r.data.toISOString().slice(0, 10);
+      if (!ultimoLancamento || dia > ultimoLancamento) ultimoLancamento = dia;
+    }
     const chave = periodo.mes ? pad(r.data.getUTCDate()) : pad(r.data.getUTCMonth() + 1);
     const i = indice.get(chave);
     r.valores.forEach((v, c) => {
@@ -337,6 +380,7 @@ export async function montarRelatorioSetor(slug: SetorSlug, periodo: PeriodoRela
     titulo: nomeSetor(slug),
     empilhar: def.empilhar ?? [],
     periodo,
+    ultimoLancamento,
     colunas: def.colunas,
     totais: totais.map((v, c) => arredondar(v, def.colunas[c].casas)),
     linhas: linhas.map((l) => ({ ...l, valores: l.valores.map((v, c) => arredondar(v, def.colunas[c].casas)) })),

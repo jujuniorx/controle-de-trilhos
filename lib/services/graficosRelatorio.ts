@@ -77,7 +77,7 @@ function fatias(mapa: Map<string, number>): ItemRanking[] {
  * em SUCATA de recebimento o peso real (pesoSucataReal) substitui a estimativa e é repartido
  * entre os grupos de sucata na proporção dos metros. Sobra (sem grupo de sucata) vai em "Outros".
  */
-function pesosPorChave(mov: MovimentacaoRelatorio, chave: (g: MovimentacaoRelatorio['grupos'][number]) => string): Map<string, number> {
+export function pesosPorChave(mov: MovimentacaoRelatorio, chave: (g: MovimentacaoRelatorio['grupos'][number]) => string): Map<string, number> {
   const out = new Map<string, number>();
   const soma = (k: string, v: number) => out.set(k, (out.get(k) ?? 0) + v);
   const sucataComPesoReal = mov.tipo === 'RECEBIMENTO' && mov.pesoSucataReal != null;
