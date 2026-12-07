@@ -60,10 +60,6 @@ export default async function RemetidoVagaoPage({ params }: { params: Promise<{ 
           <div className="kv-item"><div className="kv-label">Destino</div><div className="kv-val">{normalizarLocal(mov.destino)}</div></div>
           <div className="kv-item"><div className="kv-label">Tipo</div><div className="kv-val">{TIPO_LABEL[mov.remetidoDetalhe?.tipoRemetido ?? ''] ?? '—'}</div></div>
           <div className="kv-item"><div className="kv-label">Notas fiscais</div><div className="kv-val font-mono">{nfsEmTexto(mov) || '—'}</div></div>
-          <div className="kv-item">
-            <div className="kv-label">Valor da NF</div>
-            <div className="kv-val font-mono">{mov.valorNf != null ? Number(mov.valorNf).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—'}</div>
-          </div>
           <div className="kv-item"><div className="kv-label">Lançado por</div><div className="kv-val">{mov.responsavelPatio ?? '—'}</div></div>
           {mov.observacao && (
             <div className="kv-item"><div className="kv-label">Observação</div><div className="kv-val whitespace-pre-wrap">{mov.observacao}</div></div>
