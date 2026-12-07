@@ -322,3 +322,117 @@ export function contarDia(celulas: Celulas, iso: string): Record<string, number>
   }
   return r;
 }
+
+// ── Escala automática ───────────────────────────────────────────────────────
+// O mês novo continua o ritmo das últimas semanas: cada dia vazio repete o mesmo dia de 2 semanas antes. Com 2 semanas
+// cabem os dois ritmos da escala: quem repete toda semana (trilheiros, CW03) e quem reveza de 2 em 2 semanas (CW01/CW02,
+// geração). Nada é gravado sozinho: a tela mostra o mês montado e a pessoa confere e salva.
+
+/** Situações que seguem o ritmo. As outras (Confraternização, Manutenção, as criadas) acontecem uma vez e não se repetem. */
+export const SITUACOES_QUE_REPETEM = new Set(['O', 'F', 'D']);
+const PASSO_RITMO = 14;
+/** Quantos passos para trás olhar quando o dia de 2 semanas antes foi uma situação que não se repete. */
+const TENTATIVAS_RITMO = 4;
+
+/** O que já existe antes e em volta do mês: células de qualquer dia e responsáveis pela data do sábado. */
+export interface HistoricoEscala {
+  celulas: Celulas;
+  responsaveis: Record<string, string>;
+}
+
+export interface SugestaoMes {
+  celulas: Celulas;
+  responsaveis: Record<string, string>;
+  /** Quantas células foram preenchidas. */
+  dias: number;
+}
+
+/** Junta semanas salvas (texto por segunda-feira) num histórico com todos os dias delas, dentro ou fora do mês. */
+export function montarHistorico(textos: Record<string, string | null | undefined>): HistoricoEscala {
+  const celulas: Celulas = {};
+  const responsaveis: Record<string, string> = {};
+  for (const [segunda, texto] of Object.entries(textos)) {
+    if (!ISO.test(segunda)) continue;
+    const s = lerSemana(texto, segunda);
+    for (const [id, porDia] of Object.entries(s.celulas)) celulas[id] = { ...(celulas[id] ?? {}), ...porDia };
+    if (s.responsavel.trim()) responsaveis[somarDias(segunda, 5)] = s.responsavel.trim();
+  }
+  return { celulas, responsaveis };
+}
+
+/** Junta a sugestão de um mês no histórico, para o mês seguinte continuar dela. */
+export function somarAoHistorico(h: HistoricoEscala, s: { celulas: Celulas; responsaveis: Record<string, string> }): HistoricoEscala {
+  const celulas: Celulas = {};
+  for (const id of new Set([...Object.keys(h.celulas), ...Object.keys(s.celulas)])) celulas[id] = { ...(h.celulas[id] ?? {}), ...(s.celulas[id] ?? {}) };
+  return { celulas, responsaveis: { ...h.responsaveis, ...s.responsaveis } };
+}
+
+/**
+ * Rodízio dos responsáveis do fim de semana: o menor intervalo (1 a 4 fins de semana) em que todo nome conhecido se
+ * repete. Marcelo, Higor, Daniel, Marcelo → 3. Sem nenhum par para conferir, não há rodízio (null).
+ */
+export function rodizioResponsaveis(responsaveis: Record<string, string>): number | null {
+  const nomes = Object.entries(responsaveis).filter(([sab, n]) => ISO.test(sab) && n.trim());
+  const de = new Map(nomes.map(([sab, n]) => [sab, n.trim().toLowerCase()]));
+  for (let p = 1; p <= 4; p++) {
+    let pares = 0;
+    let bate = true;
+    for (const [sab, n] of de) {
+      const antes = de.get(somarDias(sab, -7 * p));
+      if (antes === undefined) continue;
+      pares++;
+      if (antes !== n) {
+        bate = false;
+        break;
+      }
+    }
+    if (bate && pares > 0) return p;
+  }
+  return null;
+}
+
+/** Sábados dos fins de semana que tocam o mês (o domingo 1º conta pelo sábado anterior). */
+function sabadosDoMes(dias: string[]): string[] {
+  const sabados = new Set<string>();
+  for (const iso of dias) {
+    const dow = diaDaSemana(iso);
+    if (dow === 6) sabados.add(iso);
+    else if (dow === 0) sabados.add(somarDias(iso, -1));
+  }
+  return [...sabados].sort();
+}
+
+/**
+ * Monta os dias vazios do mês pelo ritmo: cada um repete o mesmo item 2 semanas antes (ou 4, 6, 8, quando lá havia algo
+ * que não se repete). Dias já marcados ficam como estão. Responsável vazio segue o rodízio.
+ */
+export function sugerirMes(escala: EscalaMes, historico: HistoricoEscala): SugestaoMes {
+  const celulas: Celulas = {};
+  let dias = 0;
+  const valor = (id: string, iso: string) => escala.celulas[id]?.[iso] || celulas[id]?.[iso] || historico.celulas[id]?.[iso] || '';
+  for (const iso of escala.dias) {
+    for (const item of ITENS_ESCALA) {
+      if (escala.celulas[item.id]?.[iso]) continue;
+      for (let k = 1; k <= TENTATIVAS_RITMO; k++) {
+        const v = valor(item.id, somarDias(iso, -PASSO_RITMO * k));
+        if (SITUACOES_QUE_REPETEM.has(v)) {
+          (celulas[item.id] ??= {})[iso] = v;
+          dias++;
+          break;
+        }
+      }
+    }
+  }
+
+  const responsaveis: Record<string, string> = {};
+  const conhecidos = { ...historico.responsaveis, ...Object.fromEntries(Object.entries(escala.responsaveis).filter(([, n]) => n.trim())) };
+  const p = rodizioResponsaveis(conhecidos);
+  if (p) {
+    for (const sab of sabadosDoMes(escala.dias)) {
+      if (conhecidos[sab]?.trim()) continue;
+      const antes = responsaveis[somarDias(sab, -7 * p)] || conhecidos[somarDias(sab, -7 * p)];
+      if (antes) responsaveis[sab] = antes;
+    }
+  }
+  return { celulas, responsaveis, dias };
+}

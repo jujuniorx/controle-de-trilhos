@@ -670,6 +670,30 @@ export async function escalaDoMes(mes: string) {
   return montarMes(mes, textos);
 }
 
+/**
+ * Escala automática do mês: os dias vazios montados pelo ritmo das últimas semanas (ver sugerirMes). Só para o mês atual
+ * em diante, até 12 meses à frente; um mês mais longe continua dos meses sugeridos antes dele. Nada é gravado aqui.
+ */
+export async function sugestaoDoMes(mes: string, mesAtual: string) {
+  const { montarMes, montarHistorico, somarAoHistorico, sugerirMes, semanasDoMes, outroMes, somarDias } = await import('@/lib/usina/escala');
+  if (mes < mesAtual) return null;
+  const meses: string[] = [];
+  for (let m = mesAtual; m <= mes && meses.length < 13; m = outroMes(m, 1)) meses.push(m);
+  if (meses[meses.length - 1] !== mes) return null;
+  const desde = somarDias(semanasDoMes(mesAtual)[0], -8 * 7);
+  const ate = semanasDoMes(mes).slice(-1)[0];
+  const linhas = await prisma.escalaSemana.findMany({ where: { semanaInicio: { gte: dataBanco(desde), lte: dataBanco(ate) } } });
+  const textos: Record<string, string | null> = {};
+  for (const l of linhas) textos[l.semanaInicio.toISOString().slice(0, 10)] = l.conteudo;
+  let historico = montarHistorico(textos);
+  let sugestao = null;
+  for (const m of meses) {
+    sugestao = sugerirMes(montarMes(m, textos), historico);
+    historico = somarAoHistorico(historico, sugestao);
+  }
+  return sugestao;
+}
+
 /** Grava o mês: cada semana que toca o mês recebe só os dias do mês; os outros dias dela ficam como estavam. */
 export async function salvarEscalaDoMes(mes: string, mudanca: import('@/lib/usina/escala').MudancaMes) {
   const { semanasDoMes, aplicarNaSemana } = await import('@/lib/usina/escala');

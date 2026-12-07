@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { hojeSP } from '@/lib/services/relatorioSetor';
-import { escalaDoMes } from '@/lib/services/usina';
+import { escalaDoMes, sugestaoDoMes } from '@/lib/services/usina';
 import { mesValido, outroMes, rotuloMes, nomeDoMes, estiloSituacao, codigosDoMes } from '@/lib/usina/escala';
 import { listarSituacoes, codigosEmUso } from '@/lib/services/situacoesEscala';
 import { EscalaMesGrade } from '@/components/usina/EscalaMesGrade';
@@ -16,7 +16,8 @@ export default async function EscalaPage({ searchParams }: { searchParams: Promi
   const hoje = hojeSP();
   const mesAtual = hoje.slice(0, 7);
   const mes = mesValido(params.mes) ? params.mes : mesAtual;
-  const [escala, situacoes, emUso] = await Promise.all([escalaDoMes(mes), listarSituacoes(), codigosEmUso()]);
+  const [escala, situacoes, emUso, sugestao] = await Promise.all([escalaDoMes(mes), listarSituacoes(), codigosEmUso(), sugestaoDoMes(mes, mesAtual)]);
+  const temSugestao = !!sugestao && (sugestao.dias > 0 || Object.keys(sugestao.responsaveis).length > 0);
   // Legenda: as ativas e as desativadas que aparecem neste mês (ex.: Confraternização em dezembro).
   const doMes = codigosDoMes(escala);
   const naLegenda = situacoes.filter((x) => x.ativa || doMes.has(x.codigo));
@@ -65,6 +66,7 @@ export default async function EscalaPage({ searchParams }: { searchParams: Promi
       <EscalaMesGrade
         key={mes}
         escala={escala}
+        sugestao={temSugestao ? sugestao! : undefined}
         hoje={hoje}
         acao={salvarEscalaAction}
         situacoes={situacoes}

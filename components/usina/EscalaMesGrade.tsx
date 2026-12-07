@@ -15,6 +15,7 @@ import {
   type Codigo,
   type EscalaMes,
   type Situacao,
+  type SugestaoMes,
 } from '@/lib/usina/escala';
 import { SituacoesEscala } from '@/components/usina/SituacoesEscala';
 import { IconeEditar } from '@/components/icones/Icones';
@@ -25,13 +26,21 @@ interface Resultado {
 }
 
 const copiar = (c: Celulas): Celulas => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, { ...v }]));
+const juntar = (salvas: Celulas, extra?: Celulas): Celulas => {
+  const r = copiar(salvas);
+  for (const [id, porDia] of Object.entries(extra ?? {})) r[id] = { ...(r[id] ?? {}), ...porDia };
+  return r;
+};
+const chavesDe = (c?: Celulas) => new Set(Object.entries(c ?? {}).flatMap(([id, porDia]) => Object.keys(porDia).map((iso) => `${id}|${iso}`)));
 
 /**
  * Escala do mês. Escolha uma situação e toque nos dias; com o mouse dá para arrastar.
- * Tocar no número do dia marca todos naquele dia. Nada é preenchido sozinho.
+ * Tocar no número do dia marca todos naquele dia. Mês com dias vazios abre montado pelo ritmo das últimas semanas
+ * (sugestao): só aparece na tela, e vai para o banco quando a pessoa salva.
  */
 export function EscalaMesGrade({
   escala,
+  sugestao,
   hoje,
   acao,
   situacoes,
@@ -39,6 +48,7 @@ export function EscalaMesGrade({
   acoesSituacoes,
 }: {
   escala: EscalaMes;
+  sugestao?: SugestaoMes;
   hoje: string;
   acao: (anterior: Resultado | undefined, formData: FormData) => Promise<Resultado>;
   situacoes: Situacao[];
@@ -50,12 +60,14 @@ export function EscalaMesGrade({
   const estiloDe = (c: Codigo) => (c ? estiloSituacao(porCodigo.get(c) ?? { codigo: c, nome: c, letra: '?', cor: 'grafite', ativa: false, fixa: false, ordem: 0 }) : estiloSituacao(null));
   const nomeDe = (c: Codigo) => (c ? porCodigo.get(c)?.nome ?? 'situação apagada' : 'sem marcação');
   const [editandoSituacoes, setEditandoSituacoes] = useState(false);
-  const [celulas, setCelulas] = useState<Celulas>(() => copiar(escala.celulas));
-  const [responsaveis, setResponsaveis] = useState<Record<string, string>>(escala.responsaveis);
+  const [celulas, setCelulas] = useState<Celulas>(() => juntar(escala.celulas, sugestao?.celulas));
+  const [responsaveis, setResponsaveis] = useState<Record<string, string>>(() => ({ ...escala.responsaveis, ...(sugestao?.responsaveis ?? {}) }));
+  // Células montadas pelo ritmo e ainda não conferidas: aparecem com contorno pontilhado até salvar ou mudar.
+  const [sugeridas, setSugeridas] = useState<Set<string>>(() => chavesDe(sugestao?.celulas));
   const [pincelEscolhido, setPincel] = useState<Codigo>(() => (situacoes.some((x) => x.codigo === 'F' && x.ativa) ? 'F' : situacoes.find((x) => x.ativa && !x.fixa)?.codigo ?? CODIGO_OPERACAO));
   // Se a situação escolhida for desativada, o pincel volta para a primeira ativa.
   const pincel: Codigo = pincelEscolhido === '' || ativas.some((x) => x.codigo === pincelEscolhido) ? pincelEscolhido : ativas[0]?.codigo ?? '';
-  const [sujo, setSujo] = useState(false);
+  const [sujo, setSujo] = useState(!!sugestao);
   const pintando = useRef(false);
   const tipoPonteiro = useRef('');
   const rolagem = useRef<HTMLDivElement>(null);
@@ -70,8 +82,18 @@ export function EscalaMesGrade({
   const [estado, acaoForm, salvando] = useActionState(acaoSegura, undefined);
 
   useEffect(() => {
-    if (estado?.ok) setSujo(false);
+    if (!estado?.ok) return;
+    setSujo(false);
+    setSugeridas(new Set());
   }, [estado]);
+
+  const tirarSugerida = (id: string, iso: string) =>
+    setSugeridas((s) => {
+      if (!s.has(`${id}|${iso}`)) return s;
+      const n = new Set(s);
+      n.delete(`${id}|${iso}`);
+      return n;
+    });
 
   useEffect(() => {
     if (!sujo) return;
@@ -103,6 +125,7 @@ export function EscalaMesGrade({
       if ((atual[id]?.[iso] ?? '') === pincel) return atual;
       return { ...atual, [id]: { ...atual[id], [iso]: pincel } };
     });
+    tirarSugerida(id, iso);
     setSujo(true);
   }
 
@@ -112,6 +135,7 @@ export function EscalaMesGrade({
       for (const item of ITENS_ESCALA) novo[item.id] = { ...novo[item.id], [iso]: pincel };
       return novo;
     });
+    for (const item of ITENS_ESCALA) tirarSugerida(item.id, iso);
     setSujo(true);
   }
 
@@ -131,6 +155,7 @@ export function EscalaMesGrade({
   function desfazer() {
     setCelulas(copiar(escala.celulas));
     setResponsaveis(escala.responsaveis);
+    setSugeridas(new Set());
     setSujo(false);
   }
 
@@ -211,6 +236,18 @@ export function EscalaMesGrade({
       <input type="hidden" name="mes" value={escala.mes} />
       <input type="hidden" name="dados" value={JSON.stringify({ celulas, responsaveis })} />
 
+      {sugeridas.size > 0 && (
+        <div className="escala-auto" role="status">
+          <p>
+            <strong>Montei {sugeridas.size} {sugeridas.size === 1 ? 'dia' : 'dias'} pelo ritmo das últimas semanas.</strong> Cada dia repete o de 2
+            semanas antes e o fim de semana segue o rodízio. Os pontilhados ainda não estão salvos: confira feriados e clique em Salvar escala.
+          </p>
+          <button type="button" onClick={desfazer} className="btn btn-ghost h-11">
+            Deixar o mês vazio
+          </button>
+        </div>
+      )}
+
       {/* Grade */}
       <div ref={rolagem} className="escala-rolagem">
         <table className="escala-tabela">
@@ -281,7 +318,13 @@ export function EscalaMesGrade({
                       const c = celulas[item.id]?.[iso] ?? '';
                       const est = estiloDe(c);
                       return (
-                        <td key={iso} className="escala-celula" data-fds={ehFimDeSemana(iso) ? 'true' : undefined} data-hoje={iso === hoje ? 'true' : undefined}>
+                        <td
+                          key={iso}
+                          className="escala-celula"
+                          data-fds={ehFimDeSemana(iso) ? 'true' : undefined}
+                          data-hoje={iso === hoje ? 'true' : undefined}
+                          data-sugerida={sugeridas.has(`${item.id}|${iso}`) ? 'true' : undefined}
+                        >
                           <button
                             type="button"
                             style={est.style}
