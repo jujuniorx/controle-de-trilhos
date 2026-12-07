@@ -72,10 +72,13 @@ export function GeracaoSemana({
   dias,
   lideres,
   opcoesPerfis,
+  diaInicial,
 }: {
   dias: DiaGeracaoSemana[];
   lideres: readonly { valor: string; rotulo: string }[];
   opcoesPerfis: readonly string[];
+  /** Dia escolhido na página (?data=); se não estiver na semana, abre em hoje ou na segunda. */
+  diaInicial?: string;
 }) {
   const proximo = useRef(0);
   const novaChave = () => ++proximo.current;
@@ -105,6 +108,7 @@ export function GeracaoSemana({
 
   const [lider, setLider] = useState<string>(lideres[0]?.valor ?? '');
   const [dataSel, setDataSel] = useState<string>(() => {
+    if (diaInicial && dias.some((d) => d.data === diaInicial)) return diaInicial;
     const hoje = hojeLocal();
     return dias.some((d) => d.data === hoje) ? hoje : dias[0]?.data ?? '';
   });

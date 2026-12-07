@@ -12,7 +12,7 @@ const CHAVE = 'usina-foco';
  * grava a semana inteira do mesmo jeito e nada do que já foi lançado se perde.
  * Cada linha de dia leva data-dia="AAAA-MM-DD".
  */
-export function FocoDia({ dias, inicial, hoje, children }: { dias: DiaFoco[]; inicial: string; hoje: string; children: ReactNode }) {
+export function FocoDia({ dias, inicial, hoje, mostrarBarra = true, children }: { dias: DiaFoco[]; inicial: string; hoje: string; mostrarBarra?: boolean; children: ReactNode }) {
   const [foco, setFoco] = useState<string>(dias.some((d) => d.data === inicial) ? inicial : 'semana');
   const [comDados, setComDados] = useState<Set<string>>(new Set());
   const area = useRef<HTMLDivElement>(null);
@@ -45,6 +45,9 @@ export function FocoDia({ dias, inicial, hoje, children }: { dias: DiaFoco[]; in
     setFoco(valor);
     try { localStorage.setItem(CHAVE, valor === 'semana' ? 'semana' : 'dia'); } catch { /* sem armazenamento */ }
   }
+
+  // Setor com escolha de dia própria (Geração): sem esta barra, para não ter duas.
+  if (!mostrarBarra) return <>{children}</>;
 
   return (
     <div ref={area} data-usina-foco={foco}>

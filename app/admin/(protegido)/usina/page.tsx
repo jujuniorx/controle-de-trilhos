@@ -136,7 +136,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
         hoje={hojeIso()}
       />
 
-      <FocoDia dias={diasSemana.map((d, i) => ({ data: d.data, nome: NOME_DIA[i].slice(0, 3), numero: d.data.slice(8) }))} inicial={data} hoje={hojeIso()}>
+      <FocoDia dias={diasSemana.map((d, i) => ({ data: d.data, nome: NOME_DIA[i].slice(0, 3), numero: d.data.slice(8) }))} inicial={data} hoje={hojeIso()} mostrarBarra={setor !== 'geracao'}>
       <div className="space-y-8">
       {/* ── Estaleiro de solda ─────────────────────────────────────── */}
       {setor === 'estaleiro' && (
@@ -244,6 +244,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
               dias={geracaoSemana.map((d, i) => ({ data: d.data, rotulo: `${NOME_DIA[i]} ${br(d.data)}`, lideres: d.lideres }))}
               lideres={LIDERES.map((l) => ({ ...l, rotulo: nomesEquipes[l.valor] ? `${l.rotulo} · ${nomesEquipes[l.valor]}` : l.rotulo }))}
               opcoesPerfis={PERFIS}
+              diaInicial={data}
             />
           </FormularioUsina>
         </div>
