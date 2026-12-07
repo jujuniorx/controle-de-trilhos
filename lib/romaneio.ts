@@ -14,6 +14,7 @@
 //    com o nonce da requisição (cabeçalho x-nonce definido em middleware.ts).
 
 import { rotuloNfs } from '@/lib/nf';
+import { rotuloTransporte } from '@/lib/domain/transporte';
 import { fmtMetros, fmtPeso } from '@/lib/format';
 import { pecasDoGrupo } from '@/lib/domain/regras';
 import { normalizarLocal } from '@/lib/domain/local';
@@ -280,7 +281,7 @@ export function htmlRomaneioRecebimento(mov: MovimentacaoRomaneio, nonce: string
     subtitulo: rotuloNfs(mov),
     infos: [
       ['Origem', normalizarLocal(mov.origem)],
-      ['Tipo de Transporte', mov.tipoTransporte],
+      ['Tipo de Transporte', rotuloTransporte(mov.tipoTransporte)],
       ['Data', fmtData(mov.dataMovimentacao)],
       ['Responsável (Pátio)', mov.responsavelPatio],
       ['Cavalo', mov.placaCavalo],

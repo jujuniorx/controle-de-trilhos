@@ -1,4 +1,5 @@
 import { nfsEmTexto } from '@/lib/nf';
+import { rotuloTransporte } from '@/lib/domain/transporte';
 import ExcelJS from 'exceljs';
 import type { MovimentacaoRelatorio } from '@/lib/services/relatorio';
 import { pecasDoGrupo, arredondar3 } from '@/lib/domain/regras';
@@ -148,7 +149,7 @@ function montarRecebidos(sheet: ExcelJS.Worksheet, movimentacoes: MovimentacaoRe
       ano,
       mov.tipoDocumento,
       nfsEmTexto(mov),
-      mov.tipoTransporte,
+      rotuloTransporte(mov.tipoTransporte).toLocaleUpperCase('pt-BR'),
       formatarPlaca(mov),
       '-', // Qtd. de vagões — não capturado pelo app (só Caminhão existe hoje)
       normalizarLocal(mov.origem),
@@ -398,7 +399,7 @@ function montarRemetidos(sheet: ExcelJS.Worksheet, movimentacoes: MovimentacaoRe
       nfsEmTexto(mov),
       upper(mov.reservaPedido),
       // Na planilha de remetidos, o trilheiro aparece como "VAGÕES".
-      mov.tipoTransporte === 'VAGAO' ? 'VAGÕES' : mov.tipoTransporte,
+      mov.tipoTransporte === 'VAGAO' ? 'VAGÕES' : rotuloTransporte(mov.tipoTransporte).toLocaleUpperCase('pt-BR'),
       formatarPlaca(mov),
       destinoTransportadora,
     ];

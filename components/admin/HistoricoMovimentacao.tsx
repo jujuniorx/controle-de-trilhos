@@ -2,6 +2,8 @@
 // sem estado: agrupa por dia, mostra quem fez e de qual setor, e traduz códigos internos
 // (status, ações) para o texto que o escritório usa no dia a dia.
 
+import { ROTULO_TRANSPORTE } from '@/lib/domain/transporte';
+
 export interface EventoHistorico {
   id: string;
   acao: string;
@@ -81,7 +83,7 @@ function nomeESetor(usuarioNome: string): { nome: string; setor: Setor | null } 
 }
 
 function valorLegivel(v: string): string {
-  return STATUS_LABEL[v] ?? v;
+  return STATUS_LABEL[v] ?? ROTULO_TRANSPORTE[v] ?? v;
 }
 
 function diaDoEvento(d: Date): string {
