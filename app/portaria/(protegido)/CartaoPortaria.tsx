@@ -1,5 +1,6 @@
 'use client';
 
+import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CampoObservacao, ICONE_CAMINHAO, Secao } from '@/components/portaria/Secao';
@@ -91,7 +92,10 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
     </div>
   );
 
-  const listaOrigens = `origens-carga-${item.id}`;
+  // Origem e destino escolhidos do cadastro de locais (o mesmo nome sempre, sem erro de digitação).
+  const local = (id: 'origem' | 'destino', rotulo: string) => (
+    <CampoLocal id={`${item.id}-${id}`} rotulo={rotulo} locais={origens} value={v[id]} onChange={(x) => set(id)({ target: { value: x } })} disabled={pendente || saiu} />
+  );
 
   const borda = item.estado === 'LIBERADA' ? 'border-2 border-ok' : item.estado === 'CHEGOU' ? 'border-2 border-warn' : '';
 
@@ -130,13 +134,6 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
             enviar(salvarDadosAction);
           }}
         >
-          {origens.length > 0 && (
-            <datalist id={listaOrigens}>
-              {origens.map((o) => (
-                <option key={o} value={o} />
-              ))}
-            </datalist>
-          )}
           {/* Uma ação principal por vez, no topo; o resto é secundário. */}
           {aguardando && (
             <button type="button" className="btn btn-primary h-12 w-full" disabled={pendente} onClick={() => enviar(registrarChegadaAction)}>
@@ -176,8 +173,8 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
           </Secao>
           <Secao titulo="Carga">
             {campo('materialPrevisto', 'Material')}
-            {campo('origem', 'Origem', { lista: origens.length > 0 ? listaOrigens : undefined })}
-            {campo('destino', 'Destino')}
+            {local('origem', 'Origem')}
+            {local('destino', 'Destino')}
           </Secao>
           <div className="grid grid-cols-2 gap-2">
             {campo('capacidadeCarga', 'Limite de carga (t)', { inputMode: 'decimal', maxLength: 6, placeholder: 'ex.: 48 (máx. 200)' })}

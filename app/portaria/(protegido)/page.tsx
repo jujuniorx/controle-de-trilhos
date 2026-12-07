@@ -1,6 +1,6 @@
 import { requirePortaria } from '@/lib/services/requirePortaria';
 import { listarPortaria } from '@/lib/services/portaria';
-import { listarOrigensUsadas } from '@/lib/services/origensUsadas';
+import { listarLocais } from '@/lib/services/locais';
 import { AtualizarAuto } from '@/components/AtualizarAuto';
 import { EstadoVazio } from '@/components/ui/EstadoVazio';
 import { ContadorAnimado } from '@/components/ui/ContadorAnimado';
@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function PortariaPage() {
   const { nome } = await requirePortaria();
-  const [itens, origens] = await Promise.all([listarPortaria(), listarOrigensUsadas()]);
+  const [itens, origens] = await Promise.all([listarPortaria(), listarLocais()]);
   // Dentro de cada seção, quem chegou primeiro aparece primeiro (igual ao Pátio). Já saíram: a saída mais recente primeiro.
   const chegada = (c: (typeof itens)[number]) => (c.chegadaPortariaEm ?? c.createdAt).getTime();
   const doEstado = (e: (typeof itens)[number]['estado']) => itens.filter((i) => i.estado === e).sort((a, b) => chegada(a) - chegada(b));

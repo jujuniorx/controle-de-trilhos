@@ -904,3 +904,17 @@ model VendaDiretaGeracao {
   @@index([data])
   @@index([data, turma])
 }
+
+// Cadastro de locais (cidades de origem e destino), com a grafia certa. A Portaria e o Pátio escolhem daqui; um local
+// novo digitado é gravado e fica "revisar" para o escritório conferir (juntar num existente ou aprovar).
+model Local {
+  id        String   @id @default(cuid())
+  nome      String   @unique
+  // chaveBusca(nome): sem acento, pontuação e sigla do estado. Duas grafias da mesma cidade têm a mesma chave.
+  chave     String   @unique
+  revisar   Boolean  @default(false)
+  // Local cadastrado mais parecido, quando o novo parece erro de digitação.
+  sugestao  String?
+  criadoPor String?
+  criadoEm  DateTime @default(now())
+}

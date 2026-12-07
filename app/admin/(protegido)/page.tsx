@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { contarLocaisParaRevisar } from '@/lib/services/locais';
 import type { ReactNode } from 'react';
 import { listarPendentesConferencia } from '@/lib/services/movimentacao';
 import { listarAguardandoChegada } from '@/lib/services/remetido';
@@ -26,6 +27,7 @@ const SECOES: Secao[] = [
   { href: '/admin/usina', nome: 'Usina', descricao: 'Lançamentos da usina' },
   { href: '/admin/vagoes', nome: 'Vagões', descricao: 'B.O. do trilheiro e vagões recebidos' },
   { href: '/admin/estoque', nome: 'Estoque', descricao: 'Itens e saldos' },
+  { href: '/admin/locais', nome: 'Locais', descricao: 'Cidades de origem e destino, e as digitadas para revisar' },
   { href: '/admin/usuarios', nome: 'Usuários', descricao: 'Contas e senhas' },
   { href: '/admin/lixeira', nome: 'Lixeira', descricao: 'Itens excluídos' },
 ];
@@ -63,7 +65,7 @@ export default async function AdminInicioPage() {
   const { nome } = await requireAdmin();
   const primeiroNome = nome.trim().split(' ')[0] ?? nome;
   const hoje = new Date(`${hojeSP()}T00:00:00Z`);
-  const [movimentacoes, aguardandoChegada, dia] = await Promise.all([listarPendentesConferencia(), listarAguardandoChegada(), buscarDia(hoje)]);
+  const [movimentacoes, aguardandoChegada, dia, locaisRevisar] = await Promise.all([listarPendentesConferencia(), listarAguardandoChegada(), buscarDia(hoje), contarLocaisParaRevisar()]);
 
   const linhas = dia?.linhas ?? [];
   const horas = new Set(horasDoDia(hoje));
@@ -137,7 +139,7 @@ export default async function AdminInicioPage() {
         <h2 id="inicio-secoes" className="section-title">Seções</h2>
         <div className="inicio-grade">
           {SECOES.map((s) => (
-            <Cartao key={s.href} secao={s} selo={s.href === '/admin/pendencias' ? movimentacoes.length : undefined} />
+            <Cartao key={s.href} secao={s} selo={s.href === '/admin/pendencias' ? movimentacoes.length : s.href === '/admin/locais' ? locaisRevisar : undefined} />
           ))}
         </div>
       </section>

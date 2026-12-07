@@ -1,5 +1,6 @@
 'use client';
 
+import { CampoLocal } from '@/components/ui/CampoLocal';
 import { ProgressoEtapas } from '@/components/ui/ProgressoEtapas';
 import { IconeAlerta } from '@/components/icones/Icones';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -212,9 +213,12 @@ const NOME_ETAPA = ['Caminhão', 'Materiais', 'Medidas', 'Conferir'];
 export function RecebimentoWizard({
   fatoresCadastrados,
   chegada = null,
+  locais = [],
 }: {
   fatoresCadastrados: Partial<Record<string, number>>;
   chegada?: ChegadaPrefill | null;
+  /** Cidades do cadastro de locais, para a origem. */
+  locais?: string[];
 }) {
   const [clientId, setClientId] = useState(novoUuid);
   const [confirmadoId, setConfirmadoId] = useState<string | null>(null);
@@ -605,9 +609,7 @@ export function RecebimentoWizard({
             {errosDados.numeroDocumento && <p className="erro-campo" role="alert"><IconeAlerta size={18} aria-hidden="true" />{errosDados.numeroDocumento}</p>}
           </div>
           <div className="field">
-            <label htmlFor="f-origem">Origem *</label>
-            <input id="f-origem"
-              aria-invalid={Boolean(errosDados.origem)} className="h-12 uppercase" placeholder="Ex.: EVANGELISTA-SP" autoComplete="off" value={dados.origem} onChange={(e) => setDados({ ...dados, origem: e.target.value.toLocaleUpperCase('pt-BR') })} />
+            <CampoLocal id="f-origem" rotulo="Origem" required locais={locais} value={dados.origem} onChange={(x) => setDados({ ...dados, origem: x.toLocaleUpperCase('pt-BR') })} />
             {errosDados.origem && <p className="erro-campo" role="alert"><IconeAlerta size={18} aria-hidden="true" />{errosDados.origem}</p>}
           </div>
           <p className="text-sm text-ink-dim">Transporte: Caminhão (único suportado nesta etapa)</p>

@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { listarLocais } from '@/lib/services/locais';
 import { buscarRemetidoDetalhe } from '@/lib/services/remetido';
 import { normalizarLocal } from '@/lib/domain/local';
 import { dadosPortariaDoRemetido } from '@/lib/services/portaria';
@@ -17,7 +18,7 @@ export default async function ConfirmarRemetidoPage({ params }: { params: Promis
   const remetido = await buscarRemetidoDetalhe(id);
   if (!remetido) notFound();
   if (remetido.status !== 'AGUARDANDO_CHEGADA') redirect('/patio/remetidos');
-  const portaria = await dadosPortariaDoRemetido(id);
+  const [portaria, locais] = await Promise.all([dadosPortariaDoRemetido(id), listarLocais()]);
 
   return (
     <main className="mx-auto max-w-md lg:max-w-none p-4">
@@ -46,6 +47,7 @@ export default async function ConfirmarRemetidoPage({ params }: { params: Promis
         modo="confirmar"
         movimentacaoId={remetido.id}
         numeroDocumentoPreCadastrado={remetido.numeroDocumento}
+        locais={locais}
         dadosPortaria={{
           placaCavalo: portaria?.placaCavalo ?? '',
           placaCarreta: portaria?.placaCarreta ?? '',

@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db';
+import { localParaGravar } from '@/lib/services/locais';
 import { ErroRegraNegocio } from '@/lib/services/errors';
 import type { UsuarioAdmin } from '@/lib/services/conferencia';
 import type { EditarDadosRecebimentoInput } from '@/lib/validation/recebimentoEdicao';
@@ -35,6 +36,8 @@ export async function editarDadosRecebimento(
 ): Promise<{ alterados: CampoEditavel[] }> {
   const mov = await prisma.movimentacao.findUnique({ where: { id: movimentacaoId } });
   if (!mov || mov.tipo !== 'RECEBIMENTO') throw new ErroRegraNegocio('Recebimento não encontrado.');
+  // Origem de caminhão passa pelo cadastro de locais (vagão usa ZSO/LSE e fica como está).
+  if (mov.tipoTransporte !== 'VAGAO' && input.origem) input = { ...input, origem: await localParaGravar(input.origem, usuario.nome) };
 
   const alteracoes = CAMPOS_EDITAVEIS.flatMap((campo) => {
     const antigo = paraTexto(campo, mov[campo]);

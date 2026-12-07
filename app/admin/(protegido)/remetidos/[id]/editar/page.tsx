@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { listarLocais } from '@/lib/services/locais';
 import { notFound, redirect } from 'next/navigation';
 import { buscarRemetidoDetalhe } from '@/lib/services/remetido';
 import { requireAdmin } from '@/lib/services/requireAdmin';
@@ -20,7 +21,7 @@ function marcaDoFabricante(fabricante: string | null): { marca: 'NIPPON' | 'EVRA
 export default async function EditarRemetidoPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
-  const mov = await buscarRemetidoDetalhe(id);
+  const [mov, locais] = await Promise.all([buscarRemetidoDetalhe(id), listarLocais()]);
   if (!mov) notFound();
   // Sem grupos/medições ainda (o Pátio não confirmou) — não há o que editar
   // nesta tela; os painéis de completar Tipo/NF na própria página de detalhe
@@ -71,7 +72,7 @@ export default async function EditarRemetidoPage({ params }: { params: Promise<{
         </Link>
         <h1 className="mt-1 font-condensed text-xl font-bold uppercase tracking-wide text-ink">Editar remetido</h1>
       </div>
-      <RemetidoWizard modo="editar" movimentacaoId={id} valoresIniciais={valoresIniciais} />
+      <RemetidoWizard modo="editar" movimentacaoId={id} valoresIniciais={valoresIniciais} locais={locais} />
     </main>
   );
 }

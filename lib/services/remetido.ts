@@ -1,9 +1,9 @@
 import type { Prisma } from '@prisma/client';
+import { localParaGravar } from '@/lib/services/locais';
 import { prisma, type ClienteTransacao } from '@/lib/db';
 import { calcularMetros, calcularPesoEstimado } from '@/lib/services/calculo';
 import { registrarHistorico } from '@/lib/services/historico';
 import { arredondar3 } from '@/lib/domain/regras';
-import { normalizarLocal } from '@/lib/domain/local';
 import { ErroRegraNegocio } from '@/lib/services/errors';
 import { MARCA_LABEL } from '@/lib/validation/recebimento';
 import { PESO_MAX_GRUPO_T, MSG_PESO_UNIDADE, PERFIL_TOCO } from '@/lib/validation/remetido';
@@ -33,6 +33,7 @@ export async function criarPreCadastroRemetido(
   });
   if (existente) return existente;
 
+  const destino = await localParaGravar(input.destino, origem);
   const movimentacao = await prisma.movimentacao.create({
     data: {
       clientId,
@@ -40,7 +41,7 @@ export async function criarPreCadastroRemetido(
       tipoDocumento: 'NF',
       numeroDocumento: input.numeroDocumento ?? null,
       tipoTransporte: 'CAMINHAO',
-      destino: normalizarLocal(input.destino),
+      destino,
       reservaPedido: input.reservaPedido ?? null,
       status: 'AGUARDANDO_CHEGADA',
       remetidoDetalhe: { create: { tipoRemetido: input.tipoRemetido ?? null } },
@@ -177,6 +178,7 @@ export async function criarRemetidoDireto(
   clientId: string,
   input: LancamentoDiretoRemetidoInput,
 ): Promise<MovimentacaoRemetidoComGrupos> {
+  const destino = await localParaGravar(input.destino, 'Pátio');
   const movimentacao = await prisma.$transaction(async (tx) => {
     const mov = await tx.movimentacao.create({
       data: {
@@ -185,7 +187,7 @@ export async function criarRemetidoDireto(
         tipoDocumento: 'NF',
         numeroDocumento: input.dados.numeroDocumento ?? null,
         tipoTransporte: 'CAMINHAO',
-        destino: normalizarLocal(input.destino),
+        destino,
         reservaPedido: input.reservaPedido ?? null,
         status: 'PENDENTE_CONFERENCIA',
         dataMovimentacao: new Date(`${input.dados.data}T00:00:00`),
@@ -435,6 +437,7 @@ export async function atualizarRemetido(
   }
 
   const reabrindo = existente.status === 'CONFERIDO';
+  const destino = await localParaGravar(input.destino, usuario.nome);
 
   const movimentacao = await prisma.$transaction(async (tx) => {
     // Grupos/medições são recriados do zero a cada edição (mesmo padrão dos
@@ -455,7 +458,7 @@ export async function atualizarRemetido(
       where: { id: movimentacaoId },
       data: {
         reservaPedido: input.reservaPedido ?? null,
-        destino: normalizarLocal(input.destino),
+        destino,
         numeroDocumento: input.dados.numeroDocumento ?? existente.numeroDocumento,
         dataMovimentacao: new Date(`${input.dados.data}T00:00:00`),
         placaCavalo: input.dados.placaCavalo ?? null,

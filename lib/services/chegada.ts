@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db';
+import { localParaGravar } from '@/lib/services/locais';
 import { ErroRegraNegocio } from '@/lib/services/errors';
 import { enviarAvisoPush } from '@/lib/services/push';
 import { motivoNaoPodeConfirmarSaidaChegada } from '@/lib/domain/portaria';
@@ -26,9 +27,10 @@ async function proximaOrdemDoDia(dia: string): Promise<number> {
   return (maior._max.ordemDia ?? 0) + 1;
 }
 
-function paraBanco(d: DadosChegada) {
+/** Origem e destino passam pelo cadastro de locais: a mesma cidade fica com a grafia certa; uma nova vai para revisão. */
+async function paraBanco(d: DadosChegada, quem: string | null) {
   return {
-    origem: d.origem ? normalizarLocal(d.origem) : null,
+    origem: d.origem ? (await localParaGravar(d.origem, quem)) || null : null,
     materialPrevisto: d.materialPrevisto ?? null,
     observacao: d.observacao ?? null,
     transportadora: d.transportadora ?? null,
@@ -40,7 +42,7 @@ function paraBanco(d: DadosChegada) {
     capacidadeCarga: d.capacidadeCarga ?? null,
     comprimentoCarreta: d.comprimentoCarreta ?? null,
     cargaDescarga: d.cargaDescarga ?? false,
-    destinoCarga: d.cargaDescarga && d.destinoCarga ? normalizarLocal(d.destinoCarga) || null : null,
+    destinoCarga: d.cargaDescarga && d.destinoCarga ? (await localParaGravar(d.destinoCarga, quem)) || null : null,
   };
 }
 
@@ -101,7 +103,7 @@ export type ItemChegada = Awaited<ReturnType<typeof listarChegadasPortaria>>[num
 
 export async function salvarDadosChegada(id: string, dados: DadosChegada): Promise<void> {
   await carregarAberta(id);
-  await prisma.chegadaCaminhao.update({ where: { id }, data: paraBanco(dados) });
+  await prisma.chegadaCaminhao.update({ where: { id }, data: await paraBanco(dados, 'Portaria') });
 }
 
 export async function liberarChegada(id: string, dados: DadosChegada, atorNome: string): Promise<void> {
@@ -114,7 +116,7 @@ export async function liberarChegada(id: string, dados: DadosChegada, atorNome: 
   const ordemDia = await proximaOrdemDoDia(dia);
   const r = await prisma.chegadaCaminhao.updateMany({
     where: { id, liberadaEm: null, canceladaEm: null, movimentacaoId: null },
-    data: { ...paraBanco(dados), liberadaEm: new Date(), liberadaPor: atorNome, ordemDia, ordemData: dia },
+    data: { ...(await paraBanco(dados, atorNome)), liberadaEm: new Date(), liberadaPor: atorNome, ordemDia, ordemData: dia },
   });
   if (r.count === 0) throw new ErroRegraNegocio('Não foi possível liberar: a chegada mudou de situação. Atualize a tela.');
 

@@ -1,4 +1,5 @@
 import { excluirMovimentacao } from '@/lib/services/excluirMovimentacao';
+import { localParaGravar } from '@/lib/services/locais';
 import { prisma } from '@/lib/db';
 import { ErroRegraNegocio } from '@/lib/services/errors';
 import { registrarHistorico } from '@/lib/services/historico';
@@ -84,10 +85,11 @@ async function carregarRemetido(id: string) {
 }
 
 /** O campo em branco limpa o valor salvo (null); só a Portaria mexe nestes campos. */
-function paraBanco(d: DadosPortaria) {
+async function paraBanco(d: DadosPortaria, quem: string | null) {
   return {
-    origem: d.origem ? normalizarLocal(d.origem) : null,
-    destino: d.destino ? normalizarLocal(d.destino) : null,
+    // Origem e destino passam pelo cadastro de locais: grafia certa, ou revisão do escritório quando é novo.
+    origem: d.origem ? (await localParaGravar(d.origem, quem)) || null : null,
+    destino: d.destino ? (await localParaGravar(d.destino, quem)) || null : null,
     materialPrevisto: d.materialPrevisto ?? null,
     observacaoPortaria: d.observacao ?? null,
     transportadora: d.transportadora ?? null,
@@ -104,7 +106,7 @@ function paraBanco(d: DadosPortaria) {
 export async function salvarDadosPortaria(id: string, dados: DadosPortaria, atorNome: string, atorId?: string): Promise<void> {
   const mov = await carregarRemetido(id);
   if (mov.saidaPortariaEm) throw new ErroRegraNegocio('Esta carreta já saiu.');
-  await prisma.movimentacao.update({ where: { id }, data: paraBanco(dados) });
+  await prisma.movimentacao.update({ where: { id }, data: await paraBanco(dados, atorNome) });
   await registrarHistorico({ movimentacaoId: id, usuarioId: atorId, usuarioNome: `${atorNome} (portaria)`, acao: 'PORTARIA_DADOS' });
 }
 
@@ -121,7 +123,7 @@ export async function registrarChegadaCarreta(id: string, dados: DadosPortaria, 
   const ordemDia = (maior._max.ordemDia ?? 0) + 1;
   const r = await prisma.movimentacao.updateMany({
     where: { id, chegadaPortariaEm: null, carretaLiberadaEm: null, saidaPortariaEm: null },
-    data: { ...paraBanco(dados), chegadaPortariaEm: new Date(), chegadaPortariaPor: atorNome, ordemDia, ordemData: dia },
+    data: { ...(await paraBanco(dados, atorNome)), chegadaPortariaEm: new Date(), chegadaPortariaPor: atorNome, ordemDia, ordemData: dia },
   });
   if (r.count === 0) throw new ErroRegraNegocio('Não foi possível registrar: a situação mudou. Atualize a tela.');
 
@@ -309,8 +311,8 @@ export async function criarEnvioPelaPortaria(
       tipoDocumento: 'NF',
       tipoTransporte: 'CAMINHAO',
       status: 'AGUARDANDO_CHEGADA',
-      ...paraBanco(dados),
-      destino: normalizarLocal(dados.destino),
+      ...(await paraBanco(dados, atorNome)),
+      destino: await localParaGravar(dados.destino, atorNome),
       dataMovimentacao: new Date(`${agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })}T00:00:00`),
       chegadaPortariaEm: agora,
       chegadaPortariaPor: atorNome,

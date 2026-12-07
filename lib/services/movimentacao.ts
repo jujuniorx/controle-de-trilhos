@@ -1,14 +1,13 @@
 import { enviarAvisoPush } from '@/lib/services/push';
+import { localParaGravar } from '@/lib/services/locais';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
-import { normalizarLocal } from '@/lib/domain/local';
 import { calcularMetros, calcularPeso, calcularPesoEstimado } from '@/lib/services/calculo';
 import { arredondar3 } from '@/lib/domain/regras';
 import { registrarHistorico } from '@/lib/services/historico';
 import { randomUUID } from 'node:crypto';
 import { MARCA_LABEL, type RecebimentoCaminhaoInput } from '@/lib/validation/recebimento';
 import { METROS_BARRA_VAGAO, type ChegadaVagaoInput, type ChecklistVagaoInput } from '@/lib/validation/vagao';
-import { origemDoChecklist } from '@/lib/domain/checklistVagao';
 
 /** Deriva o texto gravado em Grupo.fabricante a partir da marca fechada (ou do texto livre quando "OUTROS"). */
 function resolverFabricante(
@@ -102,6 +101,8 @@ export async function criarRecebimentoCaminhao(input: RecebimentoCaminhaoInput) 
   if (existente) return existente;
 
   const gruposParaCriar = await prepararGrupos(input);
+  // A origem passa pelo cadastro de locais antes da transação (grafia certa, ou revisão quando é cidade nova).
+  const origem = await localParaGravar(input.dados.origem, input.dados.responsavelPatio);
 
   const movimentacao = await prisma.$transaction(async (tx) => {
     const mov = await tx.movimentacao.create({
@@ -115,7 +116,7 @@ export async function criarRecebimentoCaminhao(input: RecebimentoCaminhaoInput) 
         placaCarreta: input.dados.placaCarreta ?? null,
         placaCarreta2: input.dados.placaCarreta2 ?? null,
         transportadora: input.dados.transportadora ?? null,
-        origem: normalizarLocal(input.dados.origem),
+        origem,
         responsavelPatio: input.dados.responsavelPatio,
         equipeGeracao: null,
         observacao: input.dados.observacao ?? null,
@@ -299,7 +300,8 @@ export async function criarChecklistVagao(input: ChecklistVagaoInput): Promise<{
         tipoDocumento: 'NF',
         numeroDocumento: input.numeroDocumento ?? null,
         tipoTransporte: 'VAGAO',
-        origem: origemDoChecklist(input.origem, input.cargas.length),
+        // Só o local (ZSO ou LSE): cargas e vagões já estão nos grupos e na folha do checklist.
+        origem: input.origem,
         responsavelPatio: input.responsavelPatio,
         observacao: input.observacao ?? null,
         dataMovimentacao: new Date(`${input.data}T00:00:00`),

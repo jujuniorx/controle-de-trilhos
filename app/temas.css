@@ -1134,3 +1134,25 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .escala-auto p { flex: 1 1 320px; font-size: .9rem; color: var(--t2); }
 .escala-auto strong { color: var(--t1); }
 .escala-celula[data-sugerida="true"] button { outline: 2px dotted var(--t2); outline-offset: -3px; }
+
+/* Campo de cidade com o cadastro de locais: lista do que combina e aviso de "Quis dizer". */
+.local-campo { position: relative; }
+.local-opcoes {
+  position: absolute; z-index: 30; top: calc(100% - 2px); left: 0; right: 0; max-height: 260px; overflow-y: auto;
+  margin: 4px 0 0; padding: 4px; list-style: none; border: 1px solid var(--ln2); border-radius: 12px;
+  background: var(--surface); box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+}
+.local-opcoes button {
+  display: block; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 8px; text-align: left;
+  font-weight: 600; text-transform: uppercase; color: var(--t1);
+}
+.local-opcoes button:hover, .local-opcoes button:focus-visible, .local-opcoes [aria-selected="true"] button { background: var(--ln2); }
+.local-aviso { font-size: .85rem; color: var(--t2); }
+.local-aviso b { color: var(--t1); }
+.local-usar { margin-left: 4px; padding: 6px 10px; min-height: 36px; border: 1px solid var(--ln2); border-radius: 8px; font-weight: 700; color: var(--t1); }
+.local-revisar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--ln2); }
+.local-revisar:first-of-type { border-top: 0; }
+.local-revisar-acoes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.local-lista { display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.local-lista summary { display: flex; justify-content: space-between; gap: 8px; min-height: 44px; align-items: center; padding: 0 10px; border-radius: 10px; cursor: pointer; }
+.local-lista summary:hover { background: var(--ln2); }

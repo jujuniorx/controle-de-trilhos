@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { listarLocais } from '@/lib/services/locais';
 import { listarFatoresCadastrados } from '@/lib/services/calculo';
 import { buscarChegadaLiberada } from '@/lib/services/chegada';
 import { RecebimentoWizard } from './RecebimentoWizard';
@@ -12,10 +13,11 @@ export default async function NovoRecebimentoPage({
   const chegadaId = typeof parametro === 'string' ? parametro : null;
   // Sem uma carreta registrada pela Portaria, não há descarga para lançar.
   if (!chegadaId) redirect('/patio');
-  const [fatores, chegada] = await Promise.all([
+  const [fatores, chegada, locais] = await Promise.all([
     listarFatoresCadastrados(),
     // Só pré-preenche se a Portaria já liberou e o caminhão ainda não foi descarregado.
     buscarChegadaLiberada(chegadaId).catch(() => null),
+    listarLocais(),
   ]);
   if (!chegada) redirect('/patio');
   return (
@@ -26,7 +28,7 @@ export default async function NovoRecebimentoPage({
           <p className="whitespace-pre-wrap text-sm text-ink">{chegada.observacao}</p>
         </aside>
       )}
-      <RecebimentoWizard fatoresCadastrados={fatores} chegada={chegada} />
+      <RecebimentoWizard fatoresCadastrados={fatores} chegada={chegada} locais={locais} />
     </>
   );
 }

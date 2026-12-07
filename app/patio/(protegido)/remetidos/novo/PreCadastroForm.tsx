@@ -1,5 +1,6 @@
 'use client';
 
+import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { preCadastroSyncSchema, TIPOS_REMETIDO } from '@/lib/validation/remetido';
@@ -18,7 +19,7 @@ const TIPO_REMETIDO_LABEL: Record<(typeof TIPOS_REMETIDO)[number], string> = {
 // sozinho quando a conexão voltar (IndicadorSincronizacao).
 const ESPERA_ENVIO_MS = 4000;
 
-export function PreCadastroForm() {
+export function PreCadastroForm({ locais = [] }: { locais?: string[] }) {
   const router = useRouter();
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -77,10 +78,7 @@ export function PreCadastroForm() {
         </select>
       </div>
 
-      <div className="field">
-        <label htmlFor="destino">Destino *</label>
-        <input id="destino" name="destino" required autoComplete="off" placeholder="Ex.: EVANGELISTA-SP" className="h-12 uppercase" />
-      </div>
+      <CampoLocal id="destino" name="destino" rotulo="Destino" required locais={locais} />
 
       <div className="field">
         <label htmlFor="numeroDocumento">Nota fiscal (se já souber)</label>

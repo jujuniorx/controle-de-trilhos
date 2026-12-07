@@ -1,5 +1,6 @@
 'use client';
 
+import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconeAlerta } from '@/components/icones/Icones';
@@ -156,7 +157,7 @@ export interface ValoresIniciaisEdicao {
   grupos: GrupoLocal[];
 }
 
-type Props =
+type Props = (
   | { modo: 'novo' }
   | {
       modo: 'confirmar';
@@ -165,7 +166,11 @@ type Props =
       /** O que a Portaria já preencheu: entra nos campos vazios (nunca sobrescreve o que o Pátio digitou). */
       dadosPortaria?: { placaCavalo: string; placaCarreta: string; transportadora: string };
     }
-  | { modo: 'editar'; movimentacaoId: string; valoresIniciais: ValoresIniciaisEdicao };
+  | { modo: 'editar'; movimentacaoId: string; valoresIniciais: ValoresIniciaisEdicao }
+) & {
+  /** Cidades do cadastro de locais, para o destino. */
+  locais?: string[];
+};
 
 // Rascunho do modo "confirmar": o Pátio vai medindo os trilhos ANTES da carreta
 // chegar e pode fechar o app a qualquer momento. Fica no IndexedDB (lib/offline/db).
@@ -520,8 +525,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
             </div>
           )}
           <div className="field">
-            <label htmlFor="f-destino">Destino *</label>
-            <input id="f-destino" className="h-11 uppercase" value={identificacao.destino} onChange={(e) => setIdentificacao({ ...identificacao, destino: e.target.value })} />
+            <CampoLocal id="f-destino" rotulo="Destino" required className="h-11" locais={props.locais ?? []} value={identificacao.destino} onChange={(x) => setIdentificacao({ ...identificacao, destino: x })} />
             {errosIdentificacao.destino && <p className="erro-campo" role="alert"><IconeAlerta size={18} aria-hidden="true" />{errosIdentificacao.destino}</p>}
           </div>
         </section>

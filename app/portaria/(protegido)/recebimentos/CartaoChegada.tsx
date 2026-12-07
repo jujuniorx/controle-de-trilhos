@@ -1,5 +1,6 @@
 'use client';
 
+import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CampoObservacao, Secao } from '@/components/portaria/Secao';
@@ -109,7 +110,6 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
       }
     });
   }
-  const listaOrigens = `origens-descarga-${item.id}`;
   const quem = [item.transportadora, item.motoristaNome].filter(Boolean).join(' · ');
 
   const borda = item.estado === 'RECEBIDA' ? 'border-2 border-ok' : item.estado === 'LIBERADA' ? 'border-2 border-warn' : '';
@@ -165,13 +165,6 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
             enviar(salvarChegadaAction);
           }}
         >
-          {origens.length > 0 && (
-            <datalist id={listaOrigens}>
-              {origens.map((o) => (
-                <option key={o} value={o} />
-              ))}
-            </datalist>
-          )}
           {/* Uma ação principal por vez, no topo. */}
           {rascunho && (
             <button type="button" className="btn btn-primary h-12 w-full" disabled={pendente} onClick={() => enviar((id, dados) => registrarChegadaAction(id, { ...(dados as object), tambemCarrega, destinoCarga }))}>
@@ -204,7 +197,7 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
           </Secao>
           <Secao titulo="Carga">
             {campo('materialPrevisto', 'Material')}
-            {campo('origem', 'Origem', { lista: origens.length > 0 ? listaOrigens : undefined })}
+            <CampoLocal id={`${item.id}-origem`} rotulo="Origem" locais={origens} value={v.origem} onChange={(x) => setV((a) => ({ ...a, origem: x }))} disabled={pendente || bloqueado} />
           </Secao>
           <div className="grid grid-cols-2 gap-2">
             {campo('capacidadeCarga', 'Limite de carga (t)', { inputMode: 'decimal', maxLength: 6, placeholder: 'ex.: 48 (máx. 200)' })}
@@ -215,9 +208,8 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
             <span><b>Carga e descarga</b>: este caminhão também vai carregar depois de descarregar</span>
           </label>
           {cargaDescarga && (
-            <div className="field">
-              <label htmlFor={`${item.id}-destino-carga`}>Carregar para (destino) *</label>
-              <input id={`${item.id}-destino-carga`} value={destinoCarga} onChange={(e) => setDestinoCarga(e.target.value)} className="h-12" maxLength={120} autoComplete="off" disabled={pendente || saiu || descarregado} placeholder="Para onde vai o carregamento" />
+            <div>
+              <CampoLocal id={`${item.id}-destino-carga`} rotulo="Carregar para (destino)" required locais={origens} value={destinoCarga} onChange={setDestinoCarga} disabled={pendente || saiu || descarregado} placeholder="Para onde vai o carregamento" />
               <p className="text-xs text-ink-muted">Obrigatório quando a caixa estiver marcada. Aparece na aba Carga.</p>
             </div>
           )}
@@ -230,9 +222,8 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
                 Também vai carregar depois de descarregar
               </label>
               {tambemCarrega && (
-                <div className="field">
-                  <label htmlFor={`${item.id}-destino-carga-2`}>Destino da carga *</label>
-                  <input id={`${item.id}-destino-carga-2`} className="h-12" value={destinoCarga} onChange={(e) => setDestinoCarga(e.target.value)} disabled={pendente} placeholder="Para onde vai o carregamento" />
+                <div>
+                  <CampoLocal id={`${item.id}-destino-carga-2`} rotulo="Destino da carga" required locais={origens} value={destinoCarga} onChange={setDestinoCarga} disabled={pendente} placeholder="Para onde vai o carregamento" />
                   <p className="text-xs text-ink-muted">Aparece na aba Carga. O Pátio confirma o carregamento depois.</p>
                 </div>
               )}

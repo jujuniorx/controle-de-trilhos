@@ -7,7 +7,7 @@ import { PreCadastroForm } from './PreCadastroForm';
 type Modo = 'aguardando' | 'agora';
 
 /** Novo remetido: ou só deixa "aguardando chegada", ou lança agora (caminhão já carregado). */
-export function NovoRemetido() {
+export function NovoRemetido({ locais = [] }: { locais?: string[] }) {
   const [modo, setModo] = useState<Modo>('aguardando');
 
   return (
@@ -32,11 +32,11 @@ export function NovoRemetido() {
       </div>
 
       {modo === 'aguardando' ? (
-        <PreCadastroForm />
+        <PreCadastroForm locais={locais} />
       ) : (
         <>
           <p className="mt-4 text-sm text-ink-muted">Caminhão já carregado: lance os materiais e as medições agora.</p>
-          <RemetidoWizard modo="novo" />
+          <RemetidoWizard modo="novo" locais={locais} />
         </>
       )}
     </>

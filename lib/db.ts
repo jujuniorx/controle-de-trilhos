@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { corrigirTexto } from '@/lib/domain/ortografia';
 
 /**
  * Banco remoto (Neon) "dorme" quando fica parado: a primeira consulta depois disso às vezes falha
@@ -19,6 +20,33 @@ const OPERACOES_DE_LEITURA = new Set([
 ]);
 const ESPERAS_MS = [400, 1200];
 
+/**
+ * Campos de texto livre (observações): ao gravar, as palavras escritas sem acento de uma lista fechada são corrigidas
+ * ("MAQUINA" vira "MÁQUINA", "CWO1" vira "CW01"). Vale para qualquer tela que salve uma observação.
+ */
+const CAMPOS_TEXTO_LIVRE = ['observacao', 'observacaoPortaria', 'texto', 'materialPrevisto', 'justificativaCorte', 'detalhamento'];
+const OPERACOES_DE_ESCRITA = new Set(['create', 'createMany', 'createManyAndReturn', 'update', 'updateMany', 'updateManyAndReturn', 'upsert']);
+
+function corrigirDados(dados: unknown): void {
+  if (Array.isArray(dados)) {
+    for (const d of dados) corrigirDados(d);
+    return;
+  }
+  if (!dados || typeof dados !== 'object') return;
+  const d = dados as Record<string, unknown>;
+  for (const campo of CAMPOS_TEXTO_LIVRE) {
+    if (typeof d[campo] === 'string') d[campo] = corrigirTexto(d[campo] as string);
+  }
+}
+
+function corrigirTextosLivres(operation: string, args: unknown): void {
+  if (!OPERACOES_DE_ESCRITA.has(operation) || !args || typeof args !== 'object') return;
+  const a = args as { data?: unknown; create?: unknown; update?: unknown };
+  corrigirDados(a.data);
+  corrigirDados(a.create);
+  corrigirDados(a.update);
+}
+
 export function erroTransitorioDeBanco(erro: unknown): boolean {
   if (erro instanceof Prisma.PrismaClientInitializationError) return true;
   if (erro instanceof Prisma.PrismaClientKnownRequestError && CODIGOS_TRANSITORIOS.has(erro.code)) return true;
@@ -38,7 +66,10 @@ function criarCliente() {
     query: {
       $allModels: {
         async $allOperations({ operation, args, query }) {
-          if (!OPERACOES_DE_LEITURA.has(operation)) return query(args);
+          if (!OPERACOES_DE_LEITURA.has(operation)) {
+            corrigirTextosLivres(operation, args);
+            return query(args);
+          }
           for (let tentativa = 0; ; tentativa++) {
             try {
               return await query(args);

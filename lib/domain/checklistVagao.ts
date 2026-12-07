@@ -21,12 +21,6 @@ export function formatarCodigoVagao(texto: string): string {
   return dv ? `${serie}-${numero}-${dv}` : `${serie}-${numero}`;
 }
 
-/** Texto da origem do recebimento do checklist: "ZSO · 6 cargas · 12 vagões". */
-export function origemDoChecklist(origem: string, cargas: number): string {
-  const vagoes = cargas * 2;
-  return `${origem} · ${cargas} ${cargas === 1 ? 'carga' : 'cargas'} · ${vagoes} vagões`;
-}
-
 export interface CargaDoRecebimento<G> {
   numero: number;
   vagoes: string[];

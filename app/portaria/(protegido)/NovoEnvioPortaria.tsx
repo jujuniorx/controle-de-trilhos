@@ -1,5 +1,6 @@
 'use client';
 
+import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { novoEnvioPortariaAction } from './actions';
@@ -33,7 +34,6 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
   const [pendente, iniciar] = useTransition();
   const [erro, setErro] = useState('');
   const [valores, setValores] = useState<Campos>(VAZIO);
-  const lista = 'origens-novo-envio';
 
   function mudar(nome: keyof Campos, bruto: string) {
     let valor = bruto;
@@ -43,7 +43,7 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
     setValores((atual) => ({ ...atual, [nome]: valor }));
   }
 
-  function campo(nome: keyof Campos, rotulo: string, opcoes: { obrigatorio?: boolean; numerico?: boolean; placeholder?: string; maxLength?: number; lista?: boolean } = {}) {
+  function campo(nome: keyof Campos, rotulo: string, opcoes: { obrigatorio?: boolean; numerico?: boolean; placeholder?: string; maxLength?: number } = {}) {
     return (
       <label className="block text-sm">
         <span className="mb-1 block font-semibold">
@@ -58,7 +58,6 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
           maxLength={opcoes.maxLength ?? 120}
           autoCapitalize={PLACAS.has(nome) ? 'characters' : undefined}
           autoComplete="off"
-          list={opcoes.lista ? lista : undefined}
           onChange={(e) => mudar(nome, e.target.value)}
         />
       </label>
@@ -94,13 +93,6 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
 
   return (
     <div className="card space-y-3">
-      {origens.length > 0 && (
-        <datalist id={lista}>
-          {origens.map((o) => (
-            <option key={o} value={o} />
-          ))}
-        </datalist>
-      )}
       <p className="font-semibold">Carreta que chegou sem aviso</p>
       <p className="text-sm text-ink-muted">Destino e uma placa são obrigatórios. O Pátio recebe o aviso na hora.</p>
       <div className="space-y-2 rounded-xl border-2 border-primary/40 bg-primary/5 p-3">
@@ -108,8 +100,9 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
         <p className="text-xs text-ink-muted">Digite só o telefone. Se o motorista já veio antes, os dados dele e do caminhão aparecem para você escolher.</p>
         <BuscaMotorista telefone={valores.motoristaTelefone} desabilitado={pendente} aoEscolher={(d) => setValores((a) => ({ ...a, ...d }))} />
       </div>
-      {campo('destino', 'Carregar para (destino)', { obrigatorio: true })}
-      {campo('origem', 'Local (de onde sai)', { lista: true })}
+      {/* Cidades do cadastro de locais: sempre o mesmo nome, sem erro de digitação. */}
+      <CampoLocal id="novo-envio-destino" rotulo="Carregar para (destino)" required className="h-11 w-full" locais={origens} value={valores.destino} onChange={(x) => mudar('destino', x)} disabled={pendente} />
+      <CampoLocal id="novo-envio-origem" rotulo="Local (de onde sai)" className="h-11 w-full" locais={origens} value={valores.origem} onChange={(x) => mudar('origem', x)} disabled={pendente} />
       {campo('materialPrevisto', 'Material')}
       {campo('transportadora', 'Empresa')}
       {campo('motoristaNome', 'Motorista')}
