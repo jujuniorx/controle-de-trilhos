@@ -3,7 +3,7 @@ import { barrasPorClasse, cartaoPerfil, materialParado, outrosNovo, perfisDeSold
 import { UltimasMovimentacoes } from './UltimasMovimentacoes';
 import { fmt, fmtM, fmtT } from './formato';
 
-const PERFIS_SOLDADOS = ['TR60', 'TR68', 'UIC60'];
+const PERFIS_SOLDADOS = ['TR60', 'UIC60', 'GB60', 'TR68'];
 
 function CartaoSolda({ saldos, perfil }: { saldos: Saldo[]; perfil: string }) {
   const c = cartaoPerfil(saldos, perfil);

@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { MARCAS } from '@/lib/validation/recebimento';
 
 /** O trilheiro leva TLS de 312 m; só estes perfis têm TLS no estoque. */
-export const PERFIS_TLS = ['TR60', 'TR68'] as const;
+/** TLS de 60 é sempre UIC 60 ou GB 60. */
+export const PERFIS_TLS = ['UIC60', 'GB60', 'TR68'] as const;
 export const TRILHEIROS_VAGAO = ['E40', 'E42', 'E46'] as const;
 export const TIPOS_REMETIDO_VAGAO = ['TRANS', 'VENDA', 'INDUS'] as const;
 

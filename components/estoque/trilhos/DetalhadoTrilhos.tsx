@@ -4,6 +4,7 @@ import {
   ROTULO_CLASSE_NOVO,
   ROTULO_FABRICANTE,
   chavePosicao,
+  rotuloPerfilEstoque,
   movimentoDoPeriodo,
   type ClasseNovo,
   type Lancamento,
@@ -75,10 +76,10 @@ const NOME_TIPO: Record<string, string> = { TLS: 'TLS', LISA: 'Barras lisas', TA
 function rotuloLinha(s: Saldo): string {
   if (s.secao === 'NOVO') {
     const classe = s.classe === 'NORMAL' ? '' : ` · ${ROTULO_CLASSE_NOVO[s.classe as ClasseNovo] ?? s.classe}`;
-    return `${s.perfil} ${s.fabricante ? ROTULO_FABRICANTE[s.fabricante] : ''}${classe} · ${NOME_TIPO[s.tipo]}`;
+    return `${rotuloPerfilEstoque(s.perfil)} ${s.fabricante ? ROTULO_FABRICANTE[s.fabricante] : ''}${classe} · ${NOME_TIPO[s.tipo]}`;
   }
-  if (s.secao === 'REEMPREGO') return s.tipo === 'TLS' ? `${s.perfil} · TLS de reemprego` : `${s.perfil} · ${s.classe}`;
-  return `${s.perfil} · ${s.classe.replace('SC', 'SC-')}`;
+  if (s.secao === 'REEMPREGO') return s.tipo === 'TLS' ? `${rotuloPerfilEstoque(s.perfil)} · TLS de reemprego` : `${rotuloPerfilEstoque(s.perfil)} · ${s.classe}`;
+  return `${rotuloPerfilEstoque(s.perfil)} · ${s.classe.replace('SC', 'SC-')}`;
 }
 
 /** Saldo anterior, entradas, saídas e saldo de cada linha da seção, no período (como as colunas de conta da planilha). */
@@ -169,7 +170,7 @@ function AbaNovoReemprego({ saldos, lancamentos, modo, de, ate, href }: Props) {
                 <tbody>
                   {grupos.flatMap((g) => [
                     <tr key={g.perfil} className="etr-subtotal">
-                      <td>{g.perfil}</td>
+                      <td>{rotuloPerfilEstoque(g.perfil)}</td>
                       <td className="etr-esq">Total</td>
                       <CelulasNovo c={g.total} />
                     </tr>,
@@ -220,7 +221,7 @@ function AbaNovoReemprego({ saldos, lancamentos, modo, de, ate, href }: Props) {
                 {reemprego.map((l) => (
                   <tr key={l.perfil}>
                     <td>
-                      <b>{l.perfil}</b>
+                      <b>{rotuloPerfilEstoque(l.perfil)}</b>
                     </td>
                     {['G1', 'G2', 'G3'].map((c) => (
                       <Num key={c} v={l.partes.find((p) => p.classe === c)?.metros ?? 0} />
@@ -295,7 +296,7 @@ function AbaSucata({ saldos, lancamentos, modo, de, ate, href }: Props) {
               {linhas.map((l) => (
                 <tr key={l.perfil}>
                   <td>
-                    <b>{l.perfil}</b>
+                    <b>{rotuloPerfilEstoque(l.perfil)}</b>
                   </td>
                   {['SC1', 'SC2', 'SC3'].map((c) => (
                     <Num key={c} v={l.partes.find((p) => p.classe === c)?.metros ?? 0} />

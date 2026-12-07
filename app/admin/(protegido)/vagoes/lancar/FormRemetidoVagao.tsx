@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconeAlerta, IconeLixeira, IconeMais } from '@/components/icones/Icones';
-import { MARCAS, MARCA_LABEL } from '@/lib/validation/recebimento';
+import { MARCAS, MARCA_LABEL, rotuloPerfil } from '@/lib/validation/recebimento';
 import { METROS_TLS, fatorPerfil } from '@/lib/estoque/trilhos';
 import {
   PERFIS_TLS,
@@ -204,7 +204,9 @@ export function FormRemetidoVagao() {
               <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                 <select aria-label={`Perfil da linha ${i + 1}`} className="h-11" value={l.perfil} onChange={(e) => mudarLinha(l.id, { perfil: e.target.value as Linha['perfil'] })}>
                   {PERFIS_TLS.map((p) => (
-                    <option key={p}>{p}</option>
+                    <option key={p} value={p}>
+                      {rotuloPerfil(p)}
+                    </option>
                   ))}
                 </select>
                 <div className="est-chips" role="group" aria-label={`Material da linha ${i + 1}`}>
@@ -251,7 +253,7 @@ export function FormRemetidoVagao() {
         <button
           type="button"
           className="btn btn-ghost btn-sm"
-          onClick={() => setLinhas((ls) => [...ls, { id: novoId(), perfil: 'TR60', material: 'REEMPREGO', marca: '', fabricanteOutro: '', quantidade: '' }])}
+          onClick={() => setLinhas((ls) => [...ls, { id: novoId(), perfil: 'UIC60', material: 'REEMPREGO', marca: '', fabricanteOutro: '', quantidade: '' }])}
         >
           <IconeMais size={15} /> Adicionar perfil
         </button>

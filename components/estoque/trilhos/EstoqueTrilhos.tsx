@@ -3,7 +3,7 @@ import { FormularioUsina } from '@/components/usina/FormularioUsina';
 import { IconeBaixar } from '@/components/icones/Icones';
 import { ajustarSaldoTrilhoAction, carregarSaldoInicialAction } from '@/app/admin/(protegido)/estoque/trilhos-actions';
 import { montarEstoqueTrilhos } from '@/lib/services/estoqueTrilhos';
-import { ORDEM_PERFIS, saldosAte } from '@/lib/estoque/trilhos';
+import { ORDEM_PERFIS, rotuloPerfilEstoque, saldosAte } from '@/lib/estoque/trilhos';
 import { conferenciaSap } from '@/lib/estoque/visao';
 import { ChaveVista } from './ChaveVista';
 import { DetalhadoTrilhos, type AbaDetalhado, type ModoTabela } from './DetalhadoTrilhos';
@@ -40,7 +40,7 @@ function FormAjuste() {
               <label htmlFor="aj-perfil">Perfil</label>
               <select id="aj-perfil" name="perfil" className="h-11" defaultValue="TR68">
                 {ORDEM_PERFIS.map((p) => (
-                  <option key={p}>{p}</option>
+                  <option key={p} value={p}>{rotuloPerfilEstoque(p)}</option>
                 ))}
               </select>
             </div>

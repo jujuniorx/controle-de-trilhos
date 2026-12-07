@@ -49,7 +49,10 @@ enum PerfilTrilho {
   TR54
   TR55
   TR57
+  // TR60: lançamentos antigos e estoque ainda não separado. Lançamento novo é sempre UIC60 ou GB60.
   TR60
+  UIC60
+  GB60
   TR68
   // "Diversos" do Remetido: tocos de sucata pesados juntos, sem medição — só o peso
   // (informado pelo Administrativo na pesagem). Só existe em grupos de SUCATA do Remetido.

@@ -3,6 +3,7 @@
 // Geração da semana: escolhe a equipe, depois o dia, e lança as carretas daquele dia em linhas curtas.
 // Cada carreta tem perfis (vários), barras e metragens. Local, corte e observação são do dia.
 // Tudo vai para o servidor num único campo oculto "dados" (mesmo formato de antes), que o salvamento da semana lê.
+import { rotuloPerfil } from '@/lib/domain/perfil';
 import { useMemo, useRef, useState } from 'react';
 import { IconeFechar, IconeMais } from '@/components/icones/Icones';
 
@@ -294,7 +295,7 @@ export function GeracaoSemana({
                 <span className="ger-car-n" aria-hidden="true">{idx + 1}</span>
                 <div className="ger-perfis">
                   {c.perfis.map((p) => (
-                    <span key={p} className="ger-tag">{p}</span>
+                    <span key={p} className="ger-tag">{rotuloPerfil(p)}</span>
                   ))}
                   <button
                     type="button"
@@ -331,7 +332,7 @@ export function GeracaoSemana({
                       <div className="ger-escolha-grupo">
                         {maisUsados.map((p) => (
                           <button key={p} type="button" aria-pressed={c.perfis.includes(p)} className={`ger-op${c.perfis.includes(p) ? ' ativo' : ''}`} onClick={() => alternarPerfil(diaAtual.data, liderAtual.valor, c, p)}>
-                            {p}
+                            {rotuloPerfil(p)}
                           </button>
                         ))}
                       </div>
@@ -339,9 +340,10 @@ export function GeracaoSemana({
                   )}
                   <p className="ger-escolha-rotulo">{maisUsados.length > 0 ? 'Outros' : 'Perfis'}</p>
                   <div className="ger-escolha-grupo">
-                    {outrosPerfis.map((p) => (
+                    {/* Um perfil antigo já gravado (TR60) continua aqui para poder ser tirado da carreta. */}
+                    {[...outrosPerfis, ...c.perfis.filter((p) => !opcoesPerfis.includes(p))].map((p) => (
                       <button key={p} type="button" aria-pressed={c.perfis.includes(p)} className={`ger-op${c.perfis.includes(p) ? ' ativo' : ''}`} onClick={() => alternarPerfil(diaAtual.data, liderAtual.valor, c, p)}>
-                        {p}
+                        {rotuloPerfil(p)}
                       </button>
                     ))}
                   </div>

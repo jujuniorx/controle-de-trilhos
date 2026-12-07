@@ -1,7 +1,7 @@
 // Funções puras de negócio, sem dependência de banco de dados — seguras para
 // importar tanto em código de servidor quanto em Client Components.
 
-export type Perfil = 'TR22' | 'TR32' | 'TR37' | 'TR40' | 'TR45' | 'TR50' | 'TR54' | 'TR55' | 'TR57' | 'TR60' | 'TR68';
+export type Perfil = 'TR22' | 'TR32' | 'TR37' | 'TR40' | 'TR45' | 'TR50' | 'TR54' | 'TR55' | 'TR57' | 'TR60' | 'UIC60' | 'GB60' | 'TR68';
 
 export function calcularMetros(quantidade: number, comprimento: number): number {
   return Math.round(quantidade * comprimento * 100) / 100;

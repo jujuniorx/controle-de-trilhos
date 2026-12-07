@@ -10,7 +10,7 @@ import {
   lancamentoDiretoRemetidoSchema,
   PERFIL_TOCO,
 } from '@/lib/validation/remetido';
-import { PERFIS, MARCAS, MARCA_LABEL, PLACA_REGEX, NF_REGEX, MSG_NF_INVALIDA, CLASSIFICACOES_SC, CLASSIFICACOES_SC_MEDIDAS } from '@/lib/validation/recebimento';
+import { PERFIS_ESCOLHA, rotuloPerfil, MARCAS, MARCA_LABEL, PLACA_REGEX, NF_REGEX, MSG_NF_INVALIDA, CLASSIFICACOES_SC, CLASSIFICACOES_SC_MEDIDAS } from '@/lib/validation/recebimento';
 import { validarReemprego, classificarSC, pecasDoGrupo, formatarComprimentoDigitado } from '@/lib/domain/regras';
 import { confirmarRemetidoAction } from './[id]/confirmar/actions';
 import { criarRemetidoDiretoAction } from './novo/actions';
@@ -635,7 +635,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
           <div key={g.clientId} className="grupo-card !mb-0 p-3">
             <div className="flex items-center justify-between">
               <span className="grupo-title">
-                {g.perfil === PERFIL_TOCO ? 'DIVERSOS (TOCO) — SUCATA' : `${g.perfil} — ${g.tipoMaterial}`}
+                {g.perfil === PERFIL_TOCO ? 'DIVERSOS (TOCO) — SUCATA' : `${rotuloPerfil(g.perfil)} — ${g.tipoMaterial}`}
                 {g.tipoMaterial === 'REEMPREGO' && (g.classificacao === 'G1' || g.classificacao === 'G2') ? ' (Tampão)' : ''}
               </span>
               <button className="text-sm text-bad" onClick={() => removerGrupo(g.clientId)}>
@@ -827,9 +827,9 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
         <div className="flex gap-2">
           <select className="h-11 min-w-[7rem] flex-1" value={draftPerfil} onChange={(e) => setDraftPerfil(e.target.value)}>
             <option value="">Perfil</option>
-            {PERFIS.map((p) => (
+            {PERFIS_ESCOLHA.map((p) => (
               <option key={p} value={p}>
-                {p}
+                {rotuloPerfil(p)}
               </option>
             ))}
             <option value={PERFIL_TOCO}>Diversos (sem medição — só peso)</option>

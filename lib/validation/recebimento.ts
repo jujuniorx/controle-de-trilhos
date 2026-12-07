@@ -14,9 +14,8 @@ export const nfOpcional = z.preprocess(
   z.string().regex(NF_REGEX, MSG_NF_INVALIDA).optional(),
 );
 
-export const PERFIS = [
-  'TR22', 'TR32', 'TR37', 'TR40', 'TR45', 'TR50', 'TR54', 'TR55', 'TR57', 'TR60', 'TR68',
-] as const;
+export { PERFIS, PERFIS_ESCOLHA, rotuloPerfil, opcoesPerfil } from '@/lib/domain/perfil';
+import { PERFIS } from '@/lib/domain/perfil';
 
 /**
  * Texto que vai para relatório e Excel: sem espaços sobrando e em MAIÚSCULAS.

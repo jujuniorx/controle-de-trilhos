@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { rotuloPerfil } from '@/lib/domain/perfil';
 import { ORDEM_PERFIS, ROTULO_FABRICANTE, type Lancamento } from '@/lib/estoque/trilhos';
 import { dataBr, fmt, fmtM } from './formato';
 
@@ -70,10 +71,10 @@ function somar(lista: Lancamento[], curto: boolean): Quantidade[] {
     const s = valor < 0 ? '−' : '+';
     const marca = l.fabricante ? ` ${ROTULO_FABRICANTE[l.fabricante]}` : '';
     let texto: string;
-    if (l.tipo === 'TLS') texto = `${s}${fmt(Math.abs(unidades))} TLS ${l.perfil}${l.secao === 'REEMPREGO' ? ' reemprego' : marca}`;
-    else if (curto) texto = `${s}${fmtM(Math.abs(metros))} m ${l.secao === 'REEMPREGO' ? `${l.classe} ${l.perfil}` : NOME_TIPO[l.tipo] ?? l.tipo}`;
-    else if (l.secao === 'NOVO') texto = `${s}${fmtM(Math.abs(metros))} m ${NOME_TIPO[l.tipo] ?? l.tipo} ${l.perfil}${marca}`;
-    else texto = `${s}${fmtM(Math.abs(metros))} m ${l.perfil} ${l.classe.replace('SC', 'SC-')}`;
+    if (l.tipo === 'TLS') texto = `${s}${fmt(Math.abs(unidades))} TLS ${rotuloPerfil(l.perfil)}${l.secao === 'REEMPREGO' ? ' reemprego' : marca}`;
+    else if (curto) texto = `${s}${fmtM(Math.abs(metros))} m ${l.secao === 'REEMPREGO' ? `${l.classe} ${rotuloPerfil(l.perfil)}` : NOME_TIPO[l.tipo] ?? l.tipo}`;
+    else if (l.secao === 'NOVO') texto = `${s}${fmtM(Math.abs(metros))} m ${NOME_TIPO[l.tipo] ?? l.tipo} ${rotuloPerfil(l.perfil)}${marca}`;
+    else texto = `${s}${fmtM(Math.abs(metros))} m ${rotuloPerfil(l.perfil)} ${l.classe.replace('SC', 'SC-')}`;
     saida.push({ texto, sinal: Math.sign(valor) });
   }
   return saida;
@@ -101,7 +102,7 @@ function porMaterial(lista: Lancamento[]): Quantidade[] {
           .map((c) => ({ c, m: doPerfil.filter((l) => l.classe === c).reduce((t, l) => t + l.metros, 0) }))
           .filter((x) => Math.abs(x.m) >= 0.005)
           .map((x) => `${x.c.replace('SC', 'SC-')} ${fmt(Math.abs(x.m), 2)}`);
-        return `${perfil}: ${partes.join(' · ')}`;
+        return `${rotuloPerfil(perfil)}: ${partes.join(' · ')}`;
       })
       .join(' — ');
     saida.push({ texto: `${total < 0 ? '−' : '+'}${fmt(Math.abs(total), 2)} m de ${nome}`, sinal: Math.sign(total), detalhe });

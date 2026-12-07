@@ -52,7 +52,12 @@ describe('remetidoVagaoSchema', () => {
 
   it('TLS novo exige fabricante; reemprego não', () => {
     expect(remetidoVagaoSchema.safeParse({ ...base, linhas: [{ perfil: 'TR68', material: 'NOVO', quantidade: 40 }] }).success).toBe(false);
-    expect(remetidoVagaoSchema.safeParse({ ...base, linhas: [{ perfil: 'TR60', material: 'REEMPREGO', quantidade: 13 }] }).success).toBe(true);
+    expect(remetidoVagaoSchema.safeParse({ ...base, linhas: [{ perfil: 'UIC60', material: 'REEMPREGO', quantidade: 13 }] }).success).toBe(true);
+  });
+
+  it('o 60 é UIC 60 ou GB 60: TR60 não é mais aceito num lançamento novo', () => {
+    expect(remetidoVagaoSchema.safeParse({ ...base, linhas: [{ perfil: 'GB60', material: 'REEMPREGO', quantidade: 13 }] }).success).toBe(true);
+    expect(remetidoVagaoSchema.safeParse({ ...base, linhas: [{ perfil: 'TR60', material: 'REEMPREGO', quantidade: 13 }] }).success).toBe(false);
   });
 
   it('recusa perfil sem TLS, quantidade zero e peso inválido', () => {

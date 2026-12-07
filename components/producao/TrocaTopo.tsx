@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { rotuloPerfil } from '@/lib/domain/perfil';
 
 type Props = {
   perfis: readonly string[];
@@ -79,10 +80,13 @@ export function TrocaTopo({ perfis, fabricantes, perfilSalvo, fabricanteSalvo, h
           className="h-11"
         >
           {perfis.map((p) => (
-            <option key={p} value={p}>{p}</option>
+            <option key={p} value={p}>{rotuloPerfil(p)}</option>
           ))}
         </select>
         <input type="hidden" name="hora_troca_perfil" value={horaPerfil} />
+        {(perfil === 'UIC60' || perfil === 'GB60') && (
+          <p className="hint">Não soldar UIC 60 com GB 60 (orientação da engenharia).</p>
+        )}
       </div>
       <div className="field">
         <label htmlFor="fabricante">Fabricante</label>

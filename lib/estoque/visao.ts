@@ -157,8 +157,8 @@ const ITENS: { item: ItemSap; perfil: string; tipo: 'TLS' | 'BARRAS' }[] = [
   { item: 'BARRAS_TR68', perfil: 'TR68', tipo: 'BARRAS' },
 ];
 
-/** Como na planilha, as barras do UIC60 entram no total de barras do TR60 (linha "Total TR60"). */
-const PERFIS_NAS_BARRAS: Record<string, string[]> = { TR60: ['TR60', 'UIC60'] };
+/** Como na planilha, as barras do UIC 60 e do GB 60 entram no total de barras do 60 (linha "Total TR60"). */
+const PERFIS_NAS_BARRAS: Record<string, string[]> = { TR60: ['TR60', 'UIC60', 'GB60'] };
 
 /** Conferência com o SAP, como as linhas 22 a 26 da planilha (total das malhas). */
 export function conferenciaSap(saldos: Saldo[], sap: Partial<Record<ItemSap, number>>): LinhaSap[] {

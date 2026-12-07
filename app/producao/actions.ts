@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { podeLancarProducao } from '@/lib/services/producaoAcessoServidor';
-import { FABRICANTES_PRODUCAO, MAX_PARADAS_HORA, PERFIS_PRODUCAO, buscarDia, horasDoDia, minutosDaParada, salvarDiaProducao, type LinhaProducao } from '@/lib/services/producao';
+import { FABRICANTES_PRODUCAO, MAX_PARADAS_HORA, PERFIS_PRODUCAO, PERFIS_PRODUCAO_ACEITOS, buscarDia, horasDoDia, minutosDaParada, salvarDiaProducao, type LinhaProducao } from '@/lib/services/producao';
 
 /** Valor de uma hora: antes da troca fica o que ja estava registrado; a partir da troca, o novo valor. */
 function valorDaHora(hora: string, horaTroca: string, novo: string, antes: string, registrado: string | undefined): string {
@@ -28,7 +28,7 @@ async function gravarDia(formData: FormData): Promise<string | null> {
 
   const perfilTopo = texto(formData.get('perfil'), 10);
   const fabricanteTopo = texto(formData.get('fabricante'), 30);
-  const perfil = (PERFIS_PRODUCAO as readonly string[]).includes(perfilTopo) ? perfilTopo : PERFIS_PRODUCAO[0];
+  const perfil = PERFIS_PRODUCAO_ACEITOS.includes(perfilTopo) ? perfilTopo : PERFIS_PRODUCAO[0];
   const fabricante = (FABRICANTES_PRODUCAO as readonly string[]).includes(fabricanteTopo) ? fabricanteTopo : FABRICANTES_PRODUCAO[0];
 
   const horas = horasDoDia(dataDia);
@@ -50,7 +50,7 @@ async function gravarDia(formData: FormData): Promise<string | null> {
   const linhas: LinhaProducao[] = horas.map((hora) => {
     const pTroca = texto(formData.get(`troca_perfil_${hora}`), 10);
     const fTroca = texto(formData.get(`troca_fabricante_${hora}`), 30);
-    if ((PERFIS_PRODUCAO as readonly string[]).includes(pTroca)) perfilTrocado = pTroca;
+    if (PERFIS_PRODUCAO_ACEITOS.includes(pTroca)) perfilTrocado = pTroca;
     if ((FABRICANTES_PRODUCAO as readonly string[]).includes(fTroca)) fabricanteTrocado = fTroca;
     const cortes = inteiro(formData.get(`cortes_${hora}`));
     const lidas = Array.from({ length: MAX_PARADAS_HORA }, (_, i) => i + 1)

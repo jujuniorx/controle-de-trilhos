@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { DesenhoCabeceiraVagao, DesenhoTruqueVagao, IconeAlerta, IconeCheck, IconeFechar, IconeMais } from '@/components/icones/Icones';
-import { MARCAS, MARCA_LABEL, PERFIS } from '@/lib/validation/recebimento';
+import { MARCAS, MARCA_LABEL, PERFIS_ESCOLHA, rotuloPerfil } from '@/lib/validation/recebimento';
 import { COMPRIMENTOS_VAGAO, METROS_BARRA_VAGAO, ORIGENS_VAGAO } from '@/lib/validation/vagao';
 import { CODIGO_VAGAO_RE, formatarCodigoVagao } from '@/lib/domain/checklistVagao';
 import { criarChecklistVagaoAction } from '../actions';
@@ -41,8 +41,9 @@ interface Rascunho {
 }
 
 /** Os dois perfis da folha ficam à vista; os outros ficam no "Outro". */
-const PERFIS_FOLHA = ['TR60', 'TR68'] as const;
-const OUTROS_PERFIS = PERFIS.filter((p) => !(PERFIS_FOLHA as readonly string[]).includes(p));
+// O 60 é sempre UIC 60 ou GB 60: ficam à vista, com o TR68. Os outros perfis ficam em "Outro".
+const PERFIS_FOLHA = ['UIC60', 'GB60', 'TR68'] as const;
+const OUTROS_PERFIS = PERFIS_ESCOLHA.filter((p) => !(PERFIS_FOLHA as readonly string[]).includes(p));
 const CHAVE_RASCUNHO = 'patio-checklist-vagao-rascunho-v2';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR');
@@ -298,7 +299,7 @@ export function ChecklistVagaoForm() {
                         </td>
                       </>
                     )}
-                    <td>{l.perfil}</td>
+                    <td>{rotuloPerfil(l.perfil)}</td>
                     <td>{nomeMarca(l)}</td>
                     <td className="n">{fmtM(comprLinha(l))} m</td>
                     <td className="n">{num(l.lisa)}</td>
@@ -456,17 +457,17 @@ export function ChecklistVagaoForm() {
                         <div className="chk-seg" role="radiogroup" aria-label={`Perfil, ${rotulo}`}>
                           {PERFIS_FOLHA.map((p) => (
                             <button key={p} type="button" role="radio" aria-checked={l.perfil === p} className={l.perfil === p ? 'ativo' : undefined} onClick={() => mudarLinha(c.id, l.id, { perfil: p })}>
-                              {p}
+                              {rotuloPerfil(p)}
                             </button>
                           ))}
                           <button type="button" role="radio" aria-checked={ehOutro} className={ehOutro ? 'ativo' : undefined} onClick={() => mudarLinha(c.id, l.id, { perfil: ehOutro ? l.perfil : OUTROS_PERFIS[OUTROS_PERFIS.length - 1] })}>
-                            {ehOutro ? l.perfil : 'Outro'}
+                            {ehOutro ? rotuloPerfil(l.perfil) : 'Outro'}
                           </button>
                         </div>
                         {ehOutro && (
                           <select aria-label={`Outro perfil, ${rotulo}`} className="h-11" value={l.perfil} onChange={(e) => mudarLinha(c.id, l.id, { perfil: e.target.value })}>
                             {OUTROS_PERFIS.map((p) => (
-                              <option key={p} value={p}>{p}</option>
+                              <option key={p} value={p}>{rotuloPerfil(p)}</option>
                             ))}
                           </select>
                         )}

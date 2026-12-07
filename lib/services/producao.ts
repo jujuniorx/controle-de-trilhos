@@ -52,7 +52,10 @@ export function paradasEmAndamento(texto: string | null | undefined): ParadaAber
   }
 }
 export const METROS_POR_TLS = 312;
-export const PERFIS_PRODUCAO = ['TR60', 'TR68', 'UIC60'] as const;
+/** Perfis para escolher na produção. O 60 é sempre UIC 60 ou GB 60, e a engenharia não deixa soldar um no outro. */
+export const PERFIS_PRODUCAO = ['UIC60', 'GB60', 'TR68'] as const;
+/** Aceitos ao salvar: os de escolha e o TR60 de dias lançados antes da separação, para não trocar o que já estava. */
+export const PERFIS_PRODUCAO_ACEITOS: readonly string[] = [...PERFIS_PRODUCAO, 'TR60'];
 export const FABRICANTES_PRODUCAO = ['Nippon', 'Evraz', 'Pangang 4', 'Pangang 5', 'Arcelormittal', 'UHCX', 'Reemprego'] as const;
 
 export interface LinhaProducao {

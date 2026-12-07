@@ -2,7 +2,7 @@
  * Relatórios em imagem do estoque de trilhos: trilho novo, reemprego e sucata. Usa os mesmos números
  * do estoque (lib/estoque/visao) e só monta a apresentação no modelo único dos relatórios.
  */
-import { ORDEM_PERFIS, ROTULO_CLASSE_NOVO, ROTULO_FABRICANTE, toneladas as toneladasDe, type ClasseNovo, type Saldo } from '@/lib/estoque/trilhos';
+import { ORDEM_PERFIS, ROTULO_CLASSE_NOVO, ROTULO_FABRICANTE, rotuloPerfilEstoque, toneladas as toneladasDe, type ClasseNovo, type Saldo } from '@/lib/estoque/trilhos';
 import { barrasPorClasse, cartaoPerfil, perfisDeSolda, resumoSucata, tabelaNovo, type ColunasNovo } from '@/lib/estoque/visao';
 import { dataBr, formatarNumero, type ItemComposicao, type LinhaTabela, type ModeloRelatorio } from '@/lib/domain/modeloRelatorio';
 import { COR_BARRA, COR_CINZA, COR_META, COR_PERDA, COR_REAL, COR_ROXO } from '@/lib/domain/tokensRelatorio';
@@ -78,17 +78,17 @@ function modeloNovo(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
   const itens: ItemComposicao[] = [...grupos]
     .sort((a, b) => b.total.geral - a.total.geral)
     .map((g) => ({
-      nome: g.perfil,
+      nome: rotuloPerfilEstoque(g.perfil),
       resumo: `${n(g.total.geral)} m\n${n(g.total.toneladas)} t`,
       partes: usadas.map((p) => ({ rotulo: p.rotulo, valor: g.total[p.chave] as number, cor: p.cor, textoEscuro: p.textoEscuro })),
     }));
 
   const linhas: LinhaTabela[] = grupos.flatMap((g) => [
     ...g.linhas.map((l) => ({
-      celulas: [g.perfil, ROTULO_CLASSE_NOVO[l.classe as ClasseNovo] ?? l.classe, l.fabricante ? ROTULO_FABRICANTE[l.fabricante] : 'Diversos', ...colunasDaTabelaNovo(l)],
+      celulas: [rotuloPerfilEstoque(g.perfil), ROTULO_CLASSE_NOVO[l.classe as ClasseNovo] ?? l.classe, l.fabricante ? ROTULO_FABRICANTE[l.fabricante] : 'Diversos', ...colunasDaTabelaNovo(l)],
     })),
     // Perfil com uma linha só não precisa da linha de total.
-    ...(g.linhas.length > 1 ? [{ celulas: [`Total ${g.perfil}`, '', '', ...colunasDaTabelaNovo(g.total)], destaque: true }] : []),
+    ...(g.linhas.length > 1 ? [{ celulas: [`Total ${rotuloPerfilEstoque(g.perfil)}`, '', '', ...colunasDaTabelaNovo(g.total)], destaque: true }] : []),
   ]);
 
   return {
@@ -152,7 +152,7 @@ function modeloReemprego(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio
   const tls = linhasClasse.reduce((t, l) => t + l.tls, 0);
 
   const itens: ItemComposicao[] = linhasClasse.map((l) => ({
-    nome: l.perfil,
+    nome: rotuloPerfilEstoque(l.perfil),
     resumo: `${n(l.metros)} m\n${t1(l.toneladas)} t${l.tls ? ` · ${n(l.tls)} TLS` : ''}`,
     partes: CLASSES_REEMPREGO.map((c) => ({ rotulo: c.classe, valor: parte(l, c.classe), cor: c.cor, textoEscuro: c.textoEscuro })),
   }));
@@ -187,7 +187,7 @@ function modeloReemprego(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio
       linhas: [
         ...[...linhasClasse]
           .sort(porPerfil)
-          .map((l) => ({ celulas: [l.perfil, ...CLASSES_REEMPREGO.map((c) => z(parte(l, c.classe))), m(l.metros), ...(tls ? [z(l.tls, n)] : []), t1(l.toneladas)] })),
+          .map((l) => ({ celulas: [rotuloPerfilEstoque(l.perfil), ...CLASSES_REEMPREGO.map((c) => z(parte(l, c.classe))), m(l.metros), ...(tls ? [z(l.tls, n)] : []), t1(l.toneladas)] })),
         { celulas: ['Total', ...porClasse.map((v) => z(v)), m(total), ...(tls ? [z(tls, n)] : []), t1(toneladas)], destaque: true },
       ],
     },
@@ -210,7 +210,7 @@ function modeloSucata(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
 
   // A sucata vai por peso: a barra é em toneladas (com o desgaste), dividida por classe.
   const itens: ItemComposicao[] = linhasClasse.map((l) => ({
-    nome: l.perfil,
+    nome: rotuloPerfilEstoque(l.perfil),
     resumo: `${t1(l.toneladas)} t\n${n(l.metros)} m`,
     partes: CLASSES_SUCATA.map((c) => ({ rotulo: c.classe, valor: toneladasDe({ secao: 'SUCATA', perfil: l.perfil }, parte(l, c.classe)), cor: c.cor })),
   }));
@@ -242,7 +242,7 @@ function modeloSucata(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
       linhas: [
         ...[...linhasClasse]
           .sort(porPerfil)
-          .map((l) => ({ celulas: [l.perfil, ...CLASSES_SUCATA.map((c) => z(parte(l, c.classe))), m(l.metros), t1(l.toneladas)] })),
+          .map((l) => ({ celulas: [rotuloPerfilEstoque(l.perfil), ...CLASSES_SUCATA.map((c) => z(parte(l, c.classe))), m(l.metros), t1(l.toneladas)] })),
         {
           celulas: ['Total', ...CLASSES_SUCATA.map((c) => z(resumo.find((r) => r.classe === c.classe)!.metros)), m(total.metros), t1(total.toneladas)],
           destaque: true,

@@ -8,7 +8,7 @@ const idx = (n: number) => ({ '--i': n }) as CSSProperties;
 /** Cor fixa por nome (não muda com o filtro): o mesmo perfil ou material tem sempre a mesma posição na paleta. "Outros" fica cinza. */
 /* A paleta em si (--cat-0 a --cat-11) mora no CSS e muda com o tema. Perfis TR têm posição fixa (TR45 e TR68 nunca dividem cor). */
 const CORES_NA_PALETA = 12;
-const PERFIS_FIXOS = ['TR22', 'TR32', 'TR37', 'TR40', 'TR45', 'TR50', 'TR54', 'TR55', 'TR57', 'TR60', 'TR68'];
+const PERFIS_FIXOS = ['TR22', 'TR32', 'TR37', 'TR40', 'TR45', 'TR50', 'TR54', 'TR55', 'TR57', 'TR60', 'UIC60', 'GB60', 'TR68'];
 function corDa(i: ItemRanking, _indice: number): string {
   if (i.rotulo === 'Outros') return 'var(--viz-outros)';
   const fixo = PERFIS_FIXOS.indexOf(i.rotulo);

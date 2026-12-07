@@ -4,7 +4,7 @@
  * restaurar uma movimentação muda o saldo sozinho, sem nada gravado à parte.
  */
 import { descontarBarras, tlsFechadosPorHora, type HoraTls } from '@/lib/producaoTls';
-import { CORTE_SALDO_INICIAL, LISAS_POR_TLS, METROS_BARRA, METROS_TLS, TALAS_POR_TLS, normalizarFabricante, type Lancamento, type Posicao } from '@/lib/estoque/trilhos';
+import { CORTE_SALDO_INICIAL, LISAS_POR_TLS, METROS_BARRA, METROS_TLS, TALAS_POR_TLS, normalizarFabricante, posicaoNoEstoque, type Lancamento, type Posicao } from '@/lib/estoque/trilhos';
 
 export interface MedicaoFonte {
   metros: number;
@@ -39,7 +39,7 @@ export interface MovFonte {
 const arred = (n: number) => Math.round(n * 1000) / 1000;
 
 function lancamento(p: Posicao, base: { data: string; origemTipo: Lancamento['origemTipo']; origemId: string | null; descricao: string }, metros: number, unidades: number | null = null, alerta?: string): Lancamento {
-  return { ...p, ...base, metros: arred(metros), unidades, ...(alerta ? { alerta } : {}) };
+  return { ...posicaoNoEstoque(p), ...base, metros: arred(metros), unidades, ...(alerta ? { alerta } : {}) };
 }
 
 /** Recebimento conferido soma; remetido conferido subtrai. Não conferido não conta. */

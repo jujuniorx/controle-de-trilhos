@@ -10,7 +10,7 @@ import {
   CAMINHOES_ATIVOS,
   TRILHEIROS,
 } from '@/lib/services/usina';
-import { PERFIS } from '@/lib/validation/recebimento';
+import { PERFIS_ESCOLHA } from '@/lib/validation/recebimento';
 import { GeracaoSemana } from '@/components/usina/GeracaoSemana';
 import { BotaoApagarRegistro } from '@/components/usina/BotaoApagarRegistro';
 import { IconeImprimir } from '@/components/icones/Icones';
@@ -243,7 +243,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
             <GeracaoSemana
               dias={geracaoSemana.map((d, i) => ({ data: d.data, rotulo: `${NOME_DIA[i]} ${br(d.data)}`, lideres: d.lideres }))}
               lideres={LIDERES.map((l) => ({ ...l, rotulo: nomesEquipes[l.valor] ? `${l.rotulo} · ${nomesEquipes[l.valor]}` : l.rotulo }))}
-              opcoesPerfis={PERFIS}
+              opcoesPerfis={PERFIS_ESCOLHA}
               diaInicial={data}
             />
           </FormularioUsina>

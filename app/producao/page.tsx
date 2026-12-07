@@ -1,4 +1,5 @@
 import { TrilhoAoVivo } from '@/components/producao/TrilhoAoVivo';
+import { rotuloPerfil } from '@/lib/domain/perfil';
 import { redirect } from 'next/navigation';
 import { podeLancarProducao } from '@/lib/services/producaoAcessoServidor';
 import { RascunhoAutomatico } from '@/components/producao/RascunhoAutomatico';
@@ -37,6 +38,9 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
     fabricanteSalvo: dia?.fabricante ?? FABRICANTES_PRODUCAO[0],
     fabricantesSalvos: Object.fromEntries((dia?.linhas ?? []).map((l) => [l.hora, l.fabricante])),
   };
+  // Dia lançado antes da separação do 60 continua mostrando o TR60 que já tinha, para não trocar sozinho.
+  const perfisDoDia = [dia?.perfil, ...(dia?.linhas ?? []).map((l) => l.perfil)].filter((p): p is string => !!p && !(PERFIS_PRODUCAO as readonly string[]).includes(p));
+  const opcoesPerfil: string[] = [...PERFIS_PRODUCAO, ...new Set(perfisDoDia)];
   const terminouEmReemprego = dia?.linhas.at(-1)?.fabricante === FABRICANTE_REEMPREGO;
   // Trocas salvas: a hora em que o trilho ou a marca mudou em relacao a hora anterior.
   const trocaPerfilHora = new Map<string, string>();
@@ -69,7 +73,7 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
             <div className="field"><label htmlFor="data">Data</label><input id="data" name="data" type="date" defaultValue={dataTexto} required className="h-11" /></div>
             <div className="field sm:col-span-2"><label htmlFor="soldadores">Soldador</label><input id="soldadores" name="soldadores" defaultValue={dia?.soldadores ?? ''} placeholder="Nome do soldador" required className="h-11" /></div>
             <TrocaTopo
-              perfis={PERFIS_PRODUCAO}
+              perfis={opcoesPerfil}
               fabricantes={FABRICANTES_PRODUCAO}
               perfilSalvo={dia?.perfil ?? PERFIS_PRODUCAO[0]}
               fabricanteSalvo={dia?.fabricante ?? FABRICANTES_PRODUCAO[0]}
@@ -93,7 +97,7 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
                   <div className="field"><label htmlFor={`cortes_${hora}`}>Cortes</label><input id={`cortes_${hora}`} name={`cortes_${hora}`} inputMode="numeric" defaultValue={l?.cortes || ''} className="h-11" /></div>
                   <PerguntaTls data={dataTexto} hora={hora} {...tlsForm} respostaSalva={respostaTlsDaLinha(l?.paradas)} />
                   <div className="field"><label htmlFor={`troca_perfil_${hora}`}>Trocou o trilho para</label>
-                    <select id={`troca_perfil_${hora}`} name={`troca_perfil_${hora}`} defaultValue={trocaPerfilHora.get(hora) ?? ''} className="h-11"><option value="">Mantém</option>{PERFIS_PRODUCAO.map((p) => <option key={p} value={p}>{p}</option>)}</select>
+                    <select id={`troca_perfil_${hora}`} name={`troca_perfil_${hora}`} defaultValue={trocaPerfilHora.get(hora) ?? ''} className="h-11"><option value="">Mantém</option>{opcoesPerfil.map((p) => <option key={p} value={p}>{rotuloPerfil(p)}</option>)}</select>
                   </div>
                   <div className="field"><label htmlFor={`troca_fabricante_${hora}`}>Trocou a marca para</label>
                     <select id={`troca_fabricante_${hora}`} name={`troca_fabricante_${hora}`} defaultValue={trocaFabricanteHora.get(hora) ?? ''} className="h-11"><option value="">Mantém</option>{FABRICANTES_PRODUCAO.map((f) => <option key={f} value={f}>{f}</option>)}</select>

@@ -236,7 +236,7 @@ const COLUNAS_RECEBIDOS = [
 ];
 
 /** kg por metro de cada perfil (peso = metros x kg/m). TR45, TR50 e TR57 são os nominais padrão, a confirmar. */
-const KG_POR_METRO: Record<string, number> = { TR45: 45, TR50: 50, TR57: 57, TR60: 60, UIC60: 60, TR68: 68 };
+const KG_POR_METRO: Record<string, number> = { TR45: 45, TR50: 50, TR57: 57, TR60: 60, UIC60: 60, GB60: 60, TR68: 68 };
 
 /** Linha de totais no fim da aba (igual à planilha da Paula): SUBTOTAL das colunas, e as somas dos grupos. */
 function adicionarTotaisRecebidos(sheet: ExcelJS.Worksheet) {

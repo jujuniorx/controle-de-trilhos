@@ -9,7 +9,7 @@ import { filtrosRelatorioSchema, MATERIAIS_RELATORIO, CLASSIFICACOES_RELATORIO, 
 import { EstadoVazio } from '@/components/ui/EstadoVazio';
 import { GraficosRelatorio } from '@/components/admin/GraficosRelatorio';
 import { montarDadosGraficos } from '@/lib/services/graficosRelatorio';
-import { PERFIS } from '@/lib/validation/recebimento';
+import { PERFIS, rotuloPerfil } from '@/lib/validation/recebimento';
 import {
   buscarMovimentacoesRelatorio,
   ordenarPorSituacao,
@@ -260,7 +260,7 @@ export default async function MovimentacoesPage({
               <option value="">Todos</option>
               {PERFIS.map((p) => (
                 <option key={p} value={p}>
-                  {p}
+                  {rotuloPerfil(p)}
                 </option>
               ))}
             </select>

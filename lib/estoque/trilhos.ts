@@ -79,13 +79,33 @@ const FATORES: Record<string, number> = {
   TR57: 0.057,
   TR60: 0.06,
   UIC60: 0.06,
+  GB60: 0.06,
   TR68: 0.068,
 };
 
 /** Ordem dos perfis nas tabelas (como na planilha). */
-export const ORDEM_PERFIS = ['TR22', 'TR32', 'TR37', 'TR40', 'TR45', 'TR50', 'TR54', 'TR55', 'TR57', 'TR60', 'UIC60', 'TR68'];
+export const ORDEM_PERFIS = ['TR22', 'TR32', 'TR37', 'TR40', 'TR45', 'TR50', 'TR54', 'TR55', 'TR57', 'TR60', 'UIC60', 'GB60', 'TR68'];
 const ORDEM_SECAO: Secao[] = ['NOVO', 'REEMPREGO', 'SUCATA'];
 const ORDEM_TIPO = ['TLS', 'LISA', 'TALA', 'CURTA12', 'MENOR12', 'BARRA'];
+
+/**
+ * O 60 no estoque: o Pátio lança sempre UIC 60 ou GB 60, mas só o reemprego G1 foi contado separado (07/12/2026), e
+ * com ele o TLS de reemprego que sai do G1. O resto do 60 (novo, G2, G3, sucata) continua junto como "TR60 diversos" até
+ * a contagem: um lançamento de UIC 60 ou GB 60 ali entra e sai do TR60, para a linha separada não ficar negativa.
+ */
+export function posicaoNoEstoque(p: Posicao): Posicao {
+  if (p.perfil !== 'UIC60' && p.perfil !== 'GB60') return p;
+  if (p.secao === 'REEMPREGO' && (p.classe === 'G1' || p.classe === 'TLS')) return p;
+  return { ...p, perfil: 'TR60' };
+}
+
+/** Nome do perfil no estoque: "UIC 60", "GB 60" e "TR60 diversos" (o 60 que ainda não foi separado). */
+export function rotuloPerfilEstoque(perfil: string): string {
+  if (perfil === 'UIC60') return 'UIC 60';
+  if (perfil === 'GB60') return 'GB 60';
+  if (perfil === 'TR60') return 'TR60 diversos';
+  return perfil;
+}
 
 export function chavePosicao(p: Posicao): string {
   return [p.secao, p.perfil, p.tipo, p.fabricante ?? '', p.classe].join('|');

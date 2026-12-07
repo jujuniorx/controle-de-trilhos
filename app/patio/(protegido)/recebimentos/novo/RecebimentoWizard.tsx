@@ -4,7 +4,8 @@ import { ProgressoEtapas } from '@/components/ui/ProgressoEtapas';
 import { IconeAlerta } from '@/components/icones/Icones';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  PERFIS,
+  PERFIS_ESCOLHA,
+  rotuloPerfil,
   CLASSIFICACOES_REEMPREGO,
   CLASSIFICACOES_SC_MEDIDAS,
   PLACA_REGEX,
@@ -706,7 +707,7 @@ export function RecebimentoWizard({
             <div key={g.clientId} className="grupo-card !mb-0 p-3">
               <div className="flex items-center justify-between">
                 <span className="grupo-title">
-                  Grupo {i + 1} — {g.perfil} — {g.tipoMaterial}
+                  Grupo {i + 1} — {rotuloPerfil(g.perfil)} — {g.tipoMaterial}
                 </span>
                 <button type="button" className="btn btn-ghost h-11 px-4 text-bad" onClick={() => removerGrupo(g.clientId)}>
                   Excluir
@@ -809,7 +810,7 @@ export function RecebimentoWizard({
             ← Voltar aos grupos
           </button>
           <h2 className="card-title !mb-0">
-            {grupoAtivo.perfil} — {grupoAtivo.tipoMaterial}
+            {rotuloPerfil(grupoAtivo.perfil)} — {grupoAtivo.tipoMaterial}
           </h2>
 
           <div className="flex gap-2">
@@ -987,7 +988,7 @@ export function RecebimentoWizard({
                   return (
                     <tr key={g.clientId}>
                       <td>
-                        Grupo {i + 1} ({g.perfil})
+                        Grupo {i + 1} ({rotuloPerfil(g.perfil)})
                       </td>
                       <td>{g.tipoMaterial}</td>
                       <td className="text-right font-mono">{fmtMetros(metros)}</td>
@@ -1053,8 +1054,10 @@ function NovoGrupoForm({ onAdd }: { onAdd: (perfil: string, tipoMaterial: TipoMa
           <option value="" disabled>
             Selecione o perfil
           </option>
-          {PERFIS.map((p) => (
-            <option key={p}>{p}</option>
+          {PERFIS_ESCOLHA.map((p) => (
+            <option key={p} value={p}>
+              {rotuloPerfil(p)}
+            </option>
           ))}
         </select>
       </div>

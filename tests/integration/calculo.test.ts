@@ -14,6 +14,8 @@ const FATORES_OFICIAIS: Record<Perfil, number> = {
   TR55: 0.055,
   TR57: 0.057,
   TR60: 0.06,
+  UIC60: 0.06,
+  GB60: 0.06,
   TR68: 0.068,
 };
 

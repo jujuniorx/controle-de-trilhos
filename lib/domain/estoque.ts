@@ -15,7 +15,7 @@ export const ROTULO_CATEGORIA: Record<CategoriaTrilho, string> = { PERFIL: 'Perf
 export const UNIDADE_CATEGORIA: Record<CategoriaTrilho, string> = { PERFIL: 'm', TALA: 'par', LISA: 'un' };
 
 /** Perfis que aparecem para escolher no cadastro (TOCO é só do Remetido). */
-export const PERFIS_ESTOQUE = ['TR22', 'TR32', 'TR37', 'TR40', 'TR45', 'TR50', 'TR54', 'TR55', 'TR57', 'TR60', 'TR68'] as const;
+export const PERFIS_ESTOQUE = ['TR22', 'TR32', 'TR37', 'TR40', 'TR45', 'TR50', 'TR54', 'TR55', 'TR57', 'TR60', 'UIC60', 'GB60', 'TR68'] as const;
 export type PerfilEstoque = (typeof PERFIS_ESTOQUE)[number];
 
 export function ehCategoriaTrilho(v: unknown): v is CategoriaTrilho {
