@@ -91,3 +91,30 @@ export function buscarLocais(texto: string, lista: readonly string[], max = 8): 
     .slice(0, max)
     .map((x) => x.l);
 }
+
+/** Separador de mais de um local no mesmo campo (uma carreta com dois destinos): "SÃO VICENTE / PARATINGA". */
+export const SEPARADOR_LOCAIS = ' / ';
+
+/**
+ * Locais de um campo, um por cidade. Aceita "/" e o "E" entre nomes ("FERNANDO PRESTES E CÂNDIDO RODRIGUES"), como
+ * a portaria escrevia antes. Campo com um só local volta uma lista de um.
+ */
+export function separarLocais(valor: string | null | undefined): string[] {
+  return (valor ?? '')
+    .split(/\s*\/\s*|\s+[Ee]\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+/** Junta os locais num campo, sem repetir a mesma cidade. */
+export function juntarLocais(locais: readonly string[]): string {
+  const vistos = new Set<string>();
+  const out: string[] = [];
+  for (const l of locais) {
+    const k = chaveBusca(l);
+    if (!k || vistos.has(k)) continue;
+    vistos.add(k);
+    out.push(normalizarLocal(l));
+  }
+  return out.join(SEPARADOR_LOCAIS);
+}

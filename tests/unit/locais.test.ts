@@ -40,3 +40,19 @@ describe('cadastro de locais', () => {
     expect(distancia('', 'ABC')).toBe(3);
   });
 });
+
+describe('mais de um destino no mesmo campo', () => {
+  it('separa por barra ou por "E" entre nomes', async () => {
+    const { separarLocais } = await import('@/lib/domain/locais');
+    expect(separarLocais('SÃO VICENTE / PARATINGA')).toEqual(['SÃO VICENTE', 'PARATINGA']);
+    expect(separarLocais('FEENANDO PRESTES/CATIGUA')).toEqual(['FEENANDO PRESTES', 'CATIGUA']);
+    expect(separarLocais('FERNANDO PRESTES E CÂNDIDO RODRIGUES')).toEqual(['FERNANDO PRESTES', 'CÂNDIDO RODRIGUES']);
+    expect(separarLocais('ITU')).toEqual(['ITU']);
+    expect(separarLocais('')).toEqual([]);
+  });
+
+  it('junta sem repetir a mesma cidade', async () => {
+    const { juntarLocais } = await import('@/lib/domain/locais');
+    expect(juntarLocais(['São Vicente', 'PARATINGA', 'sao vicente'])).toBe('SÃO VICENTE / PARATINGA');
+  });
+});

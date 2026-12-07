@@ -1,5 +1,6 @@
 'use client';
 
+import { CampoLocais } from '@/components/ui/CampoLocais';
 import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -209,7 +210,7 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
           </label>
           {cargaDescarga && (
             <div>
-              <CampoLocal id={`${item.id}-destino-carga`} rotulo="Carregar para (destino)" required locais={origens} value={destinoCarga} onChange={setDestinoCarga} disabled={pendente || saiu || descarregado} placeholder="Para onde vai o carregamento" />
+              <CampoLocais id={`${item.id}-destino-carga`} rotulo="Carregar para (destino)" required locais={origens} value={destinoCarga} onChange={setDestinoCarga} disabled={pendente || saiu || descarregado} placeholder="Para onde vai o carregamento" />
               <p className="text-xs text-ink-muted">Obrigatório quando a caixa estiver marcada. Aparece na aba Carga.</p>
             </div>
           )}
@@ -223,7 +224,7 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
               </label>
               {tambemCarrega && (
                 <div>
-                  <CampoLocal id={`${item.id}-destino-carga-2`} rotulo="Destino da carga" required locais={origens} value={destinoCarga} onChange={setDestinoCarga} disabled={pendente} placeholder="Para onde vai o carregamento" />
+                  <CampoLocais id={`${item.id}-destino-carga-2`} rotulo="Destino da carga" required locais={origens} value={destinoCarga} onChange={setDestinoCarga} disabled={pendente} placeholder="Para onde vai o carregamento" />
                   <p className="text-xs text-ink-muted">Aparece na aba Carga. O Pátio confirma o carregamento depois.</p>
                 </div>
               )}

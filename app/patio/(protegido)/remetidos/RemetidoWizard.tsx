@@ -1,6 +1,6 @@
 'use client';
 
-import { CampoLocal } from '@/components/ui/CampoLocal';
+import { CampoLocais } from '@/components/ui/CampoLocais';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconeAlerta } from '@/components/icones/Icones';
@@ -525,7 +525,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
             </div>
           )}
           <div className="field">
-            <CampoLocal id="f-destino" rotulo="Destino" required className="h-11" locais={props.locais ?? []} value={identificacao.destino} onChange={(x) => setIdentificacao({ ...identificacao, destino: x })} />
+            <CampoLocais id="f-destino" rotulo="Destino" required className="h-11" locais={props.locais ?? []} value={identificacao.destino} onChange={(x) => setIdentificacao({ ...identificacao, destino: x })} />
             {errosIdentificacao.destino && <p className="erro-campo" role="alert"><IconeAlerta size={18} aria-hidden="true" />{errosIdentificacao.destino}</p>}
           </div>
         </section>

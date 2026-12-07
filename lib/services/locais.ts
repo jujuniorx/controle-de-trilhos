@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/db';
 import { normalizarLocal } from '@/lib/domain/local';
-import { chaveBusca, sugerirLocal } from '@/lib/domain/locais';
+import { chaveBusca, juntarLocais, separarLocais, sugerirLocal } from '@/lib/domain/locais';
 
 /** Nomes certos dos locais, para a Portaria e o Pátio escolherem (os que estão em revisão ficam de fora). */
 export async function listarLocais(): Promise<string[]> {
@@ -12,10 +12,19 @@ export async function listarLocais(): Promise<string[]> {
 /**
  * Local como vai para o banco. A mesma cidade escrita de outro jeito ("embuguacu-sp") vira a grafia do cadastro
  * ("EMBU-GUAÇU"). Um local que não está no cadastro é gravado como foi digitado (em maiúsculas) e fica para o
- * escritório revisar, com o local mais parecido como sugestão. Nunca impede de salvar: se o cadastro falhar, grava o
- * texto padronizado.
+ * escritório revisar, com o local mais parecido como sugestão. Vários destinos no mesmo campo ("SÃO VICENTE /
+ * PARATINGA") passam um a um e são gravados juntos. Nunca impede de salvar: se o cadastro falhar, grava o texto
+ * padronizado.
  */
 export async function localParaGravar(valor: string | null | undefined, quem: string | null = null): Promise<string> {
+  const partes = separarLocais(normalizarLocal(valor));
+  if (partes.length === 0) return normalizarLocal(valor);
+  const certos: string[] = [];
+  for (const p of partes) certos.push(await umLocalParaGravar(p, quem));
+  return juntarLocais(certos);
+}
+
+async function umLocalParaGravar(valor: string, quem: string | null): Promise<string> {
   const texto = normalizarLocal(valor);
   const chave = chaveBusca(texto);
   if (!chave) return texto;
@@ -64,26 +73,42 @@ export interface LocalCadastro {
 
 export async function listarCadastroLocais(): Promise<LocalCadastro[]> {
   const [locais, valores] = await Promise.all([prisma.local.findMany({ orderBy: { nome: 'asc' } }), valoresGravados()]);
+  // Um campo com dois destinos conta para as duas cidades.
   const porChave = new Map<string, number>();
   for (const v of valores) {
-    const k = chaveBusca(v.valor);
-    porChave.set(k, (porChave.get(k) ?? 0) + v.registros);
+    for (const parte of separarLocais(v.valor)) {
+      const k = chaveBusca(parte);
+      porChave.set(k, (porChave.get(k) ?? 0) + v.registros);
+    }
   }
   return locais.map((l) => ({ id: l.id, nome: l.nome, revisar: l.revisar, sugestao: l.sugestao, criadoPor: l.criadoPor, criadoEm: l.criadoEm, registros: porChave.get(l.chave) ?? 0 }));
 }
 
-/** Troca, em todos os lançamentos de caminhão, as grafias com a chave `de` pelo nome `para`. */
+/**
+ * Troca, em todos os lançamentos de caminhão, a cidade de chave `de` pelo nome `para`, inclusive quando ela está num
+ * campo com mais de um destino ("SÃO VICENTE / PARATINGA" continua com as duas, só a trocada muda).
+ */
 async function trocarNosRegistros(de: string, para: string): Promise<number> {
-  const grafias = [...new Set((await valoresGravados()).map((v) => v.valor).filter((v) => chaveBusca(v) === de))];
-  if (!grafias.length) return 0;
+  const trocas = new Map<string, string>();
+  for (const { valor } of await valoresGravados()) {
+    const partes = separarLocais(valor);
+    if (!partes.some((p) => chaveBusca(p) === de)) continue;
+    const novo = juntarLocais(partes.map((p) => (chaveBusca(p) === de ? para : p)));
+    if (novo !== valor) trocas.set(valor, novo);
+  }
+  if (!trocas.size) return 0;
   const naoVagao = { tipoTransporte: { not: 'VAGAO' as const } };
-  const r = await prisma.$transaction([
-    prisma.movimentacao.updateMany({ where: { ...naoVagao, origem: { in: grafias } }, data: { origem: para } }),
-    prisma.movimentacao.updateMany({ where: { ...naoVagao, destino: { in: grafias } }, data: { destino: para } }),
-    prisma.chegadaCaminhao.updateMany({ where: { origem: { in: grafias } }, data: { origem: para } }),
-    prisma.chegadaCaminhao.updateMany({ where: { destinoCarga: { in: grafias } }, data: { destinoCarga: para } }),
-  ]);
-  return r.reduce((t, x) => t + x.count, 0);
+  let n = 0;
+  for (const [antes, depois] of trocas) {
+    const r = await prisma.$transaction([
+      prisma.movimentacao.updateMany({ where: { ...naoVagao, origem: antes }, data: { origem: depois } }),
+      prisma.movimentacao.updateMany({ where: { ...naoVagao, destino: antes }, data: { destino: depois } }),
+      prisma.chegadaCaminhao.updateMany({ where: { origem: antes }, data: { origem: depois } }),
+      prisma.chegadaCaminhao.updateMany({ where: { destinoCarga: antes }, data: { destinoCarga: depois } }),
+    ]);
+    n += r.reduce((t, x) => t + x.count, 0);
+  }
+  return n;
 }
 
 /** Local em revisão era outro já cadastrado: os lançamentos passam para o certo e o da revisão some. */

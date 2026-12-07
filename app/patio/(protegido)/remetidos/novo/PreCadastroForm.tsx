@@ -1,6 +1,6 @@
 'use client';
 
-import { CampoLocal } from '@/components/ui/CampoLocal';
+import { CampoLocais } from '@/components/ui/CampoLocais';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { preCadastroSyncSchema, TIPOS_REMETIDO } from '@/lib/validation/remetido';
@@ -78,7 +78,7 @@ export function PreCadastroForm({ locais = [] }: { locais?: string[] }) {
         </select>
       </div>
 
-      <CampoLocal id="destino" name="destino" rotulo="Destino" required locais={locais} />
+      <CampoLocais id="destino" name="destino" rotulo="Destino" required locais={locais} />
 
       <div className="field">
         <label htmlFor="numeroDocumento">Nota fiscal (se já souber)</label>

@@ -1156,3 +1156,18 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .local-lista { display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .local-lista summary { display: flex; justify-content: space-between; gap: 8px; min-height: 44px; align-items: center; padding: 0 10px; border-radius: 10px; cursor: pointer; }
 .local-lista summary:hover { background: var(--ln2); }
+
+/* Destino com mais de uma cidade: cidades escolhidas em etiquetas, com botão para tirar. */
+.local-varios { display: grid; gap: 8px; }
+.local-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.local-chips li { display: inline-flex; align-items: center; gap: 4px; padding-left: 12px; border: 1px solid var(--ln2); border-radius: 999px; font-weight: 700; text-transform: uppercase; }
+.local-chips button { background: transparent; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; color: var(--t2); }
+.local-chips button:hover { color: var(--t1); background: var(--ln2); }
+.local-adicionar { background: transparent; justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px dashed var(--ln2); border-radius: 10px; font-weight: 700; color: var(--t1); }
+
+/* Locais para revisar: nome em cima, ações embaixo, sempre no mesmo alinhamento. */
+.local-revisar { flex-direction: column; align-items: stretch; }
+.local-revisar-acoes { align-items: center; }
+.local-revisar-acoes form:first-child { flex-wrap: nowrap; }
+.local-revisar-acoes select { min-width: 220px; }
+.local-varios-rotulo { font-size: .85rem; font-weight: 600; color: var(--t2); margin: 0; }

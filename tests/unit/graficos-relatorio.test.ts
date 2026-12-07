@@ -39,6 +39,13 @@ describe('montarDadosGraficos', () => {
     expect(d.materiais).toEqual([{ rotulo: 'Novo', valor: 67 }]);
   });
 
+  it('carreta com dois destinos conta nas duas cidades com o peso inteiro, e o enviado do período conta uma vez', () => {
+    const d = montarDadosGraficos([mov({ tipo: 'REMETIDO', destino: 'SÃO VICENTE / PARATINGA', grupos: [grupo('TR68', 20)] })]);
+    expect(d.destinos).toContainEqual({ rotulo: 'SÃO VICENTE', valor: 20 });
+    expect(d.destinos).toContainEqual({ rotulo: 'PARATINGA', valor: 20 });
+    expect(d.serie[0]).toMatchObject({ enviado: 20 });
+  });
+
   it('usa meses quando o período é longo e o total dos perfis bate com o resumo (sucata com peso real)', () => {
     const movs = [
       mov({ grupos: [grupo('TR57', 8)] }),

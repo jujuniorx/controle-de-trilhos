@@ -1,5 +1,6 @@
 'use client';
 
+import { CampoLocais } from '@/components/ui/CampoLocais';
 import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -101,7 +102,7 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
         <BuscaMotorista telefone={valores.motoristaTelefone} desabilitado={pendente} aoEscolher={(d) => setValores((a) => ({ ...a, ...d }))} />
       </div>
       {/* Cidades do cadastro de locais: sempre o mesmo nome, sem erro de digitação. */}
-      <CampoLocal id="novo-envio-destino" rotulo="Carregar para (destino)" required className="h-11 w-full" locais={origens} value={valores.destino} onChange={(x) => mudar('destino', x)} disabled={pendente} />
+      <CampoLocais id="novo-envio-destino" rotulo="Carregar para (destino)" required className="h-11 w-full" locais={origens} value={valores.destino} onChange={(x) => mudar('destino', x)} disabled={pendente} />
       <CampoLocal id="novo-envio-origem" rotulo="Local (de onde sai)" className="h-11 w-full" locais={origens} value={valores.origem} onChange={(x) => mudar('origem', x)} disabled={pendente} />
       {campo('materialPrevisto', 'Material')}
       {campo('transportadora', 'Empresa')}

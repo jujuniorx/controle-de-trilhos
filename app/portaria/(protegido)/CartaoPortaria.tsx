@@ -1,5 +1,6 @@
 'use client';
 
+import { CampoLocais } from '@/components/ui/CampoLocais';
 import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -93,7 +94,7 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
   );
 
   // Origem e destino escolhidos do cadastro de locais (o mesmo nome sempre, sem erro de digitação).
-  const local = (id: 'origem' | 'destino', rotulo: string) => (
+  const local = (id: 'origem', rotulo: string) => (
     <CampoLocal id={`${item.id}-${id}`} rotulo={rotulo} locais={origens} value={v[id]} onChange={(x) => set(id)({ target: { value: x } })} disabled={pendente || saiu} />
   );
 
@@ -174,7 +175,8 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
           <Secao titulo="Carga">
             {campo('materialPrevisto', 'Material')}
             {local('origem', 'Origem')}
-            {local('destino', 'Destino')}
+            {/* Uma carreta pode entregar em mais de uma cidade. */}
+            <CampoLocais id={`${item.id}-destino`} rotulo="Destino" locais={origens} value={v.destino} onChange={(x) => set('destino')({ target: { value: x } })} disabled={pendente || saiu} />
           </Secao>
           <div className="grid grid-cols-2 gap-2">
             {campo('capacidadeCarga', 'Limite de carga (t)', { inputMode: 'decimal', maxLength: 6, placeholder: 'ex.: 48 (máx. 200)' })}

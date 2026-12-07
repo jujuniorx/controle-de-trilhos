@@ -1,4 +1,5 @@
 import { arredondar3 } from '@/lib/domain/regras';
+import { separarLocais } from '@/lib/domain/locais';
 import { dataQueVale } from '@/lib/domain/dataQueVale';
 import { chaveLocal, normalizarLocal } from '@/lib/domain/local';
 import { pesoConhecidoDoGrupo, pesoMovimentacao, type MovimentacaoRelatorio } from '@/lib/services/relatorio';
@@ -139,10 +140,12 @@ export function montarDadosGraficos(movs: MovimentacaoRelatorio[]): DadosGrafico
     else ponto.enviado += peso;
     buckets.set(chave, ponto);
 
-    const local = m.tipo === 'RECEBIMENTO' ? m.origem : m.destino;
+    // Carreta com mais de um destino ("SÃO VICENTE / PARATINGA") conta em cada cidade com o peso inteiro: não dá para
+    // saber quanto ficou em cada uma. O total do período (série acima) conta o peso uma vez só.
     const alvo = m.tipo === 'RECEBIMENTO' ? origens : destinos;
-    const chaveDoLocal = chaveLocal(local);
-    if (chaveDoLocal) {
+    for (const local of separarLocais(m.tipo === 'RECEBIMENTO' ? m.origem : m.destino)) {
+      const chaveDoLocal = chaveLocal(local);
+      if (!chaveDoLocal) continue;
       alvo.set(chaveDoLocal, (alvo.get(chaveDoLocal) ?? 0) + peso);
       const rotulo = normalizarLocal(local);
       const atual = rotulosLocal.get(chaveDoLocal);
