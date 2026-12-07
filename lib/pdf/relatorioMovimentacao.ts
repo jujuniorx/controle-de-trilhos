@@ -1,4 +1,5 @@
 import { PaginaPdf, A4_PAISAGEM, montarPdfVarias, quebrarLinhas, larguraTexto } from '@/lib/pdf/simples';
+import { dataQueVale } from '@/lib/domain/dataQueVale';
 import { nfsEmTexto } from '@/lib/nf';
 import { normalizarLocal } from '@/lib/domain/local';
 import { pecasDoGrupo } from '@/lib/domain/regras';
@@ -108,7 +109,8 @@ function linhaDe(mov: MovimentacaoRelatorio): LinhaRelatorio {
   const metros = mov.grupos.reduce((acc, g) => acc + Number(g.metrosTotal), 0);
   return {
     valores: [
-      dataCurta(mov.dataMovimentacao),
+      // Recebimento pela data de carregamento (ver dataQueVale).
+      dataCurta(dataQueVale(mov)),
       mov.tipo === 'RECEBIMENTO' ? 'Recebimento' : 'Remetido',
       nfsEmTexto(mov) || 'Em aberto',
       normalizarLocal(mov.tipo === 'RECEBIMENTO' ? mov.origem : mov.destino) || '—',
@@ -132,7 +134,7 @@ export function gerarRelatorioMovimentacaoPdf(
 ): Buffer {
   const paginas: PaginaPdf[] = [];
   const resumo = resumoRelatorio(movimentacoes);
-  const ordenadas = [...movimentacoes].sort((a, b) => (a.dataMovimentacao?.getTime() ?? 0) - (b.dataMovimentacao?.getTime() ?? 0));
+  const ordenadas = [...movimentacoes].sort((a, b) => (dataQueVale(a)?.getTime() ?? 0) - (dataQueVale(b)?.getTime() ?? 0));
 
   let pagina = novaPagina();
   let y = TOPO_CONTEUDO;

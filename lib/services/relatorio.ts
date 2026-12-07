@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { filtroDataQueVale } from '@/lib/domain/dataQueVale';
 import { prisma } from '@/lib/db';
 import { arredondar3 } from '@/lib/domain/regras';
 import { normalizarLocal } from '@/lib/domain/local';
@@ -48,10 +49,12 @@ function montarWhere(filtros: FiltrosRelatorioInput): Prisma.MovimentacaoWhereIn
   }
 
   if (filtros.dataInicio || filtros.dataFim) {
-    where.dataMovimentacao = {
+    // Recebimento conta pela data de carregamento; remetido pela do envio (ver dataQueVale).
+    const intervalo = {
       ...(filtros.dataInicio ? { gte: new Date(`${filtros.dataInicio}T00:00:00`) } : {}),
       ...(filtros.dataFim ? { lte: new Date(`${filtros.dataFim}T23:59:59`) } : {}),
     };
+    where.AND = [...((where.AND as Prisma.MovimentacaoWhereInput[] | undefined) ?? []), filtroDataQueVale(intervalo)];
   }
 
   if (filtros.perfil || filtros.material || filtros.classificacao) {

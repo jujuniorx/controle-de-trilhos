@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db';
+import { dataQueVale, filtroDataQueVale } from '@/lib/domain/dataQueVale';
 import { METROS_POR_BARRA } from '@/lib/domain/informativo';
 import { buscarMovimentacoesRelatorio, pesoMovimentacao } from '@/lib/services/relatorio';
 import { pesosPorChave } from '@/lib/services/graficosRelatorio';
@@ -160,7 +161,7 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
       return movs.map((mov) => {
         const pecas = mov.grupos.reduce((t, g) => t + g.medicoes.reduce((a, m) => a + m.quantidade, 0), 0);
         const metros = mov.grupos.reduce((t, g) => t + Number(g.metrosTotal), 0);
-        return { data: mov.dataMovimentacao ?? mov.createdAt, valores: [1, pecas, metros, pesoMovimentacao(mov), ...pesoPorMaterial(mov)] };
+        return { data: dataQueVale(mov) ?? mov.createdAt, valores: [1, pecas, metros, pesoMovimentacao(mov), ...pesoPorMaterial(mov)] };
       });
     },
   },
@@ -244,23 +245,24 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
         where: {
           tipo: 'RECEBIMENTO',
           equipeGeracao: { not: null },
-          dataMovimentacao: {
-            // A data do recebimento é gravada à meia-noite UTC do próprio dia (ex.: 2026-12-03T00:00Z).
-            gte: new Date(`${DATA_CORTE_REAL_SISTEMA}T00:00:00Z`),
-            lte: new Date(`${fim}T23:59:59Z`),
-          },
+          // A geração conta no dia do carregamento (antigo sem carregamento: no da chegada). As datas são gravadas à
+          // meia-noite UTC do próprio dia (ex.: 2026-12-03T00:00Z).
+          ...filtroDataQueVale({ gte: new Date(`${DATA_CORTE_REAL_SISTEMA}T00:00:00Z`), lte: new Date(`${fim}T23:59:59Z`) }),
         },
         select: {
+          tipo: true,
           dataMovimentacao: true,
+          dataCarregamento: true,
           equipeGeracao: true,
           grupos: { select: { metrosTotal: true, tipoMaterial: true } },
         },
       });
       for (const r of recebidos) {
-        if (!r.dataMovimentacao || !r.equipeGeracao) continue;
+        const data = dataQueVale(r);
+        if (!data || !r.equipeGeracao) continue;
         const k = TURMAS_GERACAO.findIndex((t) => t.codigo === r.equipeGeracao);
         if (k < 0) continue;
-        const chave = r.dataMovimentacao.toISOString().slice(0, 10);
+        const chave = data.toISOString().slice(0, 10);
         const metros = r.grupos
           .filter((g) => g.tipoMaterial !== 'NOVO')
           .reduce((soma, g) => soma + Number(g.metrosTotal ?? 0), 0);

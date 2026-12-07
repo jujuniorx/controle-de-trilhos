@@ -56,6 +56,8 @@ export interface MovimentacaoRomaneio {
   responsavelPatio: string | null;
   observacao?: string | null;
   dataMovimentacao: Date | null;
+  /** Recebimento: quando a carga saiu da origem. */
+  dataCarregamento?: Date | null;
   status: string;
   grupos: GrupoRomaneio[];
   remetidoDetalhe?: { tipoRemetido: string | null } | null;
@@ -282,7 +284,8 @@ export function htmlRomaneioRecebimento(mov: MovimentacaoRomaneio, nonce: string
     infos: [
       ['Origem', normalizarLocal(mov.origem)],
       ['Tipo de Transporte', rotuloTransporte(mov.tipoTransporte)],
-      ['Data', fmtData(mov.dataMovimentacao)],
+      ['Carregamento', fmtData(mov.dataCarregamento)],
+      ['Chegada na usina', fmtData(mov.dataMovimentacao)],
       ['Responsável (Pátio)', mov.responsavelPatio],
       ['Cavalo', mov.placaCavalo],
       ['Carreta(s)', carretas(mov)],

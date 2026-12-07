@@ -1,5 +1,6 @@
 import { nfsEmTexto } from '@/lib/nf';
 import { rotuloTransporte } from '@/lib/domain/transporte';
+import { dataQueVale } from '@/lib/domain/dataQueVale';
 import ExcelJS from 'exceljs';
 import type { MovimentacaoRelatorio } from '@/lib/services/relatorio';
 import { pecasDoGrupo, arredondar3 } from '@/lib/domain/regras';
@@ -135,13 +136,14 @@ function montarRecebidos(sheet: ExcelJS.Worksheet, movimentacoes: MovimentacaoRe
   sheet.addRow(FAIXAS_RECEBIDOS);
   sheet.addRow(COLUNAS_RECEBIDOS);
 
-  // Recebidos em ordem crescente de data (dia 1 em cima, último dia embaixo), como a planilha da empresa.
+  // Recebidos em ordem crescente de data (dia 1 em cima, último dia embaixo), como a planilha da empresa. A data é a
+  // do carregamento, não a de chegada na usina (ver dataQueVale).
   const cronologico = [...movimentacoes].sort(
-    (a, b) => (a.dataMovimentacao?.getTime() ?? 0) - (b.dataMovimentacao?.getTime() ?? 0) || a.createdAt.getTime() - b.createdAt.getTime(),
+    (a, b) => (dataQueVale(a)?.getTime() ?? 0) - (dataQueVale(b)?.getTime() ?? 0) || a.createdAt.getTime() - b.createdAt.getTime(),
   );
 
   for (const mov of cronologico) {
-    const [dia, mes, ano] = diaMesAno(mov.dataMovimentacao);
+    const [dia, mes, ano] = diaMesAno(dataQueVale(mov));
     const primeiraLinha = sheet.rowCount + 1;
     const base = [
       dia,

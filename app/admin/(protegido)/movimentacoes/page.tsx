@@ -1,4 +1,5 @@
 import { rotuloStatusRemetido } from '@/lib/domain/statusRemetido';
+import { dataQueVale } from '@/lib/domain/dataQueVale';
 import { nfsEmTexto, rotuloNfs } from '@/lib/nf';
 import Link from 'next/link';
 import { fmtMetros, fmtToneladas } from '@/lib/format';
@@ -44,7 +45,7 @@ function CabecalhoMovimentacoes() {
       <tr>
         <th>Tipo</th>
         <th>Data</th>
-        <th>Carregamento</th>
+        <th>Chegada na usina</th>
         <th>NF</th>
         <th>Origem/Destino</th>
         <th>Caminhão</th>
@@ -65,19 +66,14 @@ function LinhaTabela({ mov }: { mov: MovimentacaoRelatorio }) {
   return (
     <tr data-mov-id={mov.id} data-mov-rotulo={mov.numeroDocumento ? rotuloNfs(mov) : (mov.destino ?? mov.origem ?? 'Movimentação em aberto')}>
       <td data-label="Tipo">{mov.tipo === 'RECEBIMENTO' ? 'Recebimento' : 'Remetido'}</td>
+      {/* Data que vale: no recebimento é a do carregamento (é a que entra no relatório e na planilha). */}
       <td data-label="Data">
         <span className="data-hora">
-          {fmtData(mov.dataMovimentacao)}
+          {fmtData(dataQueVale(mov))}
           <small>{fmtHora(mov.createdAt)}</small>
         </span>
       </td>
-      <td data-label="Carregamento">
-        {mov.tipo === 'RECEBIMENTO' ? (
-          mov.dataCarregamento ? fmtData(mov.dataCarregamento) : <span className="text-ink-muted">Não informada</span>
-        ) : (
-          fmtData(mov.dataMovimentacao)
-        )}
-      </td>
+      <td data-label="Chegada na usina">{mov.tipo === 'RECEBIMENTO' ? fmtData(mov.dataMovimentacao) : '—'}</td>
       <td data-label="NF">{nfsEmTexto(mov) || <span className="badge badge-muted">Em aberto</span>}</td>
       <td data-label="Origem/Destino" className="celula-nome">{normalizarLocal(mov.tipo === 'RECEBIMENTO' ? mov.origem : mov.destino)}</td>
       <td data-label="Caminhão">

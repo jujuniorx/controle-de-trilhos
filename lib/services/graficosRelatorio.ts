@@ -1,4 +1,5 @@
 import { arredondar3 } from '@/lib/domain/regras';
+import { dataQueVale } from '@/lib/domain/dataQueVale';
 import { chaveLocal, normalizarLocal } from '@/lib/domain/local';
 import { pesoConhecidoDoGrupo, pesoMovimentacao, type MovimentacaoRelatorio } from '@/lib/services/relatorio';
 
@@ -30,8 +31,9 @@ const ROTULO_MATERIAL: Record<string, string> = { NOVO: 'Novo', REEMPREGO: 'Reem
 const DIA = 24 * 60 * 60 * 1000;
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
+/** Data que vale para o gráfico: carregamento no recebimento, envio no remetido. */
 function dataDe(mov: MovimentacaoRelatorio): Date {
-  return mov.dataMovimentacao ?? mov.createdAt;
+  return dataQueVale(mov) ?? mov.createdAt;
 }
 
 /** Início (UTC) da semana de segunda-feira que contém `d`. */
