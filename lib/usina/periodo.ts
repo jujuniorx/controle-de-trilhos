@@ -228,7 +228,11 @@ export function separarObservacoes(
   const motivos: Record<string, string> = {};
   const parciais = new Set<string>();
   for (const d of dias) {
-    if (!semProducao(d)) continue;
+    if (!semProducao(d)) {
+      // Dia com produção e alguém de folga (W61 trabalhou, W62 folgou): "Folga parcial", e a folga fica na lista.
+      if (validas.some((e) => e.data === d && motivoDoDia(e.texto) === 'Folga')) parciais.add(d);
+      continue;
+    }
     const contagem = new Map<string, number>();
     let alguemTrabalhou = false;
     for (const e of validas) {
@@ -274,7 +278,10 @@ export function separarObservacoes(
   grupos.sort((a, b) => (a.ini === b.ini ? 0 : a.ini < b.ini ? -1 : 1));
   const linhas = grupos.map((g) => `${rotuloFaixaCurta(g.ini, g.fim)} · ${g.rotulos.length ? `${juntarRotulos(g.rotulos)}: ` : ''}${g.texto}`);
   for (const d of parciais) motivos[d] = 'Folga parcial';
-  return { motivos, linhas };
+  // Na ordem dos dias, para quem lê a lista de motivos.
+  const ordenados: Record<string, string> = {};
+  for (const d of dias) if (motivos[d]) ordenados[d] = motivos[d];
+  return { motivos: ordenados, linhas };
 }
 
 /** Local de verdade, ou null quando a pessoa escreveu só um marcador de "sem local" ("N/A", "-", "nenhum"). */

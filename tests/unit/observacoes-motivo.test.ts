@@ -104,6 +104,21 @@ describe('observações de sexta a domingo', () => {
   });
 });
 
+describe('folga parcial em dia com produção', () => {
+  it('serra: W61 produziu e W62 folgou, o dia ganha "Folga parcial" e a folga continua na lista', () => {
+    const r = separarObservacoes(
+      [
+        { data: '2026-11-21', rotulo: 'W61', texto: 'Recolhimento de 10 barras concluído.' },
+        { data: '2026-11-21', rotulo: 'W62', texto: 'Folga' },
+      ],
+      DIAS,
+      (d) => d !== '2026-11-21',
+    );
+    expect(r.motivos).toEqual({ '2026-11-21': 'Folga parcial' });
+    expect(r.linhas).toEqual(['Sáb 21/11 · W61: Recolhimento de 10 barras concluído.', 'Sáb 21/11 · W62: Folga']);
+  });
+});
+
 describe('local da equipe', () => {
   it('marcador de "sem local" não vira local', () => {
     expect(localValido('N/A')).toBeNull();
