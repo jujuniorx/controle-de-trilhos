@@ -212,8 +212,8 @@ export interface EntradaObservacao { data: string; rotulo?: string; texto: strin
  * - `motivos`: o motivo de cada dia sem produção ("Feriado", "Folga"), para aparecer no próprio gráfico, embaixo do dia;
  * - `linhas`: o resto, que é informação de verdade, com o dia na frente. O mesmo texto em dias seguidos vira uma faixa
  *   ("Sáb 21 a Dom 22/11 · ...") e o mesmo texto de várias equipes no mesmo dia vira uma linha ("Equipes 2 e 3: ...").
- * Um motivo só sai da lista quando o dia não teve produção e bate com o motivo escolhido para o dia; o resto continua na
- * lista, para nada sumir.
+ * Um motivo só sai da lista quando o dia não teve produção, todas as observações do dia são motivo (ninguém trabalhou) e
+ * ele bate com o motivo escolhido para o dia; o resto continua na lista, para nada sumir.
  */
 export function separarObservacoes(
   entradas: EntradaObservacao[],
@@ -229,11 +229,16 @@ export function separarObservacoes(
   for (const d of dias) {
     if (!semProducao(d)) continue;
     const contagem = new Map<string, number>();
+    let alguemTrabalhou = false;
     for (const e of validas) {
       if (e.data !== d) continue;
       const m = motivoDoDia(e.texto);
       if (m) contagem.set(m, (contagem.get(m) ?? 0) + 1);
+      else alguemTrabalhou = true;
     }
+    // Se uma equipe escreveu algo que não é motivo (trabalhou, mesmo sem produção), o dia não ganha etiqueta: a folga
+    // das outras fica na lista ("Equipes 2 e 3: Folga"), ao lado do que a equipe fez.
+    if (alguemTrabalhou) continue;
     let melhor: string | null = null;
     for (const [m, n] of contagem) if (melhor === null || n > contagem.get(melhor)!) melhor = m;
     if (melhor) motivos[d] = melhor;

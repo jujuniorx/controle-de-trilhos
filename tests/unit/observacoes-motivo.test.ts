@@ -33,8 +33,26 @@ describe('observações de sexta a domingo', () => {
       DIAS,
       nada,
     );
-    expect(r.motivos).toEqual({ '2026-11-20': 'Feriado', '2026-11-21': 'Folga', '2026-11-22': 'Folga' });
-    expect(r.linhas).toEqual(['Sex 20/11 · Equipe 1: Barras cortadas 36 metros']);
+    // Sexta: a Equipe 1 trabalhou, então o dia não vira "Feriado" no gráfico e o feriado das outras fica na lista.
+    expect(r.motivos).toEqual({ '2026-11-21': 'Folga', '2026-11-22': 'Folga' });
+    expect(r.linhas).toEqual(['Sex 20/11 · Equipe 1: Barras cortadas 36 metros', 'Sex 20/11 · Equipes 2 e 3: Feriado']);
+  });
+
+  it('duas equipes de folga e uma trabalhando: o dia não vira "Folga" e a caixa mostra as duas coisas', () => {
+    const r = separarObservacoes(
+      [
+        { data: '2026-11-20', rotulo: 'Equipe 1 (ZPT)', texto: 'Cortes e remontes realizados.' },
+        { data: '2026-11-20', rotulo: 'Equipe 2', texto: 'Folga' },
+        { data: '2026-11-20', rotulo: 'Equipe 3', texto: 'Folga' },
+        { data: '2026-11-22', rotulo: 'Equipe 1 (ZPT)', texto: 'Folga' },
+        { data: '2026-11-22', rotulo: 'Equipe 2', texto: 'Folga' },
+        { data: '2026-11-22', rotulo: 'Equipe 3', texto: 'Folga' },
+      ],
+      DIAS,
+      nada,
+    );
+    expect(r.motivos).toEqual({ '2026-11-22': 'Folga' });
+    expect(r.linhas).toEqual(['Sex 20/11 · Equipe 1 (ZPT): Cortes e remontes realizados.', 'Sex 20/11 · Equipes 2 e 3: Folga']);
   });
 
   it('serra da imagem: W61 e W62 sem nada a mais, a caixa fica vazia', () => {
