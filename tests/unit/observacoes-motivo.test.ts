@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { motivoDoDia, separarObservacoes } from '@/lib/usina/periodo';
+import { localValido, motivoDoDia, separarObservacoes } from '@/lib/usina/periodo';
 
 const DIAS = ['2026-11-20', '2026-11-21', '2026-11-22'];
 const nada = () => true;
@@ -51,7 +51,7 @@ describe('observações de sexta a domingo', () => {
       DIAS,
       nada,
     );
-    expect(r.motivos).toEqual({ '2026-11-22': 'Folga' });
+    expect(r.motivos).toEqual({ '2026-11-20': 'Folga parcial', '2026-11-22': 'Folga' });
     expect(r.linhas).toEqual(['Sex 20/11 · Equipe 1 (ZPT): Cortes e remontes realizados.', 'Sex 20/11 · Equipes 2 e 3: Folga']);
   });
 
@@ -101,5 +101,17 @@ describe('observações de sexta a domingo', () => {
   it('observação do setor (sem rótulo) sai sem dois-pontos', () => {
     const r = separarObservacoes([{ data: '2026-11-20', texto: 'Falta de energia' }], DIAS, () => false);
     expect(r.linhas).toEqual(['Sex 20/11 · Falta de energia']);
+  });
+});
+
+describe('local da equipe', () => {
+  it('marcador de "sem local" não vira local', () => {
+    expect(localValido('N/A')).toBeNull();
+    expect(localValido(' n/a ')).toBeNull();
+    expect(localValido('-')).toBeNull();
+    expect(localValido('Nenhum')).toBeNull();
+    expect(localValido('')).toBeNull();
+    expect(localValido(null)).toBeNull();
+    expect(localValido('ZPT')).toBe('ZPT');
   });
 });

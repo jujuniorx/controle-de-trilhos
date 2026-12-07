@@ -207,9 +207,12 @@ export function desenharGrafico(p: PaginaPdf, g: GraficoRelatorio, x: number, yB
     // Motivo do dia sem produção (Feriado, Folga) numa etiqueta logo abaixo do nome do dia, no lugar da barra vazia.
     const etiqueta = g.etiquetas?.[i];
     if (etiqueta) {
-      const lt = larguraTexto(etiqueta, 5);
+      // Etiqueta comprida ("Folga parcial") em coluna estreita: a letra diminui até caber na largura do dia.
+      let fonte = 5;
+      while (fonte > 3.5 && larguraTexto(etiqueta, fonte) + 6 > gw - 1) fonte -= 0.25;
+      const lt = larguraTexto(etiqueta, fonte);
       p.arredondado(cx - lt / 2 - 3, yRotulo - 9, lt + 6, 7, 3, hex('#eef2f6'));
-      textoCentro(p, etiqueta, cx, yRotulo - 7, 5, 'normal', hex('#64748b'));
+      textoCentro(p, etiqueta, cx, yRotulo - 7, fonte, 'normal', hex('#64748b'));
     }
   });
 }

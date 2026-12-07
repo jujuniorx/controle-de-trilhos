@@ -226,6 +226,7 @@ export function separarObservacoes(
     .map((e) => ({ data: e.data, rotulo: e.rotulo?.trim() ?? '', texto: e.texto.trim() }));
 
   const motivos: Record<string, string> = {};
+  const parciais = new Set<string>();
   for (const d of dias) {
     if (!semProducao(d)) continue;
     const contagem = new Map<string, number>();
@@ -236,14 +237,18 @@ export function separarObservacoes(
       if (m) contagem.set(m, (contagem.get(m) ?? 0) + 1);
       else alguemTrabalhou = true;
     }
-    // Se uma equipe escreveu algo que não é motivo (trabalhou, mesmo sem produção), o dia não ganha etiqueta: a folga
-    // das outras fica na lista ("Equipes 2 e 3: Folga"), ao lado do que a equipe fez.
-    if (alguemTrabalhou) continue;
+    // Se uma equipe escreveu algo que não é motivo (trabalhou, mesmo sem produção), a folga das outras continua na
+    // lista ("Equipes 2 e 3: Folga"), ao lado do que a equipe fez, e o dia ganha "Folga parcial".
+    if (alguemTrabalhou) {
+      if (contagem.has('Folga')) parciais.add(d);
+      continue;
+    }
     let melhor: string | null = null;
     for (const [m, n] of contagem) if (melhor === null || n > contagem.get(melhor)!) melhor = m;
     if (melhor) motivos[d] = melhor;
   }
 
+  // A etiqueta de folga parcial entra depois de separar o resto: as linhas de folga daquele dia ficam na lista.
   const resto = validas
     .filter((e) => !(motivos[e.data] && motivoDoDia(e.texto) === motivos[e.data]))
     .sort((a, b) => (a.data === b.data ? 0 : a.data < b.data ? -1 : 1));
@@ -268,5 +273,14 @@ export function separarObservacoes(
   }
   grupos.sort((a, b) => (a.ini === b.ini ? 0 : a.ini < b.ini ? -1 : 1));
   const linhas = grupos.map((g) => `${rotuloFaixaCurta(g.ini, g.fim)} · ${g.rotulos.length ? `${juntarRotulos(g.rotulos)}: ` : ''}${g.texto}`);
+  for (const d of parciais) motivos[d] = 'Folga parcial';
   return { motivos, linhas };
+}
+
+/** Local de verdade, ou null quando a pessoa escreveu só um marcador de "sem local" ("N/A", "-", "nenhum"). */
+const SEM_LOCAL = new Set(['n/a', 'na', 'n.a', 'n.a.', '-', '--', '—', 'x', 'nenhum', 'nenhuma', 'sem local', 'nao', 'não', 'nao se aplica', 'não se aplica']);
+export function localValido(local: string | null | undefined): string | null {
+  const t = (local ?? '').trim();
+  if (!t || SEM_LOCAL.has(t.toLowerCase())) return null;
+  return t;
 }

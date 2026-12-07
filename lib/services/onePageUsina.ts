@@ -12,7 +12,7 @@ import {
 } from '@/lib/services/usina';
 import { seriesDaSemana } from '@/lib/services/usinaGraficos';
 import { prisma } from '@/lib/db';
-import { intervaloDoPeriodo, rotuloDoDia, desdeValido, diasDaFaixa, linhasPorDia, rotuloFaixaCurta, separarObservacoes, type EntradaObservacao } from '@/lib/usina/periodo';
+import { intervaloDoPeriodo, rotuloDoDia, desdeValido, diasDaFaixa, linhasPorDia, rotuloFaixaCurta, separarObservacoes, localValido, motivoDoDia, type EntradaObservacao } from '@/lib/usina/periodo';
 import { observacoesDoPeriodo } from '@/lib/services/observacaoSetor';
 import { somarDias } from '@/lib/usina/diasUteis';
 import { METROS_POR_BARRA } from '@/lib/domain/informativo';
@@ -120,12 +120,14 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
   const rotuloEquipe: Record<string, string> = { ALECIO: 'Equipe 1', BRUNO: 'Equipe 2', REGINALDO: 'Equipe 3' };
   // Ordem fixa do cadastro (Alécio, Bruno, Reginaldo). Cada equipe com lançamento no dia aparece com o local,
   // mesmo sem observação. Formato: "Nome (LOCAL): observação".
+  // Local só quando é um local de verdade e a equipe trabalhou: "N/A" some, e quem estava de folga não tem local.
+  const localEquipe = (e: (typeof equipesDia)[number]) => (motivoDoDia(e.observacao ?? '') ? null : localValido(e.local));
   const textoEquipe = (e: (typeof equipesDia)[number]) => {
-    const local = e.local?.trim();
+    const local = localEquipe(e);
     const texto = e.observacao?.trim() || 'Sem observação.';
     return `${rotuloEquipe[e.lider] ?? e.lider}${local ? ` (${local})` : ''}: ${texto}`;
   };
-  const temInfoEquipe = (e: (typeof equipesDia)[number]) => !!e.local?.trim() || !!e.observacao?.trim();
+  const temInfoEquipe = (e: (typeof equipesDia)[number]) => !!localValido(e.local) || !!e.observacao?.trim();
   const ordemLider = (lider: string) => LIDERES.findIndex((l) => l.valor === lider);
   // Vários dias: cada equipe com o local é o rótulo e a observação é o texto, para os motivos (Feriado, Folga) irem
   // para o gráfico e o mesmo texto de várias equipes virar uma linha só (separarObservacoes, mais abaixo).
@@ -133,7 +135,7 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
     .filter(temInfoEquipe)
     .sort((a, b) => ordemLider(a.lider) - ordemLider(b.lider))
     .map((e) => {
-      const local = e.local?.trim();
+      const local = localEquipe(e);
       return { data: iso(e.data), rotulo: `${rotuloEquipe[e.lider] ?? e.lider}${local ? ` (${local})` : ''}`, texto: e.observacao?.trim() || 'Sem observação.' };
     });
   const observacoesGeracao = varios
