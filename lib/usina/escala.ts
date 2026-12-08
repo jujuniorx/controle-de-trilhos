@@ -530,3 +530,24 @@ export function sugerirMes(
   }
   return { celulas, responsaveis, dias };
 }
+
+// ── Versão da escala ────────────────────────────────────────────────────────
+// Várias pessoas editam a escala. A versão do mês é o horário da semana gravada por último: a tela guarda a versão
+// que carregou, confere de tempos em tempos se apareceu uma mais nova e, ao salvar, o servidor recusa se a versão
+// mudou no meio do caminho (assim ninguém grava por cima do que o outro acabou de salvar).
+
+export interface VersaoEscala {
+  /** Horário ISO da última gravação; '' quando o mês nunca foi salvo. */
+  versao: string;
+  /** Quem gravou por último ('' quando não se sabe). */
+  por: string;
+}
+
+export function versaoDaEscala(semanas: { atualizadoEm: Date; atualizadoPor?: string | null }[]): VersaoEscala {
+  let ultima: (typeof semanas)[number] | undefined;
+  for (const s of semanas) if (!ultima || s.atualizadoEm > ultima.atualizadoEm) ultima = s;
+  return ultima ? { versao: ultima.atualizadoEm.toISOString(), por: ultima.atualizadoPor ?? '' } : { versao: '', por: '' };
+}
+
+/** A versão `a` é mais nova que a `b`? (ISO compara como texto; '' é a mais antiga.) */
+export const versaoMaisNova = (a: string, b: string) => a > b;

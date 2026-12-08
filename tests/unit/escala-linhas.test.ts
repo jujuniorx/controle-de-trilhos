@@ -12,6 +12,8 @@ import {
   montarMes,
   montarHistorico,
   sugerirMes,
+  versaoDaEscala,
+  versaoMaisNova,
   type LinhasEscala,
 } from '@/lib/usina/escala';
 
@@ -107,5 +109,24 @@ describe('linhas editáveis da escala', () => {
     expect(sug.celulas.Iabc123['2026-12-01']).toBe('O');
     expect(sug.celulas.Iabc123['2026-12-08']).toBe('F');
     expect(sug.celulas.JEAN).toBeUndefined();
+  });
+});
+
+describe('versão da escala do mês', () => {
+  it('é a semana gravada por último, com quem gravou', () => {
+    const v = versaoDaEscala([
+      { atualizadoEm: new Date('2026-12-08T17:50:43.523Z'), atualizadoPor: 'Junior' },
+      { atualizadoEm: new Date('2026-12-08T17:50:43.570Z'), atualizadoPor: 'Daniel' },
+      { atualizadoEm: new Date('2026-12-01T10:00:00.000Z'), atualizadoPor: null },
+    ]);
+    expect(v).toEqual({ versao: '2026-12-08T17:50:43.570Z', por: 'Daniel' });
+    expect(versaoDaEscala([])).toEqual({ versao: '', por: '' });
+  });
+
+  it('diz se uma versão é mais nova que a da tela', () => {
+    expect(versaoMaisNova('2026-12-08T17:50:43.570Z', '2026-12-08T17:50:43.523Z')).toBe(true);
+    expect(versaoMaisNova('2026-12-08T17:50:43.570Z', '2026-12-08T17:50:43.570Z')).toBe(false);
+    expect(versaoMaisNova('2026-12-08T17:50:43.570Z', '')).toBe(true);
+    expect(versaoMaisNova('', '2026-12-08T17:50:43.570Z')).toBe(false);
   });
 });

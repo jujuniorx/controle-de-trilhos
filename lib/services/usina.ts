@@ -694,21 +694,49 @@ export async function sugestaoDoMes(mes: string, mesAtual: string, linhasAtivas?
   return sugestao;
 }
 
-/** Grava o mês: cada semana que toca o mês recebe só os dias do mês; os outros dias dela ficam como estavam. */
-export async function salvarEscalaDoMes(mes: string, mudanca: import('@/lib/usina/escala').MudancaMes) {
-  const { semanasDoMes, aplicarNaSemana } = await import('@/lib/usina/escala');
+/** Versão da escala do mês: horário e autor da semana gravada por último. */
+export async function versaoDoMes(mes: string) {
+  const { semanasDoMes, versaoDaEscala } = await import('@/lib/usina/escala');
   const semanas = semanasDoMes(mes);
-  await prisma.$transaction(async (tx) => {
+  const linhas = await prisma.escalaSemana.findMany({
+    where: { semanaInicio: { in: semanas.map(dataBanco) } },
+    select: { atualizadoEm: true, atualizadoPor: true },
+  });
+  return versaoDaEscala(linhas);
+}
+
+/**
+ * Grava o mês: cada semana que toca o mês recebe só os dias do mês; os outros dias dela ficam como estavam.
+ * Com `base` (a versão que a tela carregou), recusa se alguém salvou depois: devolve a versão de quem salvou.
+ */
+export async function salvarEscalaDoMes(
+  mes: string,
+  mudanca: import('@/lib/usina/escala').MudancaMes,
+  opcoes: { base?: string; por?: string } = {},
+): Promise<{ ok: true; versao: string } | { ok: false; conflito: import('@/lib/usina/escala').VersaoEscala }> {
+  const { semanasDoMes, aplicarNaSemana, versaoDaEscala, versaoMaisNova } = await import('@/lib/usina/escala');
+  const semanas = semanasDoMes(mes);
+  return prisma.$transaction(async (tx) => {
+    // Um salvamento de escala por vez: dois "Salvar" ao mesmo tempo não passam juntos pela conferência da versão.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('escala-salvar'))`;
     const atuais = await tx.escalaSemana.findMany({ where: { semanaInicio: { in: semanas.map(dataBanco) } } });
+    const atual = versaoDaEscala(atuais);
+    if (opcoes.base !== undefined && versaoMaisNova(atual.versao, opcoes.base)) return { ok: false as const, conflito: atual };
     const porSemana = new Map(atuais.map((a) => [a.semanaInicio.toISOString().slice(0, 10), a.conteudo]));
+    const por = opcoes.por ?? null;
     for (const segunda of semanas) {
       const conteudo = aplicarNaSemana(mes, segunda, porSemana.get(segunda), mudanca);
       await tx.escalaSemana.upsert({
         where: { semanaInicio: dataBanco(segunda) },
-        update: { conteudo },
-        create: { semanaInicio: dataBanco(segunda), conteudo },
+        update: { conteudo, atualizadoPor: por },
+        create: { semanaInicio: dataBanco(segunda), conteudo, atualizadoPor: por },
       });
     }
+    const gravadas = await tx.escalaSemana.findMany({
+      where: { semanaInicio: { in: semanas.map(dataBanco) } },
+      select: { atualizadoEm: true, atualizadoPor: true },
+    });
+    return { ok: true as const, versao: versaoDaEscala(gravadas).versao };
   });
 }
 

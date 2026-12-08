@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   SIGLA_DIA,
   diaDaSemana,
@@ -9,6 +10,8 @@ import {
   contarDia,
   estiloSituacao,
   CODIGO_OPERACAO,
+  versaoMaisNova,
+  type VersaoEscala,
   type Celulas,
   type Codigo,
   type EscalaMes,
@@ -24,6 +27,18 @@ import { IconeEditar } from '@/components/icones/Icones';
 interface Resultado {
   ok: boolean;
   erro?: string;
+  versao?: string;
+  conflito?: boolean;
+}
+
+/** De quanto em quanto tempo a tela confere se alguém salvou a escala. */
+const INTERVALO_CONFERIR = 30_000;
+
+function quando(iso: string, hoje: string): string {
+  const d = new Date(iso);
+  const dia = d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const hora = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+  return dia === hoje ? `hoje às ${hora}` : `${dia.slice(8)}/${dia.slice(5, 7)} às ${hora}`;
 }
 
 const copiar = (c: Celulas): Celulas => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, { ...v }]));
@@ -41,6 +56,7 @@ const chavesDe = (c?: Celulas) => new Set(Object.entries(c ?? {}).flatMap(([id, 
  */
 export function EscalaMesGrade({
   escala,
+  versao,
   sugestao,
   hoje,
   acao,
@@ -53,6 +69,8 @@ export function EscalaMesGrade({
   acaoLinhas,
 }: {
   escala: EscalaMes;
+  /** Versão do mês que veio do servidor (quem salvou por último e quando). */
+  versao: VersaoEscala;
   sugestao?: SugestaoMes;
   hoje: string;
   acao: (anterior: Resultado | undefined, formData: FormData) => Promise<Resultado>;
@@ -82,6 +100,24 @@ export function EscalaMesGrade({
   // Se a situação escolhida for desativada, o pincel volta para a primeira ativa.
   const pincel: Codigo = pincelEscolhido === '' || ativas.some((x) => x.codigo === pincelEscolhido) ? pincelEscolhido : ativas[0]?.codigo ?? '';
   const [sujo, setSujo] = useState(!!sugestao);
+  // A pessoa mexeu na escala nesta tela (a sugestão automática sozinha não conta).
+  const [editou, setEditou] = useState(false);
+  // Versão que está na tela; vai junto ao salvar para o servidor recusar se alguém salvou no meio do caminho.
+  const [versaoTela, setVersaoTela] = useState(versao.versao);
+  // Alguém salvou enquanto esta tela tinha mudanças não salvas.
+  const [avisoRemoto, setAvisoRemoto] = useState<VersaoEscala | null>(null);
+  const [ocultarResultado, setOcultarResultado] = useState(false);
+  const router = useRouter();
+  const editouRef = useRef(editou);
+  const versaoTelaRef = useRef(versaoTela);
+  useEffect(() => {
+    editouRef.current = editou;
+    versaoTelaRef.current = versaoTela;
+  }, [editou, versaoTela]);
+  const mexer = () => {
+    setSujo(true);
+    setEditou(true);
+  };
   const pintando = useRef(false);
   const tipoPonteiro = useRef('');
   const rolagem = useRef<HTMLDivElement>(null);
@@ -98,8 +134,58 @@ export function EscalaMesGrade({
   useEffect(() => {
     if (!estado?.ok) return;
     setSujo(false);
+    setEditou(false);
     setSugeridas(new Set());
+    setAvisoRemoto(null);
+    if (estado.versao) setVersaoTela(estado.versao);
   }, [estado]);
+
+  // Chegou do servidor uma versão mais nova (outra pessoa salvou) e não há nada editado aqui: a tela passa a mostrá-la.
+  useEffect(() => {
+    if (editou || !versaoMaisNova(versao.versao, versaoTela)) return;
+    setCelulas(juntar(escala.celulas, sugestao?.celulas));
+    setResponsaveis({ ...escala.responsaveis, ...(sugestao?.responsaveis ?? {}) });
+    setSugeridas(chavesDe(sugestao?.celulas));
+    setSujo(!!sugestao);
+    setVersaoTela(versao.versao);
+    setAvisoRemoto(null);
+  }, [versao.versao, versaoTela, editou, escala, sugestao]);
+
+  // Confere de tempos em tempos (e ao voltar para a aba) se alguém salvou a escala deste mês.
+  const conferir = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/usina/escala/versao?mes=${escala.mes}`, { cache: 'no-store' });
+      if (!r.ok) return;
+      const v = (await r.json()) as VersaoEscala;
+      if (typeof v?.versao !== 'string' || !versaoMaisNova(v.versao, versaoTelaRef.current)) return;
+      if (editouRef.current) setAvisoRemoto(v);
+      else router.refresh();
+    } catch {
+      // Sem internet: confere na próxima vez.
+    }
+  }, [escala.mes, router]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') conferir();
+    }, INTERVALO_CONFERIR);
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible') conferir();
+    };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', aoVoltar);
+    };
+  }, [conferir]);
+
+  /** Descarta o que foi mexido aqui e carrega a versão que está salva. */
+  function carregarVersaoNova() {
+    setEditou(false);
+    setAvisoRemoto(null);
+    setOcultarResultado(true);
+    router.refresh();
+  }
 
   const tirarSugerida = (id: string, iso: string) =>
     setSugeridas((s) => {
@@ -140,7 +226,7 @@ export function EscalaMesGrade({
       return { ...atual, [id]: { ...atual[id], [iso]: pincel } };
     });
     tirarSugerida(id, iso);
-    setSujo(true);
+    mexer();
   }
 
   function marcarDia(iso: string) {
@@ -150,7 +236,7 @@ export function EscalaMesGrade({
       return novo;
     });
     for (const id of ids) tirarSugerida(id, iso);
-    setSujo(true);
+    mexer();
   }
 
   function completarVazios() {
@@ -163,7 +249,7 @@ export function EscalaMesGrade({
       }
       return novo;
     });
-    setSujo(true);
+    mexer();
   }
 
   function desfazer() {
@@ -171,6 +257,7 @@ export function EscalaMesGrade({
     setResponsaveis(escala.responsaveis);
     setSugeridas(new Set());
     setSujo(false);
+    setEditou(false);
   }
 
   const aoApertar = (id: string, iso: string) => (e: PointerEvent<HTMLButtonElement>) => {
@@ -255,8 +342,25 @@ export function EscalaMesGrade({
 
       {editandoSituacoes && <SituacoesEscala situacoes={situacoes} emUso={emUso} acoes={acoesSituacoes} onFechar={() => setEditandoSituacoes(false)} />}
 
-      <form action={acaoForm} className="space-y-4">
+      <form action={acaoForm} onSubmit={() => setOcultarResultado(false)} className="space-y-4">
       <input type="hidden" name="mes" value={escala.mes} />
+      <input type="hidden" name="versao" value={versaoTela} />
+
+      {(avisoRemoto || (estado?.conflito && !ocultarResultado)) && (
+        <div className="escala-auto" role="alert">
+          <p>
+            <strong>
+              {avisoRemoto
+                ? `${avisoRemoto.por || 'Outra pessoa'} salvou a escala ${quando(avisoRemoto.versao, hoje)}.`
+                : estado?.erro}
+            </strong>{' '}
+            {avisoRemoto && 'Suas mudanças desta tela ainda não foram salvas. Para não gravar por cima, carregue a versão nova e refaça a sua parte.'}
+          </p>
+          <button type="button" onClick={carregarVersaoNova} className="btn btn-secondary h-11">
+            Carregar a versão nova
+          </button>
+        </div>
+      )}
       <input type="hidden" name="dados" value={JSON.stringify({ celulas, responsaveis })} />
 
       {sugeridas.size > 0 && (
@@ -315,7 +419,7 @@ export function EscalaMesGrade({
                       value={responsaveis[sab] ?? ''}
                       onChange={(e) => {
                         setResponsaveis((r) => ({ ...r, [sab]: e.target.value }));
-                        setSujo(true);
+                        mexer();
                       }}
                       maxLength={40}
                       size={1}
@@ -404,7 +508,13 @@ export function EscalaMesGrade({
         <div aria-live="polite">
           {sujo && !salvando && <span className="form-sujo">Alterações ainda não salvas</span>}
           {estado?.ok && !sujo && <span className="text-sm text-ok">Escala salva.</span>}
-          {estado && !estado.ok && <span role="alert" className="text-sm text-bad">{estado.erro}</span>}
+          {estado && !estado.ok && !estado.conflito && <span role="alert" className="text-sm text-bad">{estado.erro}</span>}
+          {versao.versao && (
+            <span className="block text-xs text-ink-muted">
+              Última alteração: {versao.por ? `${versao.por}, ` : ''}
+              {quando(versao.versao, hoje)}
+            </span>
+          )}
         </div>
       </div>
       </form>

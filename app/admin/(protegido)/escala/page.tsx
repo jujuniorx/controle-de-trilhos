@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { hojeSP } from '@/lib/services/relatorioSetor';
-import { escalaDoMes, sugestaoDoMes } from '@/lib/services/usina';
+import { escalaDoMes, sugestaoDoMes, versaoDoMes } from '@/lib/services/usina';
 import { mesValido, outroMes, rotuloMes, nomeDoMes, estiloSituacao, codigosDoMes, linhasDoMes } from '@/lib/usina/escala';
 import { listarLinhas, linhasEmUso } from '@/lib/services/linhasEscala';
 import { listarSituacoes, codigosEmUso } from '@/lib/services/situacoesEscala';
@@ -20,12 +20,13 @@ export default async function EscalaPage({ searchParams }: { searchParams: Promi
   const linhas = await listarLinhas();
   const gruposAtivos = new Set(linhas.grupos.filter((g) => g.ativo).map((g) => g.id));
   const ativas = linhas.itens.filter((i) => i.ativo && gruposAtivos.has(i.grupoId)).map((i) => i.id);
-  const [escala, situacoes, emUso, sugestao, usadas] = await Promise.all([
+  const [escala, situacoes, emUso, sugestao, usadas, versao] = await Promise.all([
     escalaDoMes(mes),
     listarSituacoes(),
     codigosEmUso(),
     sugestaoDoMes(mes, mesAtual, ativas),
     linhasEmUso(),
+    versaoDoMes(mes),
   ]);
   // Linhas do mês: as ativas e as desativadas que têm dia marcado neste mês.
   const grupos = linhasDoMes(linhas, escala.celulas);
@@ -78,6 +79,7 @@ export default async function EscalaPage({ searchParams }: { searchParams: Promi
       <EscalaMesGrade
         key={mes}
         escala={escala}
+        versao={versao}
         sugestao={temSugestao ? sugestao! : undefined}
         hoje={hoje}
         acao={salvarEscalaAction}

@@ -535,6 +535,8 @@ model EscalaSemana {
   semanaInicio DateTime @unique @db.Date
   conteudo     String?
   atualizadoEm DateTime @updatedAt
+  // Nome de quem salvou a escala por último (aparece na tela: "Última alteração: Daniel, 14:50").
+  atualizadoPor String?
 }
 
 // Situações da escala (Operação, Folga, ...). Cada dia da escala guarda só o código.

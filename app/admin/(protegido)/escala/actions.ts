@@ -10,6 +10,10 @@ import { listarLinhas, editarLinhas, type PedidoLinhas } from '@/lib/services/li
 export interface ResultadoEscala {
   ok: boolean;
   erro?: string;
+  /** Versão do mês depois de salvar. */
+  versao?: string;
+  /** Alguém salvou depois que a tela abriu: nada foi gravado. */
+  conflito?: boolean;
 }
 
 function atualizar() {
@@ -17,7 +21,7 @@ function atualizar() {
 }
 
 export async function salvarEscalaAction(_: ResultadoEscala | undefined, formData: FormData): Promise<ResultadoEscala> {
-  await requireAdmin();
+  const sessao = await requireAdmin();
   const mes = String(formData.get('mes') ?? '');
   if (!mesValido(mes)) return { ok: false, erro: 'Mês inválido.' };
   let bruto: unknown;
@@ -28,9 +32,24 @@ export async function salvarEscalaAction(_: ResultadoEscala | undefined, formDat
   }
   const [situacoes, linhas] = await Promise.all([listarSituacoes(), listarLinhas()]);
   const permitidos = new Set(situacoes.map((x) => x.codigo));
-  await salvarEscalaDoMes(mes, lerMudanca(mes, bruto, permitidos, new Set(linhas.itens.map((i) => i.id))));
+  const base = formData.get('versao');
+  const r = await salvarEscalaDoMes(mes, lerMudanca(mes, bruto, permitidos, new Set(linhas.itens.map((i) => i.id))), {
+    base: typeof base === 'string' ? base : undefined,
+    por: sessao.nome,
+  });
+  if (!r.ok) {
+    const quem = r.conflito.por || 'Outra pessoa';
+    const hora = r.conflito.versao
+      ? new Date(r.conflito.versao).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
+      : '';
+    return {
+      ok: false,
+      conflito: true,
+      erro: `Não foi salvo: ${quem} salvou a escala${hora ? ` às ${hora}` : ''}, depois que você abriu esta tela. Carregue a versão nova e refaça a sua parte.`,
+    };
+  }
   atualizar();
-  return { ok: true };
+  return { ok: true, versao: r.versao };
 }
 
 /** Cria ou edita uma situação (nome, letra e cor). */
