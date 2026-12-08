@@ -539,6 +539,30 @@ model EscalaSemana {
 
 // Situações da escala (Operação, Folga, ...). Cada dia da escala guarda só o código.
 // cor = chave da paleta em lib/usina/escala.ts. Operação é fixa: não desativa nem apaga.
+// Grupos da escala (Caminhões de solda, Trilheiros, ...). Editáveis na tela da escala.
+model EscalaGrupo {
+  id       String       @id
+  nome     String
+  ordem    Int          @default(0)
+  ativo    Boolean      @default(true)
+  criadoEm DateTime     @default(now())
+  itens    EscalaItem[]
+}
+
+// Linhas da escala (CW01, E40, Alécio, ...). O id fica guardado nas semanas (EscalaSemana.conteudo) e não muda.
+model EscalaItem {
+  id       String      @id
+  rotulo   String
+  detalhe  String      @default("")
+  grupoId  String
+  grupo    EscalaGrupo @relation(fields: [grupoId], references: [id], onDelete: Restrict)
+  ordem    Int         @default(0)
+  ativo    Boolean     @default(true)
+  criadoEm DateTime    @default(now())
+
+  @@index([grupoId])
+}
+
 model SituacaoEscala {
   codigo   String   @id
   nome     String

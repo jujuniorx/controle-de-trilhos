@@ -674,7 +674,7 @@ export async function escalaDoMes(mes: string) {
  * Escala automática do mês: os dias vazios montados pelo ritmo das últimas semanas (ver sugerirMes). Só para o mês atual
  * em diante, até 12 meses à frente; um mês mais longe continua dos meses sugeridos antes dele. Nada é gravado aqui.
  */
-export async function sugestaoDoMes(mes: string, mesAtual: string) {
+export async function sugestaoDoMes(mes: string, mesAtual: string, linhasAtivas?: string[]) {
   const { montarMes, montarHistorico, somarAoHistorico, sugerirMes, semanasDoMes, outroMes, somarDias } = await import('@/lib/usina/escala');
   if (mes < mesAtual) return null;
   const meses: string[] = [];
@@ -688,7 +688,7 @@ export async function sugestaoDoMes(mes: string, mesAtual: string) {
   let historico = montarHistorico(textos);
   let sugestao = null;
   for (const m of meses) {
-    sugestao = sugerirMes(montarMes(m, textos), historico);
+    sugestao = sugerirMes(montarMes(m, textos), historico, linhasAtivas);
     historico = somarAoHistorico(historico, sugestao);
   }
   return sugestao;

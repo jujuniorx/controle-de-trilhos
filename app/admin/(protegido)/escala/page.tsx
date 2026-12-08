@@ -2,11 +2,12 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { hojeSP } from '@/lib/services/relatorioSetor';
 import { escalaDoMes, sugestaoDoMes } from '@/lib/services/usina';
-import { mesValido, outroMes, rotuloMes, nomeDoMes, estiloSituacao, codigosDoMes } from '@/lib/usina/escala';
+import { mesValido, outroMes, rotuloMes, nomeDoMes, estiloSituacao, codigosDoMes, linhasDoMes } from '@/lib/usina/escala';
+import { listarLinhas, linhasEmUso } from '@/lib/services/linhasEscala';
 import { listarSituacoes, codigosEmUso } from '@/lib/services/situacoesEscala';
 import { EscalaMesGrade } from '@/components/usina/EscalaMesGrade';
 import { IconeBaixar, IconeSeta } from '@/components/icones/Icones';
-import { salvarEscalaAction, salvarSituacaoAction, mudarAtivaSituacaoAction, apagarSituacaoAction } from './actions';
+import { salvarEscalaAction, salvarSituacaoAction, mudarAtivaSituacaoAction, apagarSituacaoAction, editarLinhasAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,18 @@ export default async function EscalaPage({ searchParams }: { searchParams: Promi
   const hoje = hojeSP();
   const mesAtual = hoje.slice(0, 7);
   const mes = mesValido(params.mes) ? params.mes : mesAtual;
-  const [escala, situacoes, emUso, sugestao] = await Promise.all([escalaDoMes(mes), listarSituacoes(), codigosEmUso(), sugestaoDoMes(mes, mesAtual)]);
+  const linhas = await listarLinhas();
+  const gruposAtivos = new Set(linhas.grupos.filter((g) => g.ativo).map((g) => g.id));
+  const ativas = linhas.itens.filter((i) => i.ativo && gruposAtivos.has(i.grupoId)).map((i) => i.id);
+  const [escala, situacoes, emUso, sugestao, usadas] = await Promise.all([
+    escalaDoMes(mes),
+    listarSituacoes(),
+    codigosEmUso(),
+    sugestaoDoMes(mes, mesAtual, ativas),
+    linhasEmUso(),
+  ]);
+  // Linhas do mês: as ativas e as desativadas que têm dia marcado neste mês.
+  const grupos = linhasDoMes(linhas, escala.celulas);
   const temSugestao = !!sugestao && (sugestao.dias > 0 || Object.keys(sugestao.responsaveis).length > 0);
   // Legenda: as ativas e as desativadas que aparecem neste mês (ex.: Confraternização em dezembro).
   const doMes = codigosDoMes(escala);
@@ -72,6 +84,10 @@ export default async function EscalaPage({ searchParams }: { searchParams: Promi
         situacoes={situacoes}
         emUso={[...emUso]}
         acoesSituacoes={{ salvar: salvarSituacaoAction, mudarAtiva: mudarAtivaSituacaoAction, apagar: apagarSituacaoAction }}
+        grupos={grupos}
+        linhas={linhas}
+        linhasUsadas={[...usadas]}
+        acaoLinhas={editarLinhasAction}
       />
     </main>
   );

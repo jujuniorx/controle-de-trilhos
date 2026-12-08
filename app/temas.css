@@ -1122,6 +1122,10 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 }
 .escala-cor[data-ativo="true"] { outline: 3px solid var(--t1); }
 .escala-cor:disabled { opacity: .25; cursor: not-allowed; }
+/* Linhas da escala: um bloco por grupo */
+.escala-linhas-grupo { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--ln); border-radius: 12px; background: var(--g1); }
+.escala-linhas-grupo[data-inativa="true"] { opacity: .7; }
+.escala-linhas-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
 @media print {
   .escala-pincel, .escala-acoes, .escala-situacoes { display: none; }
 }

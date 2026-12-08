@@ -1,7 +1,5 @@
 import { PaginaPdf, A4_PAISAGEM, montarPdfVarias, larguraTexto } from '@/lib/pdf/simples';
 import {
-  ITENS_ESCALA,
-  GRUPOS_ESCALA,
   SIGLA_DIA,
   diaDaSemana,
   ehFimDeSemana,
@@ -13,6 +11,7 @@ import {
   CODIGO_OPERACAO,
   type EscalaMes,
   type Situacao,
+  type GrupoNoMes,
 } from '@/lib/usina/escala';
 
 type Cor = [number, number, number];
@@ -47,7 +46,7 @@ function contorno(p: PaginaPdf, x: number, y: number, w: number, h: number, c: C
 }
 
 /** PDF da escala do mês (A4 paisagem): cabeçalho, legenda, grade com o responsável do fim de semana e o total em operação. */
-export function gerarEscalaPdf(escala: EscalaMes, situacoes: Situacao[], emitidoEm: string): Buffer {
+export function gerarEscalaPdf(escala: EscalaMes, situacoes: Situacao[], emitidoEm: string, grupos: GrupoNoMes[]): Buffer {
   const porCodigo = new Map(situacoes.map((x) => [x.codigo, x]));
   const doMes = codigosDoMes(escala);
   const p = new PaginaPdf();
@@ -79,7 +78,12 @@ export function gerarEscalaPdf(escala: EscalaMes, situacoes: Situacao[], emitido
   let y = H - 112;
 
   // Fundo dos fins de semana em toda a altura da grade
-  const alturaGrade = 26 + 16 + GRUPOS_ESCALA.length * 13 + ITENS_ESCALA.length * 20 + 16;
+  const ids = grupos.flatMap((g) => g.itens.map((i) => i.id));
+  // Cada linha tem 20 pt; com muitas linhas elas encolhem para a escala caber na folha.
+  const espaco = y - 26 - 16 - 16 - 40 - grupos.length * 13;
+  const hLinha = Math.max(11, Math.min(20, espaco / Math.max(1, ids.length)));
+  const hCel = hLinha - 4;
+  const alturaGrade = 26 + 16 + grupos.length * 13 + ids.length * hLinha + 16;
   dias.forEach((iso, i) => {
     if (ehFimDeSemana(iso)) p.retangulo(xDia(i), y - alturaGrade, wDia, alturaGrade, FIM_SEMANA);
   });
@@ -107,12 +111,16 @@ export function gerarEscalaPdf(escala: EscalaMes, situacoes: Situacao[], emitido
   y -= 16;
   p.linha(M, y, L - M, y, LINHA, 0.6);
 
-  for (const grupo of GRUPOS_ESCALA) {
-    p.texto(grupo.toUpperCase(), M, y - 10, 6.5, 'negrito', CINZA);
+  for (const { grupo, itens } of grupos) {
+    p.texto(grupo.nome.toUpperCase(), M, y - 10, 6.5, 'negrito', CINZA);
     y -= 13;
-    for (const item of ITENS_ESCALA.filter((it) => it.grupo === grupo)) {
-      p.texto(item.rotulo, M + 2, y - 12, 9, 'negrito', TINTA);
-      if (item.detalhe) p.texto(item.detalhe, M + 4 + larguraTexto(item.rotulo, 9, 'negrito'), y - 12, 7, 'normal', CINZA);
+    for (const item of itens) {
+      const tNome = Math.min(9, hLinha * 0.5);
+      let rotulo = item.rotulo;
+      while (rotulo.length > 1 && larguraTexto(rotulo, tNome, 'negrito') > W_NOME - 6) rotulo = rotulo.slice(0, -1);
+      p.texto(rotulo, M + 2, y - hLinha / 2 - tNome / 3, tNome, 'negrito', TINTA);
+      const xDet = M + 4 + larguraTexto(rotulo, tNome, 'negrito');
+      if (item.detalhe && xDet + larguraTexto(item.detalhe, 7) < M + W_NOME - 2) p.texto(item.detalhe, xDet, y - hLinha / 2 - tNome / 3, 7, 'normal', CINZA);
       dias.forEach((iso, i) => {
         const c = escala.celulas[item.id]?.[iso] ?? '';
         if (!c) return;
@@ -121,11 +129,12 @@ export function gerarEscalaPdf(escala: EscalaMes, situacoes: Situacao[], emitido
         const letra = s ? s.letra : '?';
         const cx = xDia(i) + 1;
         const cw = wDia - 2;
-        p.retangulo(cx, y - 18, cw, 16, hex(cor.fundo));
-        if (cor.chave === 'branco') contorno(p, cx, y - 18, cw, 16, BORDA_FOLGA);
-        if (letra) centralizado(p, letra, cx, cw, y - 13, letra.length > 1 ? 6.5 : 8, 'negrito', hex(cor.texto));
+        p.retangulo(cx, y - hCel - 2, cw, hCel, hex(cor.fundo));
+        if (cor.chave === 'branco') contorno(p, cx, y - hCel - 2, cw, hCel, BORDA_FOLGA);
+        const tLetra = Math.min(letra.length > 1 ? 6.5 : 8, hCel * 0.6);
+        if (letra) centralizado(p, letra, cx, cw, y - 2 - hCel / 2 - tLetra / 3, tLetra, 'negrito', hex(cor.texto));
       });
-      y -= 20;
+      y -= hLinha;
     }
   }
 
@@ -133,7 +142,7 @@ export function gerarEscalaPdf(escala: EscalaMes, situacoes: Situacao[], emitido
   p.linha(M, y, L - M, y, LINHA, 0.6);
   p.texto(`EM ${(porCodigo.get(CODIGO_OPERACAO)?.nome ?? 'Operação').toUpperCase()}`, M, y - 11, 6.5, 'negrito', CINZA);
   dias.forEach((iso, i) => {
-    centralizado(p, String(contarDia(escala.celulas, iso)[CODIGO_OPERACAO] ?? 0), xDia(i), wDia, y - 11, 7.5, 'negrito', TINTA);
+    centralizado(p, String(contarDia(escala.celulas, iso, ids)[CODIGO_OPERACAO] ?? 0), xDia(i), wDia, y - 11, 7.5, 'negrito', TINTA);
   });
 
   // Rodapé

@@ -2,8 +2,6 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import {
-  ITENS_ESCALA,
-  GRUPOS_ESCALA,
   SIGLA_DIA,
   diaDaSemana,
   ehFimDeSemana,
@@ -16,8 +14,11 @@ import {
   type EscalaMes,
   type Situacao,
   type SugestaoMes,
+  type GrupoNoMes,
+  type LinhasEscala as Linhas,
 } from '@/lib/usina/escala';
 import { SituacoesEscala } from '@/components/usina/SituacoesEscala';
+import { LinhasEscala } from '@/components/usina/LinhasEscala';
 import { IconeEditar } from '@/components/icones/Icones';
 
 interface Resultado {
@@ -46,6 +47,10 @@ export function EscalaMesGrade({
   situacoes,
   emUso,
   acoesSituacoes,
+  grupos,
+  linhas,
+  linhasUsadas,
+  acaoLinhas,
 }: {
   escala: EscalaMes;
   sugestao?: SugestaoMes;
@@ -54,12 +59,21 @@ export function EscalaMesGrade({
   situacoes: Situacao[];
   emUso: string[];
   acoesSituacoes: React.ComponentProps<typeof SituacoesEscala>['acoes'];
+  /** Grupos e linhas que aparecem neste mês, na ordem. */
+  grupos: GrupoNoMes[];
+  /** Todos os grupos e linhas, para o painel de edição. */
+  linhas: Linhas;
+  linhasUsadas: string[];
+  acaoLinhas: React.ComponentProps<typeof LinhasEscala>['acao'];
 }) {
+  const itens = useMemo(() => grupos.flatMap((g) => g.itens), [grupos]);
+  const ids = useMemo(() => itens.map((i) => i.id), [itens]);
   const porCodigo = useMemo(() => new Map(situacoes.map((x) => [x.codigo, x])), [situacoes]);
   const ativas = situacoes.filter((x) => x.ativa);
   const estiloDe = (c: Codigo) => (c ? estiloSituacao(porCodigo.get(c) ?? { codigo: c, nome: c, letra: '?', cor: 'grafite', ativa: false, fixa: false, ordem: 0 }) : estiloSituacao(null));
   const nomeDe = (c: Codigo) => (c ? porCodigo.get(c)?.nome ?? 'situação apagada' : 'sem marcação');
   const [editandoSituacoes, setEditandoSituacoes] = useState(false);
+  const [editandoLinhas, setEditandoLinhas] = useState(false);
   const [celulas, setCelulas] = useState<Celulas>(() => juntar(escala.celulas, sugestao?.celulas));
   const [responsaveis, setResponsaveis] = useState<Record<string, string>>(() => ({ ...escala.responsaveis, ...(sugestao?.responsaveis ?? {}) }));
   // Células montadas pelo ritmo e ainda não conferidas: aparecem com contorno pontilhado até salvar ou mudar.
@@ -132,20 +146,20 @@ export function EscalaMesGrade({
   function marcarDia(iso: string) {
     setCelulas((atual) => {
       const novo = { ...atual };
-      for (const item of ITENS_ESCALA) novo[item.id] = { ...novo[item.id], [iso]: pincel };
+      for (const id of ids) novo[id] = { ...novo[id], [iso]: pincel };
       return novo;
     });
-    for (const item of ITENS_ESCALA) tirarSugerida(item.id, iso);
+    for (const id of ids) tirarSugerida(id, iso);
     setSujo(true);
   }
 
   function completarVazios() {
     setCelulas((atual) => {
       const novo = { ...atual };
-      for (const item of ITENS_ESCALA) {
-        const linha = { ...novo[item.id] };
+      for (const id of ids) {
+        const linha = { ...novo[id] };
         for (const iso of escala.dias) if (!linha[iso]) linha[iso] = CODIGO_OPERACAO;
-        novo[item.id] = linha;
+        novo[id] = linha;
       }
       return novo;
     });
@@ -175,8 +189,8 @@ export function EscalaMesGrade({
   const operacao = porCodigo.get(CODIGO_OPERACAO);
 
   const vazios = useMemo(
-    () => ITENS_ESCALA.reduce((t, item) => t + escala.dias.filter((iso) => !celulas[item.id]?.[iso]).length, 0),
-    [celulas, escala.dias],
+    () => ids.reduce((t, id) => t + escala.dias.filter((iso) => !celulas[id]?.[iso]).length, 0),
+    [celulas, escala.dias, ids],
   );
 
   const primeiroEhDomingo = diaDaSemana(escala.dias[0]) === 0;
@@ -187,11 +201,18 @@ export function EscalaMesGrade({
       <div className="escala-pincel">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold">1. Escolha o que marcar</p>
-          {!editandoSituacoes && (
-            <button type="button" onClick={() => setEditandoSituacoes(true)} className="btn btn-ghost h-10 px-3 text-sm inline-flex items-center gap-1">
-              <IconeEditar /> Situações
-            </button>
-          )}
+          <span className="flex flex-wrap gap-1">
+            {!editandoSituacoes && (
+              <button type="button" onClick={() => setEditandoSituacoes(true)} className="btn btn-ghost h-10 px-3 text-sm inline-flex items-center gap-1">
+                <IconeEditar /> Situações
+              </button>
+            )}
+            {!editandoLinhas && (
+              <button type="button" onClick={() => setEditandoLinhas(true)} className="btn btn-ghost h-10 px-3 text-sm inline-flex items-center gap-1">
+                <IconeEditar /> Linhas
+              </button>
+            )}
+          </span>
         </div>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Situação para marcar">
           {ativas.map((s) => {
@@ -229,6 +250,8 @@ export function EscalaMesGrade({
           Com o mouse, arraste para marcar vários dias seguidos. Toque no número do dia para marcar todo mundo naquele dia.
         </p>
       </div>
+
+      {editandoLinhas && <LinhasEscala linhas={linhas} usadas={linhasUsadas} acao={acaoLinhas} onFechar={() => setEditandoLinhas(false)} />}
 
       {editandoSituacoes && <SituacoesEscala situacoes={situacoes} emUso={emUso} acoes={acoesSituacoes} onFechar={() => setEditandoSituacoes(false)} />}
 
@@ -306,9 +329,9 @@ export function EscalaMesGrade({
             </tr>
           </thead>
           <tbody>
-            {GRUPOS_ESCALA.map((grupo) => (
-              <GrupoEscala key={grupo} grupo={grupo} colunas={escala.dias.length}>
-                {ITENS_ESCALA.filter((it) => it.grupo === grupo).map((item) => (
+            {grupos.map(({ grupo, itens: doGrupo }) => (
+              <GrupoEscala key={grupo.id} grupo={grupo.nome} colunas={escala.dias.length}>
+                {doGrupo.map((item) => (
                   <tr key={item.id}>
                     <th scope="row" className="escala-nome">
                       <span className="escala-item">{item.rotulo}</span>
@@ -348,7 +371,7 @@ export function EscalaMesGrade({
               <th scope="row" className="escala-nome escala-rotulo-linha">Em {(operacao?.nome ?? 'operação').toLowerCase()}</th>
               {escala.dias.map((iso) => (
                 <td key={iso} className="escala-total" data-fds={ehFimDeSemana(iso) ? 'true' : undefined}>
-                  {contarDia(celulas, iso)[CODIGO_OPERACAO] ?? 0}
+                  {contarDia(celulas, iso, ids)[CODIGO_OPERACAO] ?? 0}
                 </td>
               ))}
             </tr>

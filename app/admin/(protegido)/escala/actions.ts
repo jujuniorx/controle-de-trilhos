@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/services/requireAdmin';
 import { salvarEscalaDoMes } from '@/lib/services/usina';
 import { lerMudanca, mesValido } from '@/lib/usina/escala';
 import { listarSituacoes, salvarSituacao, mudarAtivaSituacao, apagarSituacao } from '@/lib/services/situacoesEscala';
+import { listarLinhas, editarLinhas, type PedidoLinhas } from '@/lib/services/linhasEscala';
 
 export interface ResultadoEscala {
   ok: boolean;
@@ -25,8 +26,9 @@ export async function salvarEscalaAction(_: ResultadoEscala | undefined, formDat
   } catch {
     return { ok: false, erro: 'Não foi possível ler a escala. Recarregue a página e tente de novo.' };
   }
-  const permitidos = new Set((await listarSituacoes()).map((x) => x.codigo));
-  await salvarEscalaDoMes(mes, lerMudanca(mes, bruto, permitidos));
+  const [situacoes, linhas] = await Promise.all([listarSituacoes(), listarLinhas()]);
+  const permitidos = new Set(situacoes.map((x) => x.codigo));
+  await salvarEscalaDoMes(mes, lerMudanca(mes, bruto, permitidos, new Set(linhas.itens.map((i) => i.id))));
   atualizar();
   return { ok: true };
 }
@@ -49,6 +51,14 @@ export async function mudarAtivaSituacaoAction(codigo: string, ativa: boolean): 
 export async function apagarSituacaoAction(codigo: string): Promise<ResultadoEscala> {
   await requireAdmin();
   const r = await apagarSituacao(String(codigo));
+  if (r.ok) atualizar();
+  return r;
+}
+
+/** Grupos e linhas da escala: criar, renomear, mover, desativar e apagar. */
+export async function editarLinhasAction(pedido: PedidoLinhas): Promise<ResultadoEscala> {
+  await requireAdmin();
+  const r = await editarLinhas(pedido);
   if (r.ok) atualizar();
   return r;
 }

@@ -3,7 +3,8 @@ import { requireAdmin } from '@/lib/services/requireAdmin';
 import { escalaDoMes } from '@/lib/services/usina';
 import { listarSituacoes } from '@/lib/services/situacoesEscala';
 import { gerarEscalaPdf } from '@/lib/pdf/escala';
-import { mesValido } from '@/lib/usina/escala';
+import { mesValido, linhasDoMes } from '@/lib/usina/escala';
+import { listarLinhas } from '@/lib/services/linhasEscala';
 import { ehIsoValido } from '@/lib/usina/periodo';
 import { hojeSP } from '@/lib/services/relatorioSetor';
 
@@ -14,9 +15,9 @@ export async function GET(request: NextRequest) {
   const pedido = params.get('mes');
   const semana = params.get('semana') ?? undefined;
   const mes = mesValido(pedido) ? pedido : ehIsoValido(semana) ? semana.slice(0, 7) : hojeSP().slice(0, 7);
-  const [escala, situacoes] = await Promise.all([escalaDoMes(mes), listarSituacoes()]);
+  const [escala, situacoes, linhas] = await Promise.all([escalaDoMes(mes), listarSituacoes(), listarLinhas()]);
   const emitido = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
-  const pdf = gerarEscalaPdf(escala, situacoes, emitido);
+  const pdf = gerarEscalaPdf(escala, situacoes, emitido, linhasDoMes(linhas, escala.celulas));
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
       'Content-Type': 'application/pdf',

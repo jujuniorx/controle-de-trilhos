@@ -94,21 +94,106 @@ export function validarSituacao(
   return null;
 }
 
-export const GRUPOS_ESCALA = ['Caminhões de solda', 'Trilheiros', 'Geração de trilho'] as const;
+// ── Grupos e linhas da escala ───────────────────────────────────────────────
+// Ficam nas tabelas EscalaGrupo e EscalaItem e podem ser editados na tela. Cada linha tem um id que não muda:
+// é ele que fica guardado nas semanas, então renomear não mexe nos dias já marcados.
 
-export const ITENS_ESCALA = [
-  { id: 'CW01', rotulo: 'CW01', detalhe: 'E17', grupo: 'Caminhões de solda' },
-  { id: 'CW02', rotulo: 'CW02', detalhe: 'E18', grupo: 'Caminhões de solda' },
-  { id: 'CW03', rotulo: 'CW03', detalhe: '', grupo: 'Caminhões de solda' },
-  { id: 'E40', rotulo: 'E40', detalhe: '', grupo: 'Trilheiros' },
-  { id: 'E42', rotulo: 'E42', detalhe: '', grupo: 'Trilheiros' },
-  { id: 'E46', rotulo: 'E46', detalhe: '', grupo: 'Trilheiros' },
-  { id: 'ALECIO', rotulo: 'Alécio', detalhe: '', grupo: 'Geração de trilho' },
-  { id: 'REGINALDO', rotulo: 'Reginaldo', detalhe: '', grupo: 'Geração de trilho' },
-  { id: 'JEAN', rotulo: 'Jean', detalhe: '', grupo: 'Geração de trilho' },
-] as const;
-export type ItemId = (typeof ITENS_ESCALA)[number]['id'];
-const IDS = new Set<string>(ITENS_ESCALA.map((i) => i.id));
+export interface GrupoEscala {
+  id: string;
+  nome: string;
+  ordem: number;
+  ativo: boolean;
+}
+
+export interface ItemEscala {
+  id: string;
+  /** Nome da linha (CW01, E40, Alécio). */
+  rotulo: string;
+  /** Texto menor embaixo do nome (E17). Pode ficar vazio. */
+  detalhe: string;
+  grupoId: string;
+  ordem: number;
+  ativo: boolean;
+}
+
+export interface LinhasEscala {
+  grupos: GrupoEscala[];
+  itens: ItemEscala[];
+}
+
+/** Grupo com as linhas que aparecem no mês. */
+export interface GrupoNoMes {
+  grupo: GrupoEscala;
+  itens: ItemEscala[];
+}
+
+/** As linhas de sempre. Banco vazio cai nelas. */
+export const LINHAS_PADRAO: LinhasEscala = {
+  grupos: [
+    { id: 'CAMINHOES', nome: 'Caminhões de solda', ordem: 1, ativo: true },
+    { id: 'TRILHEIROS', nome: 'Trilheiros', ordem: 2, ativo: true },
+    { id: 'GERACAO', nome: 'Geração de trilho', ordem: 3, ativo: true },
+  ],
+  itens: [
+    { id: 'CW01', rotulo: 'CW01', detalhe: 'E17', grupoId: 'CAMINHOES', ordem: 1, ativo: true },
+    { id: 'CW02', rotulo: 'CW02', detalhe: 'E18', grupoId: 'CAMINHOES', ordem: 2, ativo: true },
+    { id: 'CW03', rotulo: 'CW03', detalhe: '', grupoId: 'CAMINHOES', ordem: 3, ativo: true },
+    { id: 'E40', rotulo: 'E40', detalhe: '', grupoId: 'TRILHEIROS', ordem: 1, ativo: true },
+    { id: 'E42', rotulo: 'E42', detalhe: '', grupoId: 'TRILHEIROS', ordem: 2, ativo: true },
+    { id: 'E46', rotulo: 'E46', detalhe: '', grupoId: 'TRILHEIROS', ordem: 3, ativo: true },
+    { id: 'ALECIO', rotulo: 'Alécio', detalhe: '', grupoId: 'GERACAO', ordem: 1, ativo: true },
+    { id: 'REGINALDO', rotulo: 'Reginaldo', detalhe: '', grupoId: 'GERACAO', ordem: 2, ativo: true },
+    { id: 'JEAN', rotulo: 'Jean', detalhe: '', grupoId: 'GERACAO', ordem: 3, ativo: true },
+  ],
+};
+
+/** Id de linha guardado nas semanas: letras, números e _, até 40. */
+const ID_ITEM = /^[A-Za-z0-9_]{1,40}$/;
+export const idItemValido = (v: unknown): v is string => typeof v === 'string' && ID_ITEM.test(v);
+
+export const limparDetalhe = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 12);
+
+const porOrdem = <T extends { ordem: number }>(a: T, b: T) => a.ordem - b.ordem;
+
+/**
+ * Grupos e linhas que aparecem no mês, na ordem. Aparece a linha ativa de grupo ativo e, para o histórico não sumir,
+ * a desativada que tem algum dia marcado no mês. Grupo sem nenhuma linha para mostrar fica de fora.
+ */
+export function linhasDoMes(l: LinhasEscala, celulas: Celulas): GrupoNoMes[] {
+  const temDia = (id: string) => Object.values(celulas[id] ?? {}).some((c) => c);
+  return [...l.grupos].sort(porOrdem).flatMap((grupo) => {
+    const itens = l.itens
+      .filter((i) => i.grupoId === grupo.id && ((i.ativo && grupo.ativo) || temDia(i.id)))
+      .sort(porOrdem);
+    return itens.length ? [{ grupo, itens }] : [];
+  });
+}
+
+/** Confere o nome de um grupo novo ou editado. Devolve a mensagem de erro, ou null. */
+export function validarGrupo(g: { id?: string; nome: string }, grupos: GrupoEscala[]): string | null {
+  if (!g.nome.trim()) return 'Escreva o nome do grupo.';
+  if (grupos.some((o) => o.id !== g.id && o.nome.trim().toLowerCase() === g.nome.trim().toLowerCase())) return `Já existe um grupo chamado ${g.nome.trim()}.`;
+  return null;
+}
+
+/** Confere uma linha nova ou editada. O nome não pode repetir em nenhum grupo, para a escala não ficar ambígua. */
+export function validarItem(i: { id?: string; rotulo: string; detalhe: string; grupoId: string }, l: LinhasEscala): string | null {
+  if (!i.rotulo.trim()) return 'Escreva o nome da linha.';
+  if (!l.grupos.some((g) => g.id === i.grupoId)) return 'Escolha o grupo da linha.';
+  const igual = l.itens.find((o) => o.id !== i.id && o.rotulo.trim().toLowerCase() === i.rotulo.trim().toLowerCase());
+  if (igual) return `Já existe uma linha chamada ${igual.rotulo}.`;
+  return null;
+}
+
+/** Troca um elemento de lugar com o vizinho (-1 sobe, 1 desce) e numera de novo. null quando já está na ponta. */
+export function moverNaOrdem<T extends { id: string; ordem: number }>(lista: T[], id: string, direcao: -1 | 1): T[] | null {
+  const ordenada = [...lista].sort(porOrdem);
+  const i = ordenada.findIndex((x) => x.id === id);
+  const j = i + direcao;
+  if (i < 0 || j < 0 || j >= ordenada.length) return null;
+  [ordenada[i], ordenada[j]] = [ordenada[j], ordenada[i]];
+  return ordenada.map((x, k) => ({ ...x, ordem: k + 1 }));
+}
 
 /** Situação de cada item em cada dia (yyyy-mm-dd). Dia sem situação fica fora do mapa ou com ''. */
 export type Celulas = Record<string, Record<string, Codigo>>;
@@ -201,7 +286,7 @@ export function lerSemana(texto: string | null | undefined, segunda: string): Es
   if (dados.v === 2) {
     const brutas = (dados.dias ?? {}) as Record<string, unknown>;
     for (const [id, lista] of Object.entries(brutas)) {
-      if (!IDS.has(id) || !Array.isArray(lista)) continue;
+      if (!idItemValido(id) || !Array.isArray(lista)) continue;
       celulas[id] = {};
       dias.forEach((iso, i) => {
         const c = lista[i];
@@ -232,9 +317,10 @@ export function lerSemana(texto: string | null | undefined, segunda: string): Es
 
 export function gravarSemana(s: EscalaSemanaDados): string {
   const dias: Record<string, Codigo[]> = {};
-  for (const item of ITENS_ESCALA) {
-    const linha = s.dias.map((iso) => s.celulas[item.id]?.[iso] ?? '');
-    if (linha.some((c) => c !== '')) dias[item.id] = linha;
+  for (const id of Object.keys(s.celulas)) {
+    if (!idItemValido(id)) continue;
+    const linha = s.dias.map((iso) => s.celulas[id]?.[iso] ?? '');
+    if (linha.some((c) => c !== '')) dias[id] = linha;
   }
   return JSON.stringify({ v: 2, dias, responsavel: s.responsavel.trim().slice(0, 40) });
 }
@@ -247,11 +333,10 @@ export function montarMes(mes: string, textos: Record<string, string | null | un
   const noMes = new Set(dias);
   const celulas: Celulas = {};
   const responsaveis: Record<string, string> = {};
-  for (const item of ITENS_ESCALA) celulas[item.id] = {};
   for (const segunda of semanasDoMes(mes)) {
     const s = lerSemana(textos[segunda], segunda);
     for (const [id, porDia] of Object.entries(s.celulas)) {
-      for (const [iso, c] of Object.entries(porDia)) if (noMes.has(iso)) celulas[id][iso] = c;
+      for (const [iso, c] of Object.entries(porDia)) if (noMes.has(iso)) (celulas[id] ??= {})[iso] = c;
     }
     if (s.responsavel) responsaveis[somarDias(segunda, 5)] = s.responsavel;
   }
@@ -263,16 +348,19 @@ export interface MudancaMes {
   responsaveis: Record<string, string>;
 }
 
-/** Lê e limpa o que a tela enviou: só itens conhecidos, só dias do mês, só códigos válidos. */
-export function lerMudanca(mes: string, bruto: unknown, permitidos?: Set<string>): MudancaMes {
+/**
+ * Lê e limpa o que a tela enviou: só dias do mês e códigos válidos. Com `linhas`, só as linhas cadastradas;
+ * sem, qualquer id válido.
+ */
+export function lerMudanca(mes: string, bruto: unknown, permitidos?: Set<string>, linhas?: Set<string>): MudancaMes {
   const noMes = new Set(diasDoMes(mes));
   const x = (bruto ?? {}) as { celulas?: Record<string, Record<string, unknown>>; responsaveis?: Record<string, unknown> };
   const celulas: Celulas = {};
-  for (const item of ITENS_ESCALA) {
-    celulas[item.id] = {};
-    const porDia = x.celulas?.[item.id] ?? {};
+  for (const [id, porDia] of Object.entries(x.celulas ?? {})) {
+    if (!idItemValido(id) || (linhas && !linhas.has(id)) || !porDia || typeof porDia !== 'object') continue;
+    celulas[id] = {};
     for (const [iso, c] of Object.entries(porDia)) {
-      if (noMes.has(iso) && codigoValido(c) && (c === '' || !permitidos || permitidos.has(c))) celulas[item.id][iso] = c;
+      if (noMes.has(iso) && codigoValido(c) && (c === '' || !permitidos || permitidos.has(c))) celulas[id][iso] = c;
     }
   }
   const responsaveis: Record<string, string> = {};
@@ -291,15 +379,16 @@ export function lerMudanca(mes: string, bruto: unknown, permitidos?: Set<string>
 export function aplicarNaSemana(mes: string, segunda: string, textoAtual: string | null | undefined, m: MudancaMes): string {
   const s = lerSemana(textoAtual, segunda);
   const noMes = new Set(diasDoMes(mes));
-  for (const item of ITENS_ESCALA) {
-    const linha = { ...(s.celulas[item.id] ?? {}) };
+  // Só as linhas que vieram da tela: linha que não estava na tela (outro mês, desativada) fica como estava.
+  for (const id of Object.keys(m.celulas)) {
+    const linha = { ...(s.celulas[id] ?? {}) };
     for (const iso of s.dias) {
       if (!noMes.has(iso)) continue;
-      const c = m.celulas[item.id]?.[iso] ?? '';
+      const c = m.celulas[id]?.[iso] ?? '';
       if (c) linha[iso] = c;
       else delete linha[iso];
     }
-    s.celulas[item.id] = linha;
+    s.celulas[id] = linha;
   }
   const sab = somarDias(segunda, 5);
   if (sab in m.responsaveis) s.responsavel = m.responsaveis[sab];
@@ -313,11 +402,11 @@ export function codigosDoMes(escala: EscalaMes): Set<string> {
   return usados;
 }
 
-/** Quantos itens estão em cada situação num dia. */
-export function contarDia(celulas: Celulas, iso: string): Record<string, number> {
+/** Quantas linhas estão em cada situação num dia. Sem `ids`, conta todas as linhas que têm algo nas células. */
+export function contarDia(celulas: Celulas, iso: string, ids: string[] = Object.keys(celulas)): Record<string, number> {
   const r: Record<string, number> = {};
-  for (const item of ITENS_ESCALA) {
-    const c = celulas[item.id]?.[iso] ?? '';
+  for (const id of ids) {
+    const c = celulas[id]?.[iso] ?? '';
     r[c] = (r[c] ?? 0) + 1;
   }
   return r;
@@ -406,17 +495,22 @@ function sabadosDoMes(dias: string[]): string[] {
  * Monta os dias vazios do mês pelo ritmo: cada um repete o mesmo item 2 semanas antes (ou 4, 6, 8, quando lá havia algo
  * que não se repete). Dias já marcados ficam como estão. Responsável vazio segue o rodízio.
  */
-export function sugerirMes(escala: EscalaMes, historico: HistoricoEscala): SugestaoMes {
+export function sugerirMes(
+  escala: EscalaMes,
+  historico: HistoricoEscala,
+  /** Linhas que recebem sugestão (as ativas). Sem a lista, todas as que têm algum dia no histórico ou no mês. */
+  ids: string[] = [...new Set([...Object.keys(historico.celulas), ...Object.keys(escala.celulas)])],
+): SugestaoMes {
   const celulas: Celulas = {};
   let dias = 0;
   const valor = (id: string, iso: string) => escala.celulas[id]?.[iso] || celulas[id]?.[iso] || historico.celulas[id]?.[iso] || '';
   for (const iso of escala.dias) {
-    for (const item of ITENS_ESCALA) {
-      if (escala.celulas[item.id]?.[iso]) continue;
+    for (const id of ids) {
+      if (escala.celulas[id]?.[iso]) continue;
       for (let k = 1; k <= TENTATIVAS_RITMO; k++) {
-        const v = valor(item.id, somarDias(iso, -PASSO_RITMO * k));
+        const v = valor(id, somarDias(iso, -PASSO_RITMO * k));
         if (SITUACOES_QUE_REPETEM.has(v)) {
-          (celulas[item.id] ??= {})[iso] = v;
+          (celulas[id] ??= {})[iso] = v;
           dias++;
           break;
         }
