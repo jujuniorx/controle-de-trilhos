@@ -79,8 +79,15 @@ describe('relatório do estoque de trilhos', () => {
       ['300', '60% do reemprego'],
       ['100', '20% do reemprego'],
     ]);
-    expect(m.tabela!.colunas.map((c) => c.titulo)).not.toContain('TLS de\nreemprego');
-    expect(m.tabela!.linhas.at(-1)!.celulas).toEqual(['Total', '100', '300', '100', '500', '30,8']);
+    // Como na planilha: uma linha por perfil e classificação, e a classificação do procedimento embaixo.
+    expect(m.tabela!.linhas.map((l) => l.celulas.slice(0, 2))).toEqual([
+      ['TR60 diversos', 'G1 · Reemprego'],
+      ['TR60 diversos', 'G2 · Reemprego'],
+      ['TR68', 'G3 · Reemprego'],
+      ['Total', ''],
+    ]);
+    expect(m.tabela!.linhas.at(-1)!.celulas).toEqual(['Total', '', '—', '—', '500', '500', '30,8']);
+    expect(m.tabela!.rodape!.itens.map((i) => i.slice(0, 9))).toEqual(['Trilho G1', 'Trilho G2', 'Trilho G3']);
   });
 
   it('sucata: barra em toneladas com 5% de desgaste, menos de meio metro conta como "—"', () => {
@@ -95,5 +102,14 @@ describe('relatório do estoque de trilhos', () => {
     expect(l.composicao!.yTitulo).toBeLessThan(l.tabela!.yTitulo);
     const maisLinhas = calcularLayout({ ...m, tabela: { ...m.tabela!, linhas: [...m.tabela!.linhas, ...m.tabela!.linhas] } });
     expect(maisLinhas.altura).toBeGreaterThan(l.altura);
+  });
+});
+
+describe('estoque geral com TLS de reemprego', () => {
+  it('o TLS de reemprego conta nos metros do reemprego e no total do pátio', () => {
+    const comTls: Saldo[] = [...saldos, s({ secao: 'REEMPREGO', perfil: 'TR60', tipo: 'TLS', classe: 'TLS', metros: 624, unidades: 2 })];
+    const m = modeloEstoque(comTls, 'geral', ctx);
+    expect(m.destaques[2].valor).toBe('1.124');
+    expect(m.tabela!.linhas.at(-1)!.celulas.at(-2)).toBe('6.348');
   });
 });

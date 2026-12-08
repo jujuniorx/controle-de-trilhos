@@ -106,6 +106,19 @@ export interface TabelaDetalhe {
   nota?: string;
   colunas: ColunaTabela[];
   linhas: LinhaTabela[];
+  /**
+   * Texto embaixo da tabela (ex.: o que é G1, G2, G3). Cada item é um parágrafo; o que vem antes do primeiro ":"
+   * sai em negrito.
+   */
+  rodape?: { titulo?: string; itens: string[] };
+}
+
+/** Caracteres por linha no rodapé da tabela (fonte 16 na largura útil). */
+export const LARGURA_RODAPE = 138;
+
+/** Linhas do rodapé já quebradas: cada uma diz se começa um item (para o negrito do rótulo). */
+export function linhasDoRodape(r: NonNullable<TabelaDetalhe['rodape']>): { texto: string; inicio: boolean }[] {
+  return r.itens.flatMap((item) => quebrarTexto(item, LARGURA_RODAPE).map((texto, i) => ({ texto, inicio: i === 0 })));
 }
 
 export interface CelulaCalor {
@@ -309,6 +322,7 @@ export function calcularLayout(m: ModeloRelatorio): LayoutModelo {
     const yCab = yTitulo + 22;
     const yLinhas = yCab + ALT.cabecalhoTabela;
     fimConteudo = yLinhas + t.linhas.length * ALT.linhaTabela;
+    if (t.rodape) fimConteudo += 24 + (t.rodape.titulo ? 26 : 0) + linhasDoRodape(t.rodape).length * 23;
     yProximo = fimConteudo + 64;
     return { yTitulo, yCab, yLinhas };
   };

@@ -199,7 +199,7 @@ function modeloReemprego(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio
       legenda: CLASSES_REEMPREGO.map((c) => ({ rotulo: c.classe, cor: c.cor })),
       itens,
     },
-    tabela: tabelaReemprego(saldos, 'Detalhe por perfil'),
+    tabela: tabelaReemprego(saldos, 'Detalhe por perfil', CLASSIFICACAO_REEMPREGO),
   };
 }
 
@@ -237,42 +237,64 @@ function modeloSucata(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
       itens,
       nota: 'Toneladas, já com 5% de desgaste. O perfil com mais sucata ocupa a largura toda.',
     },
-    tabela: tabelaSucata(saldos, 'Detalhe por perfil'),
+    tabela: tabelaSucata(saldos, 'Detalhe por perfil', [CLASSIFICACAO_SUCATA]),
   };
 }
 
 const parteDe = (l: { partes: { classe: string; metros: number }[] }, c: string) => l.partes.find((p) => p.classe === c)?.metros ?? 0;
 
-/** Reemprego por perfil: G1, G2 e G3 (procedimento MAN-VP-T-PRO-TR-0028). A coluna de TLS só aparece quando há algum. */
-function tabelaReemprego(saldos: Saldo[], titulo: string): TabelaDetalhe {
-  const linhasClasse = barrasPorClasse(saldos, 'REEMPREGO');
-  const porClasse = CLASSES_REEMPREGO.map((c) => linhasClasse.reduce((t, l) => t + parteDe(l, c.classe), 0));
-  const total = linhasClasse.reduce((t, l) => t + l.metros, 0);
-  const toneladas = linhasClasse.reduce((t, l) => t + l.toneladas, 0);
-  const tls = linhasClasse.reduce((t, l) => t + l.tls, 0);
+/** Classificação dos trilhos pelo procedimento MAN-VP-T-PRO-TR-0028, como no rodapé da planilha. */
+const CLASSIFICACAO_REEMPREGO = [
+  'Trilho G1: é um trilho reemprego, caracterizado por não possuir defeitos, nem deformações e atenda a parâmetros técnicos que garantem o bom desempenho e condições seguras quando reaplicado em trechos de maiores solicitações (recomendado para Linha Principal dos Corredores).',
+  'Trilho G2: é um trilho reemprego, caracterizado por não possuir defeitos, mas com níveis de deformações e desgastes maiores que não comprometam o desempenho e a segurança quando reaplicado em trechos de menores solicitações (recomendado para Linha Desviada e Ramais).',
+  'Trilho G3: é um trilho reemprego, caracterizado por possuir algum nível de defeito e deformação além dos limites dos padrões de segurança, não permitido a aplicação em trechos operacionais com trens de carga, produtos perigosos ou passageiros (recomendado em trechos não operacionais ou com passagem apenas de veículos leves de inspeção de via).',
+];
+const CLASSIFICACAO_SUCATA =
+  'Trilho SC: é um trilho sucata, caracterizado por possuir níveis de defeitos e deformações que estão fora de parâmetros de segurança (trilhos destinados à área de receita alternativa).';
+const TITULO_CLASSIFICACAO = 'Classificação dos trilhos com base no procedimento MAN-VP-T-PRO-TR-0028';
+
+/**
+ * Reemprego como na planilha: uma linha por perfil e classificação (G1, G2, G3), com os TLS de reemprego
+ * (que saem do G1) e as barras. Embaixo, a classificação do procedimento.
+ */
+function tabelaReemprego(saldos: Saldo[], titulo: string, classificacao?: string[]): TabelaDetalhe {
+  const linhasClasse = [...barrasPorClasse(saldos, 'REEMPREGO')].sort(porPerfil);
+  const linhas: LinhaTabela[] = [];
+  let tlsUn = 0;
+  let barrasM = 0;
+  let toneladas = 0;
+  for (const l of linhasClasse) {
+    const classes = CLASSES_REEMPREGO.filter((c) => parteDe(l, c.classe) !== 0 || (c.classe === 'G1' && l.tls > 0));
+    for (const c of classes) {
+      const barras = parteDe(l, c.classe);
+      const tls = c.classe === 'G1' ? l.tls : 0;
+      const t = toneladasDe({ secao: 'REEMPREGO', perfil: l.perfil }, barras + tls * 312);
+      tlsUn += tls;
+      barrasM += barras;
+      toneladas += t;
+      linhas.push({ celulas: [rotuloPerfilEstoque(l.perfil), `${c.rotulo} · Reemprego`, z(tls, n), z(tls * 312), z(barras), m(barras + tls * 312), t1(t)] });
+    }
+  }
+  linhas.push({ celulas: ['Total', '', z(tlsUn, n), z(tlsUn * 312), m(barrasM), m(barrasM + tlsUn * 312), t1(toneladas)], destaque: true });
   return {
     titulo,
-    nota: 'Metros · procedimento MAN-VP-T-PRO-TR-0028',
+    nota: 'Metros · barras de 7 a 12 m',
     colunas: [
       { titulo: 'Perfil', largura: 150 },
-      { titulo: 'G1', largura: 120, direita: true },
-      { titulo: 'G2', largura: 120, direita: true },
-      { titulo: 'G3', largura: 120, direita: true },
-      { titulo: 'Total', largura: 130, direita: true },
-      ...(tls ? [{ titulo: 'TLS de\nreemprego', largura: 110, direita: true }] : []),
-      { titulo: 'Toneladas', largura: 110, direita: true },
+      { titulo: 'Classificação', largura: 170 },
+      { titulo: 'TLS\n(un.)', largura: 80, direita: true },
+      { titulo: 'TLS\n(m)', largura: 100, direita: true },
+      { titulo: 'Barras\n(m)', largura: 115, direita: true },
+      { titulo: 'Total\n(m)', largura: 115, direita: true },
+      { titulo: 'Toneladas', largura: 105, direita: true },
     ],
-    linhas: [
-      ...[...linhasClasse]
-        .sort(porPerfil)
-        .map((l) => ({ celulas: [rotuloPerfilEstoque(l.perfil), ...CLASSES_REEMPREGO.map((c) => z(parteDe(l, c.classe))), m(l.metros), ...(tls ? [z(l.tls, n)] : []), t1(l.toneladas)] })),
-      { celulas: ['Total', ...porClasse.map((v) => z(v)), m(total), ...(tls ? [z(tls, n)] : []), t1(toneladas)], destaque: true },
-    ],
+    linhas,
+    ...(classificacao ? { rodape: { titulo: TITULO_CLASSIFICACAO, itens: classificacao } } : {}),
   };
 }
 
 /** Sucata por perfil: longas, curtas e tocos, em metros, e o peso já com 5% de desgaste. */
-function tabelaSucata(saldos: Saldo[], titulo: string): TabelaDetalhe {
+function tabelaSucata(saldos: Saldo[], titulo: string, classificacao?: string[]): TabelaDetalhe {
   const resumo = resumoSucata(saldos);
   const total = resumo.find((r) => r.classe === 'TOTAL')!;
   const linhasClasse = barrasPorClasse(saldos, 'SUCATA');
@@ -293,6 +315,7 @@ function tabelaSucata(saldos: Saldo[], titulo: string): TabelaDetalhe {
         .map((l) => ({ celulas: [rotuloPerfilEstoque(l.perfil), ...CLASSES_SUCATA.map((c) => z(parteDe(l, c.classe))), m(l.metros), t1(l.toneladas)] })),
       { celulas: ['Total', ...CLASSES_SUCATA.map((c) => z(resumo.find((r) => r.classe === c.classe)!.metros)), m(total.metros), t1(total.toneladas)], destaque: true },
     ],
+    ...(classificacao ? { rodape: { titulo: TITULO_CLASSIFICACAO, itens: classificacao } } : {}),
   };
 }
 
@@ -323,11 +346,8 @@ export function linhasGerais(saldos: Saldo[]): LinhaGeral[] {
     let tlsNovo = 0;
     let tlsReemprego = 0;
     for (const s of doPerfil) {
-      // TLS de reemprego já pronto: conta à parte (o G1 que virou TLS já saiu das barras).
-      if (s.secao === 'REEMPREGO' && s.tipo === 'TLS') {
-        tlsReemprego += s.unidades ?? 0;
-        continue;
-      }
+      // TLS pronto conta nos metros da sua seção (o de reemprego saiu do G1) e também em unidades.
+      if (s.secao === 'REEMPREGO' && s.tipo === 'TLS') tlsReemprego += s.unidades ?? 0;
       if (s.secao === 'NOVO' && s.tipo === 'TLS') tlsNovo += s.unidades ?? 0;
       metros[s.secao] += s.metros;
       tons[s.secao] += toneladasDe(s, s.metros);
@@ -408,6 +428,9 @@ function modeloGeral(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
       itens,
     },
     tabela: resumo,
-    tabelas: [tabelaDetalhadaNovo(saldos, tabelaNovo(saldos), 'Trilho novo · visão detalhada'), tabelaReemprego(saldos, 'Reemprego · por classificação'), tabelaSucata(saldos, 'Sucata · por classe')],
+    tabelas: [
+      tabelaDetalhadaNovo(saldos, tabelaNovo(saldos), 'Trilho novo · visão detalhada'), tabelaReemprego(saldos, 'Reemprego · por classificação'),
+      tabelaSucata(saldos, 'Sucata · por classe', [...CLASSIFICACAO_REEMPREGO, CLASSIFICACAO_SUCATA]),
+    ],
   };
 }

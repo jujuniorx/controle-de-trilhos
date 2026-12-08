@@ -6,6 +6,7 @@ import {
   diasDoAno,
   formatarBarra,
   formatarNumero,
+  linhasDoRodape,
   type Calor,
   type Curva,
   type Destaque,
@@ -362,7 +363,33 @@ function Tabela({ tabela, layout }: { tabela: TabelaDetalhe; layout: NonNullable
         );
       })}
       <line x1={MARGEM} x2={MARGEM + AREA} y1={layout.yLinhas + tabela.linhas.length * ALT.linhaTabela} y2={layout.yLinhas + tabela.linhas.length * ALT.linhaTabela} stroke={COR_GRADE} strokeWidth={1.5} />
+      {tabela.rodape && <RodapeTabela rodape={tabela.rodape} y={layout.yLinhas + tabela.linhas.length * ALT.linhaTabela + 24} />}
     </>
+  );
+}
+
+/** Texto embaixo da tabela: título em negrito e parágrafos com o rótulo (antes do ":") em negrito. */
+function RodapeTabela({ rodape, y }: { rodape: NonNullable<TabelaDetalhe['rodape']>; y: number }) {
+  const y0 = y + (rodape.titulo ? 26 : 0);
+  return (
+    <g>
+      {rodape.titulo && <text x={MARGEM} y={y + 16} fontSize={17} fontWeight={700} fill={COR_TEXTO}>{rodape.titulo}</text>}
+      {linhasDoRodape(rodape).map((l, i) => {
+        const corte = l.inicio ? l.texto.indexOf(':') : -1;
+        return (
+          <text key={i} x={MARGEM} y={y0 + 16 + i * 23} fontSize={16} fill={COR_SUAVE} xmlSpace="preserve">
+            {corte > 0 ? (
+              <>
+                <tspan fontWeight={700} fill={COR_TEXTO}>{l.texto.slice(0, corte + 1)}</tspan>
+                {l.texto.slice(corte + 1)}
+              </>
+            ) : (
+              l.texto
+            )}
+          </text>
+        );
+      })}
+    </g>
   );
 }
 
