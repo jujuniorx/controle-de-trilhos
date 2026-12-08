@@ -718,7 +718,8 @@ export async function salvarEscalaDoMes(
   const semanas = semanasDoMes(mes);
   return prisma.$transaction(async (tx) => {
     // Um salvamento de escala por vez: dois "Salvar" ao mesmo tempo não passam juntos pela conferência da versão.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('escala-salvar'))`;
+    // $executeRaw: a função devolve void, que o $queryRaw não consegue ler.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('escala-salvar'))`;
     const atuais = await tx.escalaSemana.findMany({ where: { semanaInicio: { in: semanas.map(dataBanco) } } });
     const atual = versaoDaEscala(atuais);
     if (opcoes.base !== undefined && versaoMaisNova(atual.versao, opcoes.base)) return { ok: false as const, conflito: atual };
