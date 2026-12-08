@@ -22,7 +22,8 @@ const saldos: Saldo[] = [
 describe('relatório do estoque de trilhos', () => {
   it('trilho novo: total, TLS prontos e quantos TLS dá para formar com as barras soltas', () => {
     const m = modeloEstoque(saldos, 'novo', ctx);
-    expect(m.subtitulo).toBe('Posição em 03/12/2026');
+    expect(m.subtitulo).toBe('Como estava em 03/12/2026');
+    expect(modeloEstoque(saldos, 'novo', { hoje: '2026-12-03', posicao: '2026-12-03' }).subtitulo).toBe('Atualizado em 03/12/2026');
     expect(m.destaques.map((d) => d.valor)).toEqual(['4.224', '10', '1.104']);
     expect(m.destaques[2].detalhe).toBe('Dá para formar mais 2 TLS');
     // Perfil com mais trilho primeiro na barra; a legenda só tem as partes que existem.
@@ -50,6 +51,7 @@ describe('relatório do estoque de trilhos', () => {
   it('geral: novo, reemprego e sucata somados por perfil, em metros e toneladas', () => {
     const m = modeloEstoque(saldos, 'geral', ctx);
     expect(m.titulo).toBe('Estoque de trilhos');
+    expect(m.notaDestaques).toBeUndefined();
     expect(m.destaques.map((d) => d.rotulo)).toEqual(['Total no pátio', 'Trilho novo', 'Reemprego', 'Sucata']);
     expect(m.destaques[1].valor).toBe('4.224');
     expect(m.destaques[2].valor).toBe('500');

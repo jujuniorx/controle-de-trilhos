@@ -49,7 +49,8 @@ function base(visao: VisaoEstoque, ctx: ContextoEstoque) {
   return {
     id: `estoque-${visao}`,
     titulo: visao === 'geral' ? 'Estoque de trilhos' : `Estoque · ${titulo}`,
-    subtitulo: `Posição em ${dataBr(ctx.posicao)}`,
+    // Hoje: "Atualizado em"; data passada: como o estoque estava naquele dia.
+    subtitulo: ctx.posicao === ctx.hoje ? `Atualizado em ${dataBr(ctx.posicao)}` : `Como estava em ${dataBr(ctx.posicao)}`,
     porMes: true,
     fonte: FONTE,
     geradoEm: geradoEmDe(ctx),
@@ -353,7 +354,6 @@ function modeloGeral(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
   const tlsNovo = soma((l) => l.tlsNovo);
   const tlsRe = soma((l) => l.tlsReemprego);
   const g1 = barrasPorClasse(saldos, 'REEMPREGO').reduce((t, l) => t + parteDe(l, 'G1'), 0);
-  const possiveis = perfisDeSolda(saldos).reduce((t, p) => t + cartaoPerfil(saldos, p).totalPossiveis, 0);
   const sc1 = resumoSucata(saldos).find((r) => r.classe === 'SC1')?.toneladas ?? 0;
 
   const itens: ItemComposicao[] = [...linhas]
@@ -402,10 +402,6 @@ function modeloGeral(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
       { rotulo: 'Reemprego', valor: n(reM), unidade: 'm', detalhe: `${n(reT)} t · G1 ${n(g1)} m${tlsRe ? ` · ${n(tlsRe)} TLS` : ''}` },
       { rotulo: 'Sucata', valor: n(sucT), unidade: 't', detalhe: `${n(sucM)} m · ${pct(sc1, sucT)}% longas (SC-1)` },
     ],
-    notaDestaques:
-      possiveis > 0
-        ? `Com as barras soltas do trilho novo dá para formar mais ${n(possiveis)} TLS. Toneladas pelo peso de cada perfil; sucata com 5% de desgaste.`
-        : 'Toneladas pelo peso de cada perfil; sucata com 5% de desgaste.',
     composicao: {
       titulo: 'Por perfil',
       legenda: PARTES_GERAL.map((p) => ({ rotulo: p.rotulo, cor: p.cor })),
