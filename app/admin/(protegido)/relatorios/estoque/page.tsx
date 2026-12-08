@@ -23,7 +23,7 @@ export default async function RelatorioEstoquePage({ searchParams }: { searchPar
   const visao: VisaoEstoque = ehVisao(tipo) ? tipo : 'geral';
   const estoque = await montarEstoqueTrilhos();
   const saldos = saldosAte(estoque.lancamentos, ate);
-  const modelo = modeloEstoque(saldos, visao, { hoje, posicao: ate });
+  const modelo = modeloEstoque(saldos, visao, { hoje, posicao: ate, sap: estoque.sap, sapAtualizadoEm: estoque.sapAtualizadoEm });
   const qs = (v: VisaoEstoque) => `/admin/relatorios/estoque?tipo=${v}${ate !== hoje ? `&ate=${ate}` : ''}`;
 
   return (

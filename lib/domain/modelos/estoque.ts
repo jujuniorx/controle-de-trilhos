@@ -12,7 +12,8 @@ import {
   type ClasseNovo,
   type Saldo,
 } from '@/lib/estoque/trilhos';
-import { barrasPorClasse, cartaoPerfil, perfisDeSolda, resumoSucata, tabelaNovo, type ColunasNovo, type GrupoNovo, type LinhaNovo } from '@/lib/estoque/visao';
+import { MALHAS_SAP, PERFIS_SAP, TIPOS_SAP, malhaSap, temSap, totalSap, type ValoresSap } from '@/lib/estoque/sap';
+import { barrasPorClasse, cartaoPerfil, conferenciaSap, perfisDeSolda, resumoSucata, tabelaNovo, type ColunasNovo, type GrupoNovo, type LinhaNovo } from '@/lib/estoque/visao';
 import { dataBr, formatarNumero, type ItemComposicao, type LinhaTabela, type ModeloRelatorio, type TabelaDetalhe } from '@/lib/domain/modeloRelatorio';
 import { COR_BARRA, COR_CINZA, COR_META, COR_PERDA, COR_REAL, COR_ROXO } from '@/lib/domain/tokensRelatorio';
 import { geradoEmDe, type ContextoModelo } from '@/lib/domain/modelos/comum';
@@ -29,6 +30,10 @@ export const VISOES_ESTOQUE: { visao: VisaoEstoque; titulo: string }[] = [
 export interface ContextoEstoque extends ContextoModelo {
   /** Dia da posição do estoque (AAAA-MM-DD). */
   posicao: string;
+  /** Estoque contábil (SAP) em toneladas, pela chave (TLS_TR60_MP...). */
+  sap?: ValoresSap;
+  /** Quando o SAP foi lançado por último (ISO). */
+  sapAtualizadoEm?: string | null;
 }
 
 const FONTE = 'Controle de estoque de trilhos';
@@ -429,8 +434,65 @@ function modeloGeral(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
     },
     tabela: resumo,
     tabelas: [
-      tabelaDetalhadaNovo(saldos, tabelaNovo(saldos), 'Trilho novo · visão detalhada'), tabelaReemprego(saldos, 'Reemprego · por classificação'),
+      tabelaDetalhadaNovo(saldos, tabelaNovo(saldos), 'Trilho novo · visão detalhada'),
+      ...tabelasSap(saldos, ctx),
+      tabelaReemprego(saldos, 'Reemprego · por classificação'),
       tabelaSucata(saldos, 'Sucata · por classe', [...CLASSIFICACAO_REEMPREGO, CLASSIFICACAO_SUCATA]),
     ],
   };
+}
+
+// ─── SAP ─────────────────────────────────────────────────────────────────────────────────────────
+
+const t3 = (v: number | null) => (v == null ? '—' : formatarNumero(v, 3));
+
+/** Estoque contábil (SAP) como o quadro da planilha, e a conferência do SAP com o pátio. Sem SAP lançado, nada. */
+function tabelasSap(saldos: Saldo[], ctx: ContextoEstoque): TabelaDetalhe[] {
+  const sap = ctx.sap ?? {};
+  if (!temSap(sap)) return [];
+  const quando = ctx.sapAtualizadoEm
+    ? `lançado em ${new Date(ctx.sapAtualizadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`
+    : '';
+  const rotuloTipo = { TLS: 'TLS', BARRAS: 'Barras' } as const;
+  const contabil: TabelaDetalhe = {
+    titulo: 'Estoque contábil (SAP)',
+    nota: ['Toneladas', quando].filter(Boolean).join(' · '),
+    colunas: [
+      { titulo: 'Perfil', largura: 120 },
+      ...TIPOS_SAP.flatMap((t) => [
+        ...MALHAS_SAP.map((mm) => ({ titulo: `${rotuloTipo[t]}\n${mm}`, largura: 95, direita: true })),
+        { titulo: `${rotuloTipo[t]}\ntotal`, largura: 100, direita: true },
+      ]),
+    ],
+    linhas: PERFIS_SAP.map((p) => ({
+      celulas: [p.rotulo, ...TIPOS_SAP.flatMap((t) => [...MALHAS_SAP.map((mm) => t3(malhaSap(sap, t, p.id, mm))), t3(totalSap(sap, t, p.id))])],
+    })),
+  };
+  const conferencia: TabelaDetalhe = {
+    titulo: 'SAP x pátio',
+    nota: 'Total do SAP contra o que o sistema conta no pátio',
+    colunas: [
+      { titulo: 'Item', largura: 190 },
+      { titulo: 'SAP\n(t)', largura: 110, direita: true },
+      { titulo: 'SAP\nequivale a', largura: 130, direita: true },
+      { titulo: 'Pátio', largura: 140, direita: true },
+      { titulo: 'Pátio\n(t)', largura: 110, direita: true },
+      { titulo: 'Diferença', largura: 170, direita: true },
+    ],
+    linhas: conferenciaSap(saldos, sap).map((l) => ({
+      celulas: [
+        l.rotulo,
+        t3(l.sap),
+        l.equivalente == null ? '—' : l.tipo === 'TLS' ? `${n(l.equivalente)} TLS` : `${m(l.equivalente)} m`,
+        l.tipo === 'TLS' ? `${n(l.sistemaUnidades ?? 0)} TLS` : `${m(l.sistemaMetros)} m`,
+        t3(l.sistemaToneladas),
+        l.situacao === 'sem-sap'
+          ? 'sem SAP'
+          : l.situacao === 'bate'
+            ? 'Bate'
+            : `${(l.diferenca ?? 0) > 0 ? 'Pátio tem mais' : 'SAP tem mais'} ${formatarNumero(Math.abs(l.diferenca ?? 0), 1)} t`,
+      ],
+    })),
+  };
+  return [contabil, conferencia];
 }

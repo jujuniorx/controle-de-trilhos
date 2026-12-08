@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { registrarAuditoria } from '@/lib/services/auditoria';
-import { ITENS_SAP, ajustarSaldoTrilho, carregarSaldoInicial, salvarValorSap, type ItemSap } from '@/lib/services/estoqueTrilhos';
+import { ajustarSaldoTrilho, carregarSaldoInicial, salvarValorSap } from '@/lib/services/estoqueTrilhos';
+import { CHAVES_SAP } from '@/lib/estoque/sap';
 import { ORDEM_PERFIS, normalizarFabricante, type Posicao } from '@/lib/estoque/trilhos';
 import { lerNumero } from '@/lib/domain/estoque';
 import type { ResultadoFormUsina } from '@/components/usina/FormularioUsina';
@@ -62,16 +63,16 @@ export async function ajustarSaldoTrilhoAction(_: ResultadoFormUsina | undefined
   return { ok: true };
 }
 
-/** Valores do SAP para conferir (toneladas). Campo vazio não muda o valor salvo. */
+/** Valores do SAP por malha (MP, MN, FIPS), em toneladas. Campo vazio não muda o valor salvo. */
 export async function salvarSapAction(_: ResultadoFormUsina | undefined, formData: FormData): Promise<ResultadoFormUsina> {
   const ator = await requireAdmin();
   const mudou: string[] = [];
-  for (const item of ITENS_SAP) {
+  for (const item of CHAVES_SAP) {
     const bruto = String(formData.get(item) ?? '').trim();
     if (!bruto) continue;
     const n = lerNumero(bruto);
     if (n == null || !Number.isFinite(n) || n < 0) return { ok: false, erro: 'Use só números (toneladas) nos campos do SAP.' };
-    await salvarValorSap(item as ItemSap, Math.round(n * 1000) / 1000, ator.nome);
+    await salvarValorSap(item, Math.round(n * 1000) / 1000, ator.nome);
     mudou.push(`${item}=${n}`);
   }
   if (mudou.length) await registrarAuditoria(ator, 'ESTOQUE_TRILHOS_SAP', `Valores do SAP: ${mudou.join(', ')}`);

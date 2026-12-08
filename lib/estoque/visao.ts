@@ -12,7 +12,7 @@ import {
   type Secao,
   type TlsPossiveis,
 } from '@/lib/estoque/trilhos';
-import type { ItemSap } from '@/lib/services/estoqueTrilhos';
+import { totalSap, type PerfilSap, type TipoSap, type ValoresSap } from '@/lib/estoque/sap';
 
 const arred = (n: number, casas = 3) => Math.round(n * 10 ** casas) / 10 ** casas;
 
@@ -135,7 +135,8 @@ export function barrasPorClasse(saldos: Saldo[], secao: Exclude<Secao, 'NOVO'>):
 }
 
 export interface LinhaSap {
-  item: ItemSap;
+  /** TLS_TR60, TLS_TR68, TLS_TR60REE, BARRAS_TR60, BARRAS_TR68. */
+  item: string;
   rotulo: string;
   perfil: string;
   tipo: 'TLS' | 'BARRAS';
@@ -150,33 +151,38 @@ export interface LinhaSap {
   situacao: 'bate' | 'diferenca' | 'sem-sap';
 }
 
-const ITENS: { item: ItemSap; perfil: string; tipo: 'TLS' | 'BARRAS' }[] = [
-  { item: 'TLS_TR60', perfil: 'TR60', tipo: 'TLS' },
-  { item: 'TLS_TR68', perfil: 'TR68', tipo: 'TLS' },
-  { item: 'BARRAS_TR60', perfil: 'TR60', tipo: 'BARRAS' },
-  { item: 'BARRAS_TR68', perfil: 'TR68', tipo: 'BARRAS' },
+const ITENS: { item: string; sap: PerfilSap; perfil: string; tipo: TipoSap; rotulo: string }[] = [
+  { item: 'TLS_TR60', sap: 'TR60', perfil: 'TR60', tipo: 'TLS', rotulo: 'TLS TR60' },
+  { item: 'TLS_TR68', sap: 'TR68', perfil: 'TR68', tipo: 'TLS', rotulo: 'TLS TR68' },
+  { item: 'TLS_TR60REE', sap: 'TR60REE', perfil: 'TR60', tipo: 'TLS', rotulo: 'TLS TR60 reemprego' },
+  { item: 'BARRAS_TR60', sap: 'TR60', perfil: 'TR60', tipo: 'BARRAS', rotulo: 'Barras TR60' },
+  { item: 'BARRAS_TR68', sap: 'TR68', perfil: 'TR68', tipo: 'BARRAS', rotulo: 'Barras TR68' },
 ];
 
 /** Como na planilha, as barras do UIC 60 e do GB 60 entram no total de barras do 60 (linha "Total TR60"). */
 const PERFIS_NAS_BARRAS: Record<string, string[]> = { TR60: ['TR60', 'UIC60', 'GB60'] };
 
 /** Conferência com o SAP, como as linhas 22 a 26 da planilha (total das malhas). */
-export function conferenciaSap(saldos: Saldo[], sap: Partial<Record<ItemSap, number>>): LinhaSap[] {
-  return ITENS.map(({ item, perfil, tipo }) => {
-    const perfis = tipo === 'BARRAS' ? (PERFIS_NAS_BARRAS[perfil] ?? [perfil]) : [perfil];
-    const novo = saldos.filter((s) => s.secao === 'NOVO' && perfis.includes(s.perfil) && (tipo === 'TLS' ? s.tipo === 'TLS' : s.tipo !== 'TLS'));
+export function conferenciaSap(saldos: Saldo[], sap: ValoresSap): LinhaSap[] {
+  return ITENS.map(({ item, sap: perfilSap, perfil, tipo, rotulo }) => {
+    // TR60 REE: os TLS de reemprego do 60 (TR60 diversos, UIC 60 e GB 60).
+    const reemprego = perfilSap === 'TR60REE';
+    const perfis = tipo === 'BARRAS' || reemprego ? (PERFIS_NAS_BARRAS[perfil] ?? [perfil]) : [perfil];
+    const novo = saldos.filter(
+      (s) => s.secao === (reemprego ? 'REEMPREGO' : 'NOVO') && perfis.includes(s.perfil) && (tipo === 'TLS' ? s.tipo === 'TLS' : s.tipo !== 'TLS'),
+    );
     const metros = arred(novo.reduce((t, s) => t + s.metros, 0));
     const unidades = tipo === 'TLS' ? novo.reduce((t, s) => t + (s.unidades ?? 0), 0) : null;
     const fator = fatorPerfil(perfil);
     const sistemaToneladas = arred(metros * fator, 3);
-    const valor = sap[item];
+    const valor = totalSap(sap, tipo, perfilSap);
     if (valor == null) {
-      return { item, rotulo: `${tipo === 'TLS' ? 'TLS' : 'Barras'} ${perfil}`, perfil, tipo, sap: null, equivalente: null, sistemaToneladas, sistemaUnidades: unidades, sistemaMetros: metros, diferenca: null, situacao: 'sem-sap' as const };
+      return { item, rotulo, perfil, tipo, sap: null, equivalente: null, sistemaToneladas, sistemaUnidades: unidades, sistemaMetros: metros, diferenca: null, situacao: 'sem-sap' as const };
     }
     const equivalente = tipo === 'TLS' ? Math.round(valor / fator / 312) : Math.round(valor / fator);
     const diferenca = arred(sistemaToneladas - valor, 3);
     const bate = tipo === 'TLS' ? Math.abs(valor / fator / 312 - (unidades ?? 0)) < 0.5 : Math.abs(diferenca) < 0.5;
-    return { item, rotulo: `${tipo === 'TLS' ? 'TLS' : 'Barras'} ${perfil}`, perfil, tipo, sap: valor, equivalente, sistemaToneladas, sistemaUnidades: unidades, sistemaMetros: metros, diferenca, situacao: bate ? ('bate' as const) : ('diferenca' as const) };
+    return { item, rotulo, perfil, tipo, sap: valor, equivalente, sistemaToneladas, sistemaUnidades: unidades, sistemaMetros: metros, diferenca, situacao: bate ? ('bate' as const) : ('diferenca' as const) };
   });
 }
 

@@ -12,7 +12,7 @@ import {
   type Secao,
 } from '@/lib/estoque/trilhos';
 import { barrasPorClasse, conferenciaSap, resumoSucata, tabelaNovo, type ColunasNovo } from '@/lib/estoque/visao';
-import type { ItemSap } from '@/lib/services/estoqueTrilhos';
+import { MALHAS_SAP, PERFIS_SAP, TIPOS_SAP, chaveSap, malhaSap, type ValoresSap } from '@/lib/estoque/sap';
 import { UltimasMovimentacoes } from './UltimasMovimentacoes';
 import { dataBr, fmt, fmtM, fmtT } from './formato';
 
@@ -22,7 +22,7 @@ export type ModoTabela = 'saldo' | 'movimento';
 interface Props {
   saldos: Saldo[];
   lancamentos: Lancamento[];
-  sap: Partial<Record<ItemSap, number>>;
+  sap: ValoresSap;
   aba: AbaDetalhado;
   modo: ModoTabela;
   de: string;
@@ -315,16 +315,66 @@ function AbaSucata({ saldos, lancamentos, modo, de, ate, href }: Props) {
 
 function AbaSap({ saldos, sap }: Props) {
   const linhas = conferenciaSap(saldos, sap);
+  const rotuloTipo = { TLS: 'TLS', BARRAS: 'Barras curtas' } as const;
   return (
     <section className="etr-card">
       <div className="etr-card-cab">
         <div>
-          <div className="etr-card-tit">Conferir com o SAP</div>
-          <div className="etr-card-ex">Como as linhas 22 a 26. Digite o total do SAP em toneladas (MP + MN + FIPS).</div>
+          <div className="etr-card-tit">Estoque contábil (SAP)</div>
+          <div className="etr-card-ex">Como o quadro da planilha: toneladas de cada malha (MP, MN e FIPS). Campo vazio não muda o valor salvo.</div>
         </div>
       </div>
-      <div className="p-4">
+      <div className="p-4 space-y-6">
         <FormularioUsina acao={salvarSapAction} rotuloBotao="Salvar valores do SAP">
+          <div className="etr-tab">
+            <table>
+              <thead>
+                <tr>
+                  <th rowSpan={2}>Perfil</th>
+                  {TIPOS_SAP.map((t) => (
+                    <th key={t} colSpan={3} style={{ textAlign: 'center' }}>
+                      {rotuloTipo[t]}
+                      <small>toneladas</small>
+                    </th>
+                  ))}
+                </tr>
+                <tr>
+                  {TIPOS_SAP.flatMap((t) => MALHAS_SAP.map((m) => <th key={`${t}-${m}`}>{m === 'FIPS' ? 'FIPS (FPSO)' : m}</th>))}
+                </tr>
+              </thead>
+              <tbody>
+                {PERFIS_SAP.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <b>{p.rotulo}</b>
+                    </td>
+                    {TIPOS_SAP.flatMap((t) =>
+                      MALHAS_SAP.map((m) => {
+                        const v = malhaSap(sap, t, p.id, m);
+                        return (
+                          <td key={`${t}-${m}`}>
+                            <input
+                              name={chaveSap(t, p.id, m)}
+                              inputMode="decimal"
+                              defaultValue={v == null ? '' : fmt(v, 3)}
+                              placeholder="0,000"
+                              className="h-10 w-28 text-right"
+                              aria-label={`SAP ${rotuloTipo[t]} ${p.rotulo} ${m} em toneladas`}
+                            />
+                          </td>
+                        );
+                      }),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </FormularioUsina>
+
+        <div>
+          <div className="etr-card-tit">SAP x pátio</div>
+          <div className="etr-card-ex mb-2">Total do SAP (MP + MN + FIPS) contra o que o sistema conta no pátio.</div>
           <div className="etr-tab">
             <table>
               <thead>
@@ -345,15 +395,7 @@ function AbaSap({ saldos, sap }: Props) {
                       <b>{l.rotulo}</b>
                       {l.tipo === 'BARRAS' && <small>lisas, talas e curtas</small>}
                     </td>
-                    <td>
-                      <input
-                        name={l.item}
-                        inputMode="decimal"
-                        defaultValue={l.sap == null ? '' : fmt(l.sap, 3)}
-                        className="h-10 w-32 text-right"
-                        aria-label={`SAP ${l.rotulo} em toneladas`}
-                      />
-                    </td>
+                    <td className={l.sap == null ? 'etr-z' : undefined}>{l.sap == null ? '—' : `${fmt(l.sap, 3)} t`}</td>
                     <td className={l.equivalente == null ? 'etr-z' : undefined}>
                       {l.equivalente == null ? '—' : l.tipo === 'TLS' ? `${fmt(l.equivalente)} TLS` : `${fmtM(l.equivalente)} m`}
                     </td>
@@ -379,7 +421,7 @@ function AbaSap({ saldos, sap }: Props) {
               </tbody>
             </table>
           </div>
-        </FormularioUsina>
+        </div>
       </div>
     </section>
   );

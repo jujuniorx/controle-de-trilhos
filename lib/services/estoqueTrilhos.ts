@@ -4,15 +4,17 @@ import { lancamentosDeMovimentacao, lancamentosDeProducao, type MovFonte } from 
 import { CORTE_SALDO_INICIAL, posicaoNoEstoque, somarSaldos, type Lancamento, type OrigemTipo, type Posicao, type Saldo } from '@/lib/estoque/trilhos';
 import { respostaTlsDaLinha } from '@/lib/services/producao';
 
-/** Itens da conferência com o SAP (toneladas, somando as malhas MP + MN + FIPS). */
-export const ITENS_SAP = ['TLS_TR60', 'TLS_TR68', 'BARRAS_TR60', 'BARRAS_TR68'] as const;
-export type ItemSap = (typeof ITENS_SAP)[number];
+import type { ValoresSap } from '@/lib/estoque/sap';
 
 export interface EstoqueTrilhos {
   saldos: Saldo[];
   /** Todos os lançamentos (saldo inicial, ajustes e os calculados), do mais antigo para o mais novo. */
   lancamentos: Lancamento[];
-  sap: Partial<Record<ItemSap, number>>;
+  /** Estoque contábil (SAP), em toneladas, pela chave (TLS_TR60_MP...). */
+  sap: ValoresSap;
+  /** Quando o SAP foi lançado por último (ISO), e por quem. */
+  sapAtualizadoEm: string | null;
+  sapResponsavel: string | null;
   /** Data e hora do último fato que mexeu no saldo (ISO). */
   atualizadoEm: string | null;
   temSaldoInicial: boolean;
@@ -127,7 +129,11 @@ export async function montarEstoqueTrilhos(): Promise<EstoqueTrilhos> {
   return {
     saldos: somarSaldos(lancamentos),
     lancamentos,
-    sap: Object.fromEntries(sap.map((s) => [s.item, Number(s.toneladas)])) as Partial<Record<ItemSap, number>>,
+    sap: Object.fromEntries(sap.map((s) => [s.item, Number(s.toneladas)])),
+    ...(() => {
+      const ultimo = [...sap].sort((a, b) => b.atualizadoEm.getTime() - a.atualizadoEm.getTime())[0];
+      return { sapAtualizadoEm: ultimo?.atualizadoEm.toISOString() ?? null, sapResponsavel: ultimo?.responsavel ?? null };
+    })(),
     atualizadoEm,
     temSaldoInicial: gravados.some((g) => g.origemTipo === 'SALDO_INICIAL'),
   };
@@ -153,6 +159,6 @@ export async function ajustarSaldoTrilho(p: Posicao, metros: number, unidades: n
   });
 }
 
-export async function salvarValorSap(item: ItemSap, toneladas: number, responsavel: string): Promise<void> {
+export async function salvarValorSap(item: string, toneladas: number, responsavel: string): Promise<void> {
   await prisma.estoqueSapValor.upsert({ where: { item }, create: { item, toneladas, responsavel }, update: { toneladas, responsavel } });
 }

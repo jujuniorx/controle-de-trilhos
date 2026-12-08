@@ -1,3 +1,4 @@
+import { totalSap } from '@/lib/estoque/sap';
 import { describe, expect, it } from 'vitest';
 import { SALDO_INICIAL_2026 } from '@/lib/estoque/saldoInicial2026';
 import { somarSaldos, type Saldo } from '@/lib/estoque/trilhos';
@@ -114,5 +115,19 @@ describe('resumoPatio', () => {
     ]);
     expect(r.reempregoMetros).toBeCloseTo(32298.05, 2);
     expect(r.sucataToneladas).toBeCloseTo(3595.355, 2);
+  });
+});
+
+describe('SAP por malha (MP, MN, FIPS)', () => {
+  it('o total do item soma as malhas e, sem malha, usa o total antigo', () => {
+    expect(totalSap({ TLS_TR60_MP: 992.16, TLS_TR60_MN: 0, TLS_TR60: 973.44 }, 'TLS', 'TR60')).toBe(992.16);
+    expect(totalSap({ TLS_TR60: 973.44 }, 'TLS', 'TR60')).toBe(973.44);
+    expect(totalSap({ BARRAS_TR68_MP: 2946.887, BARRAS_TR68_MN: 4192.17, BARRAS_TR68_FIPS: 525.288 }, 'BARRAS', 'TR68')).toBe(7664.345);
+    expect(totalSap({}, 'TLS', 'TR60REE')).toBe(null);
+  });
+  it('TR60 REE confere com os TLS de reemprego do 60', () => {
+    const reemp: Saldo = { secao: 'REEMPREGO', perfil: 'TR60', tipo: 'TLS', fabricante: null, classe: 'TLS', metros: 2184, unidades: 7 };
+    const l = conferenciaSap([...saldos, reemp], { TLS_TR60REE_MP: 131.04 }).find((x) => x.item === 'TLS_TR60REE')!;
+    expect(l).toMatchObject({ situacao: 'bate', sistemaUnidades: 7, equivalente: 7 });
   });
 });

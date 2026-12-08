@@ -1,7 +1,7 @@
 import { PaginaPdf, A4_PAISAGEM, montarPdfVarias } from '@/lib/pdf/simples';
 import { ROTULO_CLASSE_NOVO, ROTULO_FABRICANTE, type ClasseNovo, type Saldo } from '@/lib/estoque/trilhos';
 import { barrasPorClasse, conferenciaSap, resumoSucata, tabelaNovo, type ColunasNovo } from '@/lib/estoque/visao';
-import type { ItemSap } from '@/lib/services/estoqueTrilhos';
+import type { ValoresSap } from '@/lib/estoque/sap';
 
 type Cor = [number, number, number];
 const TINTA: Cor = [0.07, 0.09, 0.13];
@@ -89,7 +89,7 @@ function celulasNovo(c: ColunasNovo): string[] {
 
 export interface DadosPdfEstoqueTrilhos {
   saldos: Saldo[];
-  sap: Partial<Record<ItemSap, number>>;
+  sap: ValoresSap;
   atualizadoEm: string | null;
   /** yyyy-mm-dd quando o PDF é do estoque num dia passado. */
   ate?: string | null;

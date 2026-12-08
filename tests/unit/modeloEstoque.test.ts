@@ -113,3 +113,17 @@ describe('estoque geral com TLS de reemprego', () => {
     expect(m.tabela!.linhas.at(-1)!.celulas.at(-2)).toBe('6.348');
   });
 });
+
+describe('estoque geral com SAP', () => {
+  it('mostra o quadro do SAP por malha e a conferência com o pátio, só quando há SAP', () => {
+    const semSap = modeloEstoque(saldos, 'geral', ctx);
+    expect(semSap.tabelas!.map((t) => t.titulo)).not.toContain('Estoque contábil (SAP)');
+    const m = modeloEstoque(saldos, 'geral', { ...ctx, sap: { TLS_TR68_MP: 212.16, BARRAS_TR68_MN: 1 } });
+    const sap = m.tabelas!.find((t) => t.titulo === 'Estoque contábil (SAP)')!;
+    expect(sap.linhas.map((l) => l.celulas[0])).toEqual(['TR60', 'TR68', 'TR60 REE']);
+    expect(sap.linhas[1].celulas.slice(1, 5)).toEqual(['212,160', '—', '—', '212,160']);
+    const conf = m.tabelas!.find((t) => t.titulo === 'SAP x pátio')!;
+    // 212,16 t de TR68 = 10 TLS, os mesmos do pátio.
+    expect(conf.linhas.find((l) => l.celulas[0] === 'TLS TR68')!.celulas.at(-1)).toBe('Bate');
+  });
+});
