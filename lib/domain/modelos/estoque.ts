@@ -410,7 +410,6 @@ function modeloGeral(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
       titulo: 'Por perfil',
       legenda: PARTES_GERAL.map((p) => ({ rotulo: p.rotulo, cor: p.cor })),
       itens,
-      nota: 'Toneladas. UIC 60 e GB 60: reemprego G1 já separado (contagem de 07/12/2026); o resto do 60 segue como TR60 diversos.',
     },
     tabela: resumo,
     tabelas: [tabelaDetalhadaNovo(saldos, tabelaNovo(saldos), 'Trilho novo · visão detalhada'), tabelaReemprego(saldos, 'Reemprego · por classificação'), tabelaSucata(saldos, 'Sucata · por classe')],
