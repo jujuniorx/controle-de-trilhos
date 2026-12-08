@@ -42,10 +42,9 @@ describe('relatório do estoque de trilhos', () => {
     expect(pangang.celulas.at(-1)).toBe('2');
   });
 
-  it('trilho novo: aponta a marca que não forma TLS e o que fica fora da solda', () => {
-    const a = modeloEstoque(saldos, 'novo', ctx).avisos!;
-    expect(a.linhas).toContain('TR68: não formam TLS Evraz (2 lisas e nenhuma com furos). Lisa e com furos precisam ser da mesma marca.');
-    expect(a.linhas).toContain('Não entram na conta de TLS: barras de 21 m (TR60 diversos 432 m).');
+  it('sem caixa de pontos de atenção', () => {
+    expect(modeloEstoque(saldos, 'novo', ctx).avisos).toBeUndefined();
+    expect(modeloEstoque(saldos, 'geral', ctx).avisos).toBeUndefined();
   });
 
   it('geral: novo, reemprego e sucata somados por perfil, em metros e toneladas', () => {

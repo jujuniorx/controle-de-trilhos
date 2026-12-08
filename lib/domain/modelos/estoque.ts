@@ -114,7 +114,6 @@ function modeloNovo(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
       itens,
       nota: 'Metros. Todas as barras na mesma escala: o perfil com mais trilho ocupa a largura toda.',
     },
-    avisos: avisosNovo(saldos),
     tabela: tabelaDetalhadaNovo(saldos, grupos, 'Visão detalhada'),
   };
 }
@@ -161,47 +160,7 @@ function colunasDaTabelaNovo(c: ColunasNovo): string[] {
   return [z(c.tlsUn, n), z(c.tlsM), z(c.lisa), z(c.tala), z(c.curta12), z(c.menor12), m(c.geral)];
 }
 
-/** "a", "a e b", "a, b e c". */
-const listaE = (l: string[]) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`);
 
-/** Sobra que vale citar: dá pelo menos este tanto de barras paradas. */
-const SOBRA_RELEVANTE = 50;
-const barras = (q: number, nome: string) => `${n(q)} ${nome}`;
-
-/**
- * O que trava a solda e o que fica de fora dela, uma frase por perfil: as marcas que não formam nenhum TLS
- * (só lisa ou só com furos) e as que formam, mas deixam muita barra parada.
- */
-function avisosNovo(saldos: Saldo[]): { titulo: string; linhas: string[] } | undefined {
-  const linhas: string[] = [];
-  for (const perfil of perfisDeSolda(saldos)) {
-    const travadas: string[] = [];
-    const sobras: string[] = [];
-    for (const p of tlsPossiveisPorFabricante(saldos, perfil)) {
-      const marca = ROTULO_FABRICANTE[p.fabricante];
-      if (p.tls === 0 && (p.lisasBarras > 0 || p.talasBarras > 0)) {
-        const tem = [p.lisasBarras ? barras(p.lisasBarras, p.lisasBarras === 1 ? 'lisa' : 'lisas') : 'nenhuma lisa', p.talasBarras ? barras(p.talasBarras, 'com furos') : 'nenhuma com furos'];
-        travadas.push(`${marca} (${tem.join(' e ')})`);
-      } else if (p.tls > 0 && p.sobraLisas >= SOBRA_RELEVANTE) sobras.push(`${marca} forma ${n(p.tls)} TLS e sobram ${barras(p.sobraLisas, 'lisas')} (falta barra com furos)`);
-      else if (p.tls > 0 && p.sobraTalas >= SOBRA_RELEVANTE) sobras.push(`${marca} forma ${n(p.tls)} TLS e sobram ${barras(p.sobraTalas, 'barras com furos')} (falta lisa)`);
-    }
-    const nome = rotuloPerfilEstoque(perfil);
-    if (travadas.length) linhas.push(`${nome}: não formam TLS ${listaE(travadas)}. Lisa e com furos precisam ser da mesma marca.`);
-    if (sobras.length) linhas.push(`${nome}: ${listaE(sobras)}.`);
-  }
-  const novo = saldos.filter((s) => s.secao === 'NOVO');
-  const porPerfil = (f: (s: Saldo) => boolean) =>
-    ORDEM_PERFIS.map((p) => [p, novo.filter((s) => s.perfil === p && f(s)).reduce((t, s) => t + s.metros, 0)] as const)
-      .filter(([, v]) => v >= 0.5)
-      .map(([p, v]) => `${rotuloPerfilEstoque(p)} ${n(v)} m`);
-  const de21 = porPerfil((s) => s.classe === '21M');
-  const torcido = porPerfil((s) => s.classe === 'TORCIDO');
-  if (de21.length || torcido.length) {
-    const partes = [de21.length ? `barras de 21 m (${listaE(de21)})` : '', torcido.length ? `torcidas (${listaE(torcido)})` : ''].filter(Boolean);
-    linhas.push(`Não entram na conta de TLS: ${listaE(partes)}.`);
-  }
-  return linhas.length ? { titulo: 'Pontos de atenção', linhas } : undefined;
-}
 
 // ─── Reemprego ───────────────────────────────────────────────────────────────────────────────────
 
@@ -453,7 +412,6 @@ function modeloGeral(saldos: Saldo[], ctx: ContextoEstoque): ModeloRelatorio {
       itens,
       nota: 'Toneladas. UIC 60 e GB 60: reemprego G1 já separado (contagem de 07/12/2026); o resto do 60 segue como TR60 diversos.',
     },
-    avisos: avisosNovo(saldos),
     tabela: resumo,
     tabelas: [tabelaDetalhadaNovo(saldos, tabelaNovo(saldos), 'Trilho novo · visão detalhada'), tabelaReemprego(saldos, 'Reemprego · por classificação'), tabelaSucata(saldos, 'Sucata · por classe')],
   };
