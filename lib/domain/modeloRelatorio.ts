@@ -89,6 +89,16 @@ export interface LinhaTabela {
   celulas: string[];
   /** Linha de total: fundo do cartão e texto em negrito. */
   destaque?: boolean;
+  /** Linha que abre um bloco da tabela (ex.: "TR68"): só o primeiro texto, em negrito, com um traço na cor. */
+  subtitulo?: boolean;
+  /** Cor do traço do subtítulo. */
+  cor?: string;
+}
+
+/** Caixa de pontos de atenção (o que trava, o que está parado), em tópicos. */
+export interface Avisos {
+  titulo: string;
+  linhas: string[];
 }
 
 export interface TabelaDetalhe {
@@ -148,6 +158,10 @@ export interface ModeloRelatorio {
   observacao?: string | null;
   calor?: Calor;
   tabela?: TabelaDetalhe;
+  /** Mais tabelas, uma abaixo da outra, depois da `tabela`. */
+  tabelas?: TabelaDetalhe[];
+  /** Pontos de atenção, entre a composição e as tabelas. */
+  avisos?: Avisos;
   curva?: Curva;
   /** Os gráficos são por mês (relatório do ano) ou por dia (mês ou semana). */
   porMes: boolean;
@@ -225,6 +239,8 @@ export interface LayoutModelo {
   composicao: null | { yTitulo: number; yLinhas: number; yNota: number };
   obs: null | { y: number; altura: number; linhas: string[] };
   tabela: null | { yTitulo: number; yCab: number; yLinhas: number };
+  tabelas: { yTitulo: number; yCab: number; yLinhas: number }[];
+  avisos: null | { y: number; altura: number; linhas: string[] };
   calor: null | { yTitulo: number; yMeses: number; y: number; yLegenda: number };
   curva: null | { yTitulo: number; y: number; yBase: number };
   altura: number;
@@ -278,15 +294,26 @@ export function calcularLayout(m: ModeloRelatorio): LayoutModelo {
     fimConteudo = yObs + alturaObs;
   }
 
-  let tabela: LayoutModelo['tabela'] = null;
-  if (m.tabela) {
+  let avisos: LayoutModelo['avisos'] = null;
+  if (m.avisos?.linhas.length) {
+    const linhas = m.avisos.linhas.flatMap((l) => quebrarTexto(l, 110).map((t, i) => (i === 0 ? `• ${t}` : `  ${t}`)));
+    const y = yProximo - 34;
+    const altura = 58 + linhas.length * 28;
+    avisos = { y, altura, linhas };
+    fimConteudo = y + altura;
+    yProximo = y + altura + 70;
+  }
+
+  const posicaoTabela = (t: TabelaDetalhe) => {
     const yTitulo = yProximo;
     const yCab = yTitulo + 22;
     const yLinhas = yCab + ALT.cabecalhoTabela;
-    tabela = { yTitulo, yCab, yLinhas };
-    fimConteudo = yLinhas + m.tabela.linhas.length * ALT.linhaTabela;
-    yProximo = fimConteudo + 60;
-  }
+    fimConteudo = yLinhas + t.linhas.length * ALT.linhaTabela;
+    yProximo = fimConteudo + 64;
+    return { yTitulo, yCab, yLinhas };
+  };
+  const tabela: LayoutModelo['tabela'] = m.tabela ? posicaoTabela(m.tabela) : null;
+  const tabelas = (m.tabelas ?? []).map(posicaoTabela);
 
   let calor: LayoutModelo['calor'] = null;
   if (m.calor) {
@@ -308,5 +335,5 @@ export function calcularLayout(m: ModeloRelatorio): LayoutModelo {
     altura = y + ALT.areaCurva + 190;
   }
 
-  return { yDestaques, yNotaDestaques, secao, composicao, obs, tabela, calor, curva, altura };
+  return { yDestaques, yNotaDestaques, secao, composicao, obs, avisos, tabela, tabelas, calor, curva, altura };
 }

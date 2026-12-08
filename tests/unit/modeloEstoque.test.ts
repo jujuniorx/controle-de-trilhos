@@ -30,11 +30,45 @@ describe('relatório do estoque de trilhos', () => {
     expect(m.composicao!.legenda.map((l) => l.rotulo)).toEqual(['TLS', 'Barras lisas', 'Com furos']);
   });
 
-  it('trilho novo: total do perfil só quando ele tem mais de uma linha, e zero vira "—"', () => {
+  it('trilho novo: visão detalhada com um bloco por perfil, total só com mais de uma linha, e zero vira "—"', () => {
     const t = modeloEstoque(saldos, 'novo', ctx).tabela!;
+    expect(t.titulo).toBe('Visão detalhada');
+    expect(t.linhas.filter((l) => l.subtitulo).map((l) => l.celulas[0])).toEqual(['TR60 diversos', 'TR68']);
     expect(t.linhas.filter((l) => l.destaque).map((l) => l.celulas[0])).toEqual(['Total TR68']);
-    const tr60 = t.linhas.find((l) => l.celulas[0] === 'TR60 diversos')!;
-    expect(tr60.celulas).toEqual(['TR60 diversos', 'Novo 21 metros', 'Nippon', '—', '—', '432', '—', '—', '—', '432']);
+    const de21 = t.linhas.find((l) => l.celulas[0] === 'Novo 21 metros')!;
+    expect(de21.celulas).toEqual(['Novo 21 metros', 'Nippon', '—', '—', '432', '—', '—', '—', '432', '—']);
+    // Pangang: 22 lisas e 4 com furos formam 2 TLS; Evraz (2 lisas, sem furos) não forma.
+    const pangang = t.linhas.find((l) => l.celulas[1] === 'Pangang')!;
+    expect(pangang.celulas.at(-1)).toBe('2');
+  });
+
+  it('trilho novo: aponta a marca que não forma TLS e o que fica fora da solda', () => {
+    const a = modeloEstoque(saldos, 'novo', ctx).avisos!;
+    expect(a.linhas).toContain('TR68: não formam TLS Evraz (2 lisas e nenhuma com furos). Lisa e com furos precisam ser da mesma marca.');
+    expect(a.linhas).toContain('Não entram na conta de TLS: barras de 21 m (TR60 diversos 432 m).');
+  });
+
+  it('geral: novo, reemprego e sucata somados por perfil, em metros e toneladas', () => {
+    const m = modeloEstoque(saldos, 'geral', ctx);
+    expect(m.titulo).toBe('Estoque de trilhos');
+    expect(m.destaques.map((d) => d.rotulo)).toEqual(['Total no pátio', 'Trilho novo', 'Reemprego', 'Sucata']);
+    expect(m.destaques[1].valor).toBe('4.224');
+    expect(m.destaques[2].valor).toBe('500');
+    expect(m.destaques[3].valor).toBe('54');
+    const total = m.tabela!.linhas.at(-1)!.celulas;
+    // novo 4.224 + reemprego 500 + sucata 1.000 = 5.724 m
+    expect(total[0]).toBe('Total');
+    expect(total.at(-2)).toBe('5.724');
+    expect(m.tabelas!.map((t) => t.titulo)).toEqual(['Trilho novo · visão detalhada', 'Reemprego · por classificação', 'Sucata · por classe']);
+    expect(m.composicao!.legenda.map((l) => l.rotulo)).toEqual(['Trilho novo', 'Reemprego', 'Sucata']);
+  });
+
+  it('geral: o layout põe cada tabela abaixo da anterior', () => {
+    const l = calcularLayout(modeloEstoque(saldos, 'geral', ctx));
+    expect(l.tabelas).toHaveLength(3);
+    expect(l.tabela!.yTitulo).toBeLessThan(l.tabelas[0]!.yTitulo);
+    expect(l.tabelas[0]!.yTitulo).toBeLessThan(l.tabelas[1]!.yTitulo);
+    expect(l.altura).toBeGreaterThan(l.tabelas[2]!.yLinhas);
   });
 
   it('reemprego: G1, G2 e G3 com a parte de cada um, sem coluna de TLS quando não há', () => {

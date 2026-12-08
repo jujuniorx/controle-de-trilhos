@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/db';
 import { SALDO_INICIAL_2026 } from '@/lib/estoque/saldoInicial2026';
 import { lancamentosDeMovimentacao, lancamentosDeProducao, type MovFonte } from '@/lib/estoque/derivacoes';
-import { CORTE_SALDO_INICIAL, somarSaldos, type Lancamento, type OrigemTipo, type Posicao, type Saldo } from '@/lib/estoque/trilhos';
+import { CORTE_SALDO_INICIAL, posicaoNoEstoque, somarSaldos, type Lancamento, type OrigemTipo, type Posicao, type Saldo } from '@/lib/estoque/trilhos';
 import { respostaTlsDaLinha } from '@/lib/services/producao';
 
 /** Itens da conferência com o SAP (toneladas, somando as malhas MP + MN + FIPS). */
@@ -65,11 +65,15 @@ export async function montarEstoqueTrilhos(): Promise<EstoqueTrilhos> {
   ]);
 
   const lancamentos: Lancamento[] = gravados.map((g) => ({
-    secao: g.secao as Posicao['secao'],
-    perfil: g.perfil,
-    tipo: g.tipo as Posicao['tipo'],
-    fabricante: g.fabricante as Posicao['fabricante'],
-    classe: g.classe,
+    // UIC 60 e GB 60 gravados fora do reemprego G1 (ex.: 796 m de pedaços do novo no saldo inicial) são o mesmo
+    // "TR60 diversos" até o 60 ser separado, como os lançamentos que vêm das movimentações.
+    ...posicaoNoEstoque({
+      secao: g.secao as Posicao['secao'],
+      perfil: g.perfil,
+      tipo: g.tipo as Posicao['tipo'],
+      fabricante: g.fabricante as Posicao['fabricante'],
+      classe: g.classe,
+    }),
     // O saldo inicial vale no fim do dia de corte (linhas gravadas antes guardaram 25/11).
     data: g.origemTipo === 'SALDO_INICIAL' ? CORTE_SALDO_INICIAL : iso(g.data),
     metros: Number(g.metros),

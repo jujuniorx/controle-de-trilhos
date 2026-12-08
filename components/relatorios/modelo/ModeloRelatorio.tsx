@@ -70,7 +70,9 @@ export function ModeloRelatorioSvg({ m }: { m: ModeloRelatorio }) {
       {m.secao && L.secao && <SecaoPorUnidade secao={m.secao} layout={L.secao} porMes={m.porMes} />}
       {m.composicao && L.composicao && <Composicao comp={m.composicao} layout={L.composicao} />}
       {L.obs && L.obs.linhas.length > 0 && <CaixaObservacao y={L.obs.y} altura={L.obs.altura} linhas={L.obs.linhas} />}
+      {m.avisos && L.avisos && <CaixaAvisos titulo={m.avisos.titulo} y={L.avisos.y} altura={L.avisos.altura} linhas={L.avisos.linhas} />}
       {m.tabela && L.tabela && <Tabela tabela={m.tabela} layout={L.tabela} />}
+      {(m.tabelas ?? []).map((t, i) => L.tabelas[i] && <Tabela key={t.titulo + i} tabela={t} layout={L.tabelas[i]!} />)}
       {m.calor && L.calor && <MapaCalor calor={m.calor} layout={L.calor} />}
       {m.curva && L.curva && <CurvaDoAno curva={m.curva} layout={L.curva} />}
 
@@ -247,7 +249,8 @@ function LegendaDaSecao({ titulo, legenda, y }: { titulo: string; legenda: { rot
 
 /** Uma barra empilhada por item, todas na mesma escala, com o total à direita. */
 function Composicao({ comp, layout }: { comp: SecaoComposicao; layout: NonNullable<ReturnType<typeof calcularLayout>['composicao']> }) {
-  const colunaNome = 120;
+  // Nome mais longo (ex.: "TR60 diversos") ganha coluna mais larga, para não encolher a letra.
+  const colunaNome = Math.max(120, Math.min(200, Math.max(0, ...comp.itens.map((i) => i.nome.length)) * 13 + 16));
   const colunaResumo = 190;
   const x0 = MARGEM + colunaNome;
   const larguraMax = AREA - colunaNome - colunaResumo - 20;
@@ -268,7 +271,7 @@ function Composicao({ comp, layout }: { comp: SecaoComposicao; layout: NonNullab
         let x = x0;
         return (
           <g key={item.nome}>
-            <text x={MARGEM} y={yBarra + 26} fontSize={Math.min(24, Math.floor(colunaNome / (item.nome.length * 0.62)))} fontWeight={700} fill={COR_TEXTO}>{item.nome}</text>
+            <text x={MARGEM} y={yBarra + 26} fontSize={Math.min(24, Math.floor((colunaNome - 12) / (item.nome.length * 0.6)))} fontWeight={700} fill={COR_TEXTO}>{item.nome}</text>
             <rect x={x0} y={yBarra} width={larguraMax} height={alturaBarra} rx={8} fill={COR_CELULA_VAZIA} />
             <clipPath id={`composicao-${k}`}>
               <rect x={x0} y={yBarra} width={Math.max(largura, 0)} height={alturaBarra} rx={8} />
@@ -333,6 +336,18 @@ function Tabela({ tabela, layout }: { tabela: TabelaDetalhe; layout: NonNullable
       })}
       {tabela.linhas.map((linha, k) => {
         const y = layout.yLinhas + k * ALT.linhaTabela;
+        if (linha.subtitulo) {
+          return (
+            <g key={k}>
+              <rect x={MARGEM} y={y + 9} width={5} height={ALT.linhaTabela - 14} rx={2} fill={linha.cor ?? COR_BARRA} />
+              <text x={MARGEM + 16} y={y + ALT.linhaTabela / 2 + 8} fontSize={TAM.tabela + 1} fontWeight={700} fill={COR_TEXTO}>{linha.celulas[0]}</text>
+              {linha.celulas[1] && (
+                <text x={MARGEM + AREA - 14} y={y + ALT.linhaTabela / 2 + 8} fontSize={TAM.tabelaTitulo} textAnchor="end" fill={COR_SUAVE}>{linha.celulas[1]}</text>
+              )}
+              <line x1={MARGEM} x2={MARGEM + AREA} y1={y + ALT.linhaTabela} y2={y + ALT.linhaTabela} stroke={COR_GRADE} strokeWidth={1} />
+            </g>
+          );
+        }
         const fundo = linha.destaque ? COR_CARTAO : k % 2 === 1 ? COR_LINHA_ALT : null;
         return (
           <g key={k}>
@@ -348,6 +363,19 @@ function Tabela({ tabela, layout }: { tabela: TabelaDetalhe; layout: NonNullable
       })}
       <line x1={MARGEM} x2={MARGEM + AREA} y1={layout.yLinhas + tabela.linhas.length * ALT.linhaTabela} y2={layout.yLinhas + tabela.linhas.length * ALT.linhaTabela} stroke={COR_GRADE} strokeWidth={1.5} />
     </>
+  );
+}
+
+function CaixaAvisos({ titulo, y, altura, linhas }: { titulo: string; y: number; altura: number; linhas: string[] }) {
+  return (
+    <g>
+      <rect x={MARGEM} y={y} width={AREA} height={altura} rx={14} fill={COR_CARTAO} />
+      <rect x={MARGEM} y={y} width={6} height={altura} rx={3} fill={COR_META} />
+      <text x={MARGEM + 26} y={y + 34} fontSize={17} fontWeight={700} fill={COR_META_TEXTO}>{titulo.toUpperCase()}</text>
+      {linhas.map((texto, i) => (
+        <text key={i} x={MARGEM + 26} y={y + 66 + i * 28} fontSize={18} fill={COR_TEXTO} xmlSpace="preserve">{texto}</text>
+      ))}
+    </g>
   );
 }
 

@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 const ehVisao = (v: string | undefined): v is VisaoEstoque => VISOES_ESTOQUE.some((x) => x.visao === v);
 
 /**
- * Relatório do estoque de trilhos em imagem: trilho novo, reemprego e sucata, cada um num PNG,
+ * Relatório do estoque de trilhos em imagem: o geral (tudo junto) e trilho novo, reemprego e sucata, cada um num PNG,
  * na posição do dia escolhido. Os números são os mesmos da tela de Estoque.
  */
 export default async function RelatorioEstoquePage({ searchParams }: { searchParams: Promise<{ ate?: string; tipo?: string }> }) {
@@ -20,7 +20,7 @@ export default async function RelatorioEstoquePage({ searchParams }: { searchPar
   const { ate: pedido, tipo } = await searchParams;
   const hoje = hojeSP();
   const ate = /^\d{4}-\d{2}-\d{2}$/.test(pedido ?? '') && pedido! <= hoje ? pedido! : hoje;
-  const visao: VisaoEstoque = ehVisao(tipo) ? tipo : 'novo';
+  const visao: VisaoEstoque = ehVisao(tipo) ? tipo : 'geral';
   const estoque = await montarEstoqueTrilhos();
   const saldos = saldosAte(estoque.lancamentos, ate);
   const modelo = modeloEstoque(saldos, visao, { hoje, posicao: ate });
@@ -31,7 +31,7 @@ export default async function RelatorioEstoquePage({ searchParams }: { searchPar
       <div className="page-header">
         <div>
           <h1 className="page-title">Estoque de trilhos</h1>
-          <p className="page-sub">Trilho novo, reemprego e sucata na data escolhida. Baixe a imagem de cada um para mandar.</p>
+          <p className="page-sub">O estoque inteiro (Geral) ou só o trilho novo, o reemprego ou a sucata, na data escolhida. Baixe a imagem para mandar.</p>
         </div>
         <Link href="/admin/relatorios" className="btn btn-secondary">Voltar aos relatórios</Link>
       </div>
