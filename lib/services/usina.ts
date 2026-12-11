@@ -245,6 +245,9 @@ export interface CarretaGeracaoValor {
   quantidade: number | null;
   carregamentoM: number | null;
   deixadaViaM: number | null;
+  /** Subdivisão e km de onde os trilhos foram carregados (só quando há carregamento). */
+  sub: string | null;
+  km: string | null;
 }
 
 /**
@@ -276,6 +279,8 @@ export async function geracaoDaSemana(semana: string) {
               quantidade: c.quantidade ?? null,
               carregamentoM: c.carregamentoM != null ? Number(c.carregamentoM) : null,
               deixadaViaM: c.deixadaViaM != null ? Number(c.deixadaViaM) : null,
+              sub: c.sub ?? null,
+              km: c.km ?? null,
             })),
             carregamentoM: round2(soma((c) => c.carregamentoM)),
             deixadaViaM: round2(soma((c) => c.deixadaViaM)),

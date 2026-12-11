@@ -604,6 +604,9 @@ model GeracaoCarreta {
   quantidade    Int?
   carregamentoM Decimal?
   deixadaViaM   Decimal?
+  /// Onde os trilhos carregados estavam (papel "Dados do carregamento"): subdivisão e km, ex.: 71 e "243+900/244+600".
+  sub           String?
+  km            String?
   ordem         Int        @default(0)
   criadoEm      DateTime   @default(now())
 

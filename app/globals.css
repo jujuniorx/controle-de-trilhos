@@ -2570,6 +2570,15 @@ html[data-intro][data-cena="recua"] .setor-tile { animation: sobe-fade .6s ease-
 .ger-car-cab span { font-family: var(--font-condensed), sans-serif; font-size: .7rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }
 .ger-car-cab span:nth-child(n+3):nth-child(-n+5) { text-align: right; padding-right: 14px; }
 .ger-car-bloco { display: grid; gap: 8px; }
+/* Dados do carregamento (sub e km), embaixo da carreta que tem metragem carregada */
+.ger-carga { display: grid; grid-template-columns: auto minmax(70px, 120px) minmax(0, 1fr); gap: 8px 12px; align-items: end; margin-left: 42px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px dashed var(--line); }
+.ger-carga .field { display: grid; gap: 4px; margin: 0; }
+.ger-carga .field > span { font-size: .75rem; color: var(--ink-dim); }
+.ger-carga-tit { align-self: center; font-family: var(--font-condensed), sans-serif; font-size: .7rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }
+@media (max-width: 640px) {
+  .ger-carga { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); margin-left: 0; }
+  .ger-carga-tit { grid-column: 1 / -1; }
+}
 .ger-car-n { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-3); font-family: var(--font-condensed), sans-serif; font-weight: 700; }
 .ger-perfis { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 44px; padding: 5px 6px; border-radius: 12px; background: var(--g3, var(--surface)); border: 1px solid var(--line-2); }
 .ger-tag { padding: 4px 9px; border-radius: 8px; background: var(--surface-3); font-size: .82rem; font-weight: 600; }

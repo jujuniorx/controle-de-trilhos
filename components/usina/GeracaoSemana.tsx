@@ -12,6 +12,8 @@ export interface CarretaSemana {
   quantidade: number | null;
   carregamentoM: number | null;
   deixadaViaM: number | null;
+  sub: string | null;
+  km: string | null;
 }
 
 export interface LiderSemana {
@@ -33,6 +35,9 @@ interface CarretaEditavel {
   quantidade: string;
   carregamentoM: string;
   deixadaViaM: string;
+  /** De onde os trilhos foram carregados: subdivisão e km (papel "Dados do carregamento"). */
+  sub: string;
+  km: string;
 }
 
 interface DiaEditavel {
@@ -100,6 +105,8 @@ export function GeracaoSemana({
             quantidade: texto(c.quantidade),
             carregamentoM: texto(c.carregamentoM),
             deixadaViaM: texto(c.deixadaViaM),
+            sub: c.sub ?? '',
+            km: c.km ?? '',
           })),
         };
       }
@@ -138,7 +145,9 @@ export function GeracaoSemana({
       const d = atual[data][l];
       // A carreta nova já vem com os perfis da de cima: quase sempre são os mesmos.
       const perfis = d.carretas.length > 0 ? [...d.carretas[d.carretas.length - 1].perfis] : [];
-      const nova: CarretaEditavel = { chave, perfis, quantidade: '', carregamentoM: '', deixadaViaM: '' };
+      // A carreta nova costuma vir da mesma subdivisão da anterior; o km muda.
+      const sub = d.carretas.length > 0 ? d.carretas[d.carretas.length - 1].sub : '';
+      const nova: CarretaEditavel = { chave, perfis, quantidade: '', carregamentoM: '', deixadaViaM: '', sub, km: '' };
       return { ...atual, [data]: { ...atual[data], [l]: { ...d, carretas: [...d.carretas, nova] } } };
     });
   }
@@ -161,7 +170,7 @@ export function GeracaoSemana({
       const carretas =
         d.carretas.length > 0
           ? d.carretas
-          : anterior.carretas.map((c) => ({ chave: novaChave(), perfis: [...c.perfis], quantidade: '', carregamentoM: '', deixadaViaM: '' }));
+          : anterior.carretas.map((c) => ({ chave: novaChave(), perfis: [...c.perfis], quantidade: '', carregamentoM: '', deixadaViaM: '', sub: c.sub, km: '' }));
       return { ...atual, [data]: { ...atual[data], [l]: { ...d, local: d.local.trim() ? d.local : anterior.local, carretas } } };
     });
   }
@@ -179,7 +188,7 @@ export function GeracaoSemana({
               local: x.local,
               corte: x.corte,
               observacao: x.observacao,
-              carretas: x.carretas.map(({ perfis, quantidade, carregamentoM, deixadaViaM }) => ({ perfis, quantidade, carregamentoM, deixadaViaM })),
+              carretas: x.carretas.map(({ perfis, quantidade, carregamentoM, deixadaViaM, sub, km }) => ({ perfis, quantidade, carregamentoM, deixadaViaM, sub, km })),
             },
           ];
         }),
@@ -324,6 +333,34 @@ export function GeracaoSemana({
                   <IconeFechar size={16} />
                 </button>
               </div>
+              {c.carregamentoM.trim() !== '' && (
+                <div className="ger-carga" role="group" aria-label={`Dados do carregamento da carreta ${idx + 1}`}>
+                  <span className="ger-carga-tit">Carregamento</span>
+                  <label className="field">
+                    <span>Sub</span>
+                    <input
+                      value={c.sub}
+                      onChange={(e) => alterarCarreta(diaAtual.data, liderAtual.valor, c.chave, { sub: e.target.value })}
+                      inputMode="numeric"
+                      maxLength={20}
+                      placeholder="71"
+                      className="h-11 w-full"
+                      aria-label={`Sub do carregamento ${rotuloCurto} carreta ${idx + 1}`}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Km dos trilhos carregados</span>
+                    <input
+                      value={c.km}
+                      onChange={(e) => alterarCarreta(diaAtual.data, liderAtual.valor, c.chave, { km: e.target.value })}
+                      maxLength={60}
+                      placeholder="243+900/244+600"
+                      className="h-11 w-full"
+                      aria-label={`Km do carregamento ${rotuloCurto} carreta ${idx + 1}`}
+                    />
+                  </label>
+                </div>
+              )}
               {perfisAbertos === c.chave && (
                 <div className="ger-escolha" role="group" aria-label={`Perfis da carreta ${idx + 1}`}>
                   {maisUsados.length > 0 && (

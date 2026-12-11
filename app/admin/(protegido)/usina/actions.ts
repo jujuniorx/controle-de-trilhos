@@ -374,8 +374,11 @@ export async function salvarGeracaoSemanaAction(_: ResultadoUsina | undefined, f
         const carregamentoM = decimal(String(c.carregamentoM ?? ''));
         const deixadaViaM = decimal(String(c.deixadaViaM ?? ''));
         if (quantidade === 'invalido' || carregamentoM === 'invalido' || deixadaViaM === 'invalido') return erroNumero;
+        // Sub e km de onde saiu o carregamento: só valem quando a carreta tem metragem carregada.
+        const sub = carregamentoM != null ? texto(String(c.sub ?? ''), 20) : null;
+        const km = carregamentoM != null ? texto(String(c.km ?? '').replace(/\s*\/\s*/g, '/'), 60) : null;
         const vazia = perfis.length === 0 && quantidade == null && carregamentoM == null && deixadaViaM == null;
-        if (!vazia) carretas.push({ perfis, quantidade, carregamentoM, deixadaViaM });
+        if (!vazia) carretas.push({ perfis, quantidade, carregamentoM, deixadaViaM, sub, km });
       }
       gravar.push({ data: d.data, lider: l.valor, local: texto(String(item.local ?? ''), 120), corteM, observacao: texto(String(item.observacao ?? ''), 500), carretas });
     }
