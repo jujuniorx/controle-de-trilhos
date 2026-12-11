@@ -5,7 +5,9 @@ import { ProgressoEtapas } from '@/components/ui/ProgressoEtapas';
 import { IconeAlerta } from '@/components/icones/Icones';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  PERFIS_ESCOLHA,
+  PERFIS_ESCOLHA_PATIO,
+  pedeUicGb,
+  perfilDoGrupo,
   rotuloPerfil,
   CLASSIFICACOES_REEMPREGO,
   CLASSIFICACOES_SC_MEDIDAS,
@@ -22,6 +24,7 @@ import { dataBr, metros as fmtMetros, toneladas as fmtToneladas } from '@/lib/do
 import { useVoltarEtapa } from '@/components/patio/useVoltarEtapa';
 import { AvisoRascunho } from '@/components/patio/AvisoRascunho';
 import { ICONE_LIXEIRA_PATIO } from '@/components/patio/icones';
+import { EscolhaUicGb } from '@/components/patio/EscolhaUicGb';
 import {
   salvarRecebimentoLocal,
   salvarRascunhoRecebimento,
@@ -468,6 +471,7 @@ export function RecebimentoWizard({
   const grupoIncompleto = (g: GrupoLocal) =>
     g.medicoes.length === 0 ||
     (g.tipoMaterial === 'REEMPREGO' && !g.classificacao) ||
+    (pedeUicGb(g.perfil, g.tipoMaterial, g.classificacao) && g.perfil === 'TR60') ||
     (g.tipoMaterial === 'NOVO' && !g.marca) ||
     (g.tipoMaterial === 'NOVO' && g.marca === 'OUTROS' && !g.fabricanteOutro?.trim());
 
@@ -487,7 +491,7 @@ export function RecebimentoWizard({
       },
       grupos: grupos.map((g) => ({
         clientId: g.clientId,
-        perfil: g.perfil,
+        perfil: perfilDoGrupo(g.perfil, g.tipoMaterial, g.classificacao),
         tipoMaterial: g.tipoMaterial,
         ...(g.tipoMaterial === 'REEMPREGO' ? { classificacao: g.classificacao } : {}),
         ...(g.tipoMaterial === 'NOVO'
@@ -722,7 +726,10 @@ export function RecebimentoWizard({
                     aria-label={`Classificação do Grupo ${grupos.indexOf(g) + 1}`}
                     className="h-10"
                     value={g.classificacao ?? ''}
-                    onChange={(e) => atualizarGrupo(g.clientId, { classificacao: e.target.value as 'G1' | 'G2' | 'G3' })}
+                    onChange={(e) => {
+                      const classificacao = e.target.value as 'G1' | 'G2' | 'G3';
+                      atualizarGrupo(g.clientId, { classificacao, perfil: perfilDoGrupo(g.perfil, g.tipoMaterial, classificacao) });
+                    }}
                   >
                     <option value="" disabled>
                       Escolha
@@ -732,6 +739,9 @@ export function RecebimentoWizard({
                     ))}
                   </select>
                 </div>
+              )}
+              {pedeUicGb(g.perfil, g.tipoMaterial, g.classificacao) && (
+                <EscolhaUicGb perfil={g.perfil} onEscolher={(perfil) => atualizarGrupo(g.clientId, { perfil })} />
               )}
               {g.tipoMaterial === 'NOVO' && (
                 <div className="mt-2 space-y-2">
@@ -1056,7 +1066,7 @@ function NovoGrupoForm({ onAdd }: { onAdd: (perfil: string, tipoMaterial: TipoMa
           <option value="" disabled>
             Selecione o perfil
           </option>
-          {PERFIS_ESCOLHA.map((p) => (
+          {PERFIS_ESCOLHA_PATIO.map((p) => (
             <option key={p} value={p}>
               {rotuloPerfil(p)}
             </option>

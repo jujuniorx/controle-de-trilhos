@@ -14,7 +14,7 @@ export const nfOpcional = z.preprocess(
   z.string().regex(NF_REGEX, MSG_NF_INVALIDA).optional(),
 );
 
-export { PERFIS, PERFIS_ESCOLHA, rotuloPerfil, opcoesPerfil } from '@/lib/domain/perfil';
+export { PERFIS, PERFIS_ESCOLHA, PERFIS_ESCOLHA_PATIO, pedeUicGb, perfilDoGrupo, rotuloPerfil, opcoesPerfil } from '@/lib/domain/perfil';
 import { PERFIS } from '@/lib/domain/perfil';
 
 /**

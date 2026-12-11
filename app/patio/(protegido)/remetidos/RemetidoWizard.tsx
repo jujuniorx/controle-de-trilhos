@@ -4,6 +4,7 @@ import { CampoLocais } from '@/components/ui/CampoLocais';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconeAlerta } from '@/components/icones/Icones';
+import { EscolhaUicGb } from '@/components/patio/EscolhaUicGb';
 import {
   CLASSIFICACOES_REEMPREGO_REMETIDO,
   TIPOS_REMETIDO,
@@ -11,7 +12,7 @@ import {
   lancamentoDiretoRemetidoSchema,
   PERFIL_TOCO,
 } from '@/lib/validation/remetido';
-import { PERFIS_ESCOLHA, rotuloPerfil, MARCAS, MARCA_LABEL, PLACA_REGEX, NF_REGEX, MSG_NF_INVALIDA, CLASSIFICACOES_SC, CLASSIFICACOES_SC_MEDIDAS } from '@/lib/validation/recebimento';
+import { PERFIS_ESCOLHA_PATIO, pedeUicGb, perfilDoGrupo, rotuloPerfil, MARCAS, MARCA_LABEL, PLACA_REGEX, NF_REGEX, MSG_NF_INVALIDA, CLASSIFICACOES_SC, CLASSIFICACOES_SC_MEDIDAS } from '@/lib/validation/recebimento';
 import { validarReemprego, classificarSC, pecasDoGrupo, formatarComprimentoDigitado } from '@/lib/domain/regras';
 import { confirmarRemetidoAction } from './[id]/confirmar/actions';
 import { criarRemetidoDiretoAction } from './novo/actions';
@@ -382,6 +383,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
   const grupoIncompleto = (g: GrupoLocal) =>
     (g.perfil !== PERFIL_TOCO && g.medicoes.length === 0) ||
     (g.tipoMaterial === 'REEMPREGO' && !g.classificacao) ||
+    (pedeUicGb(g.perfil, g.tipoMaterial, g.classificacao) && g.perfil === 'TR60') ||
     (g.tipoMaterial === 'NOVO' && !g.marca) ||
     (g.tipoMaterial === 'NOVO' && !g.formaNovo) ||
     (g.tipoMaterial === 'NOVO' && g.marca === 'OUTROS' && !g.fabricanteOutro?.trim());
@@ -413,7 +415,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
     };
     const gruposPayload = grupos.map((g) => ({
       clientId: g.clientId,
-      perfil: g.perfil,
+      perfil: g.perfil === PERFIL_TOCO ? g.perfil : perfilDoGrupo(g.perfil, g.tipoMaterial, g.classificacao),
       tipoMaterial: g.tipoMaterial,
       ...(g.tipoMaterial === 'REEMPREGO' ? { classificacao: g.classificacao } : {}),
       ...(g.tipoMaterial === 'NOVO'
@@ -703,7 +705,10 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
                 <select
                   className="h-11"
                   value={g.classificacao ?? ''}
-                  onChange={(e) => atualizarGrupo(g.clientId, { classificacao: (e.target.value || undefined) as Classificacao | undefined })}
+                  onChange={(e) => {
+                    const classificacao = (e.target.value || undefined) as Classificacao | undefined;
+                    atualizarGrupo(g.clientId, { classificacao, perfil: perfilDoGrupo(g.perfil, g.tipoMaterial, classificacao) });
+                  }}
                 >
                   <option value="">Classificação</option>
                   {CLASSIFICACOES_REEMPREGO_REMETIDO.map((c) => (
@@ -712,6 +717,9 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
                     </option>
                   ))}
                 </select>
+                {pedeUicGb(g.perfil, g.tipoMaterial, g.classificacao) && (
+                  <EscolhaUicGb perfil={g.perfil} onEscolher={(perfil) => atualizarGrupo(g.clientId, { perfil })} />
+                )}
               </div>
             )}
 
@@ -831,7 +839,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
         <div className="flex gap-2">
           <select className="h-11 min-w-[7rem] flex-1" value={draftPerfil} onChange={(e) => setDraftPerfil(e.target.value)}>
             <option value="">Perfil</option>
-            {PERFIS_ESCOLHA.map((p) => (
+            {PERFIS_ESCOLHA_PATIO.map((p) => (
               <option key={p} value={p}>
                 {rotuloPerfil(p)}
               </option>
