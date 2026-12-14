@@ -197,7 +197,7 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
     toneladas,
     km: (barras * METROS_TLS) / 1000,
     giros: giros.length,
-    girosPorTrilheiro: porTrilheiro.map((t) => `${t.trilheiro}: ${t.giros}`).join(' | '),
+    girosPorTrilheiro: porTrilheiro.map((t) => `${t.trilheiro}: ${t.giros}`).join(' · '),
     intervaloMedio: media(intervalosTodos),
     linhas,
     composicao,

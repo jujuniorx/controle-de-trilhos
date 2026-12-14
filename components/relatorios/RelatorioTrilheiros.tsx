@@ -49,9 +49,9 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
   // Cartões do topo.
   const cartoes = [
     { rotulo: 'BARRAS ENVIADAS', valor: num(m.barras), unidade: 'TLS', apoio: m.barras === 0 ? 'nenhum giro no período' : `${Math.round((m.descarregadas / m.barras) * 100)}% descarregadas` },
-    { rotulo: 'TONELADAS', valor: m.toneladas === null ? '—' : num(m.toneladas), unidade: 't', apoio: `≈ ${num(m.km)} km de trilho` },
+    { rotulo: 'TONELADAS', valor: m.toneladas === null ? '—' : num(m.toneladas), unidade: 't', apoio: `equivalente a ${num(m.km)} km de trilho` },
     { rotulo: 'GIROS REALIZADOS', valor: num(m.giros), unidade: m.giros === 1 ? 'giro' : 'giros', apoio: m.girosPorTrilheiro },
-    { rotulo: 'INTERVALO MÉDIO ENTRE GIROS', valor: m.intervaloMedio === null ? '—' : num(m.intervaloMedio), unidade: 'dias', apoio: 'por trilheiro' },
+    { rotulo: 'CICLO MÉDIO POR TRILHEIRO', valor: m.intervaloMedio === null ? '—' : num(m.intervaloMedio), unidade: 'dias', apoio: 'entre B.O.s consecutivos' },
   ];
   const cw = (W - 120 - 3 * 20) / 4;
 
@@ -80,7 +80,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
     ...principais.map((l) => ({ rotulo: l.rotulo, cor: l.cor, valores: l.porTrilheiro.map((t) => t.dias), total: l.dias })),
     ...(resto.length
       ? [{
-          rotulo: `Outros (${resto.length} ${resto.length === 1 ? 'motivo' : 'motivos'})`,
+          rotulo: `Demais causas (${resto.length})`,
           cor: '#aeb7c3',
           valores: [0, 1, 2].map((k) => resto.reduce((a, l) => a + (l.porTrilheiro[k]?.dias ?? 0), 0)),
           total: resto.reduce((a, l) => a + l.dias, 0),
@@ -293,7 +293,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
       ) : (
         <>
           {/* A: como os dias foram usados */}
-          <text x={100} y={y2 + 94} fontSize={18} fontWeight={800} fill={TINTA}>Distribuição dos dias operacionais</text>
+          <text x={100} y={y2 + 94} fontSize={18} fontWeight={800} fill={TINTA}>Distribuição dos dias no período</text>
           <text x={W - 100} y={y2 + 94} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>Total consolidado E40, E42 e E46</text>
           {(() => {
             const partes = [
@@ -328,11 +328,11 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
 
           {/* C: causas em ranking, com a conclusão em cima */}
           <text x={100} y={yTabela + 22} fontSize={18} fontWeight={800} fill={TINTA}>Principais causas de indisponibilidade</text>
-          <text x={W - 100} y={yTabela + 22} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>{`Base: ${num(diasProblema)} dias indisponíveis`}</text>
+          <text x={W - 100} y={yTabela + 22} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>{`Base: ${num(diasProblema)} dias de indisponibilidade`}</text>
           {grupoPrincipal && (
             <text x={100} y={yTabela + 52} fontSize={16} fontWeight={500} fill={APAGADO}>
               <tspan fontWeight={800} fill={grupoPrincipal.cor}>{grupoPrincipal.rotulo}</tspan>
-              {` respondeu por ${pct(grupoPrincipal.dias / Math.max(1, diasProblema))} dos dias indisponíveis no período.`}
+              {` concentrou ${pct(grupoPrincipal.dias / Math.max(1, diasProblema))} da indisponibilidade no período.`}
             </text>
           )}
           {(() => {
@@ -355,13 +355,13 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
               {['E40', 'E42', 'E46'].map((t, k) => (
                 <text key={t} x={COLS[k]} y={yRanking - 13} textAnchor="middle" fontSize={13} fontWeight={800} fill={APAGADO}>{t}</text>
               ))}
-              <text x={W - 100} y={yRanking - 13} textAnchor="end" fontSize={13} fontWeight={800} fill={APAGADO}>% do total</text>
+              <text x={W - 100} y={yRanking - 13} textAnchor="end" fontSize={13} fontWeight={800} fill={APAGADO}>Participação</text>
             </>
           )}
           {linhasRanking.map((l, i) => {
             const y = yRanking + i * alturaLinhaR;
             const w = Math.max(6, (l.total / maxRanking) * WB);
-            const outros = l.rotulo.startsWith('Outros');
+            const outros = l.rotulo.startsWith('Demais causas');
             return (
               <g key={l.rotulo}>
                 <line x1={100} x2={W - 100} y1={y} y2={y} stroke={LINHA} strokeWidth={1.5} />
@@ -385,7 +385,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
 
           {/* B: rotina do giro, uma barra só, como contexto */}
           <text x={100} y={yRotina} fontSize={16} fontWeight={800} fill={TINTA}>Atividades programadas do giro</text>
-          <text x={W - 100} y={yRotina} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>{`${num(diasRotina)} dias · não contam como indisponibilidade`}</text>
+          <text x={W - 100} y={yRotina} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>{`${num(diasRotina)} dias · não considerados como indisponibilidade`}</text>
           {!emQuadros && (
             <>
           {(() => {
@@ -470,7 +470,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
       })}
 
       <text x={60} y={H - 24} fontSize={14} fontWeight={500} fill={APAGADO}>
-        {`Fonte: Controle de Trilhos · Usina de Trilhos ZTP. Dados por data do B.O. Emitido em ${geradoEm}.`}
+        {`Fonte: Controle de Trilhos – Usina de Trilhos ZTP. Dados apurados pela data do B.O. Emitido em ${geradoEm}.`}
       </text>
     </svg>
   );

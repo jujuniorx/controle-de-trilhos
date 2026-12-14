@@ -124,10 +124,10 @@ describe('justificativas dos dias sem descarga', () => {
     const j = montarJustificativas(dias, ['E40', 'E42', 'E46'], '2026-01-01', '2026-12-31');
     expect(j.diasComDescarga).toBe(1);
     expect(j.diasSemDescarga).toBe(4);
-    expect(j.linhas.map((l) => [l.rotulo, l.dias])).toEqual([['Via não liberada pelo CCO', 3], ['Chuva', 1]]);
+    expect(j.linhas.map((l) => [l.rotulo, l.dias])).toEqual([['Faixa não concedida pelo CCO', 3], ['Chuva', 1]]);
     expect(j.linhas[0].fracao).toBe(0.75);
     expect(j.linhas[0].porTrilheiro).toEqual([{ trilheiro: 'E40', dias: 2 }, { trilheiro: 'E42', dias: 1 }, { trilheiro: 'E46', dias: 0 }]);
-    expect(j.grupos.map((g) => [g.rotulo, g.dias])).toEqual([['Liberação da via', 3], ['Clima', 1]]);
+    expect(j.grupos.map((g) => [g.rotulo, g.dias])).toEqual([['Liberação da via', 3], ['Condições climáticas', 1]]);
   });
 
   it('reconhece só os códigos da lista', () => {

@@ -4,9 +4,9 @@
  */
 export const GRUPOS_MOTIVO = [
   { codigo: 'CIRCULACAO', rotulo: 'Liberação da via', cor: '#5b6ee1' },
-  { codigo: 'EQUIPE', rotulo: 'Falta de pessoal', cor: '#1fa38a' },
+  { codigo: 'EQUIPE', rotulo: 'Disponibilidade de equipe', cor: '#1fa38a' },
   { codigo: 'MATERIAL', rotulo: 'Locomotiva e equipamento', cor: '#d9644a' },
-  { codigo: 'CLIMA', rotulo: 'Clima', cor: '#3fa7d6' },
+  { codigo: 'CLIMA', rotulo: 'Condições climáticas', cor: '#3fa7d6' },
   { codigo: 'GIRO', rotulo: 'Atividades programadas', cor: '#8a96a6' },
   // Depois do B.O. o trilheiro já foi liberado pela usina; se ainda está aqui, a demora é de outra equipe (não é perda nossa).
   { codigo: 'LIBERADO', rotulo: 'Liberado pela usina', cor: '#2e9e5b' },
@@ -15,9 +15,9 @@ export type GrupoMotivo = (typeof GRUPOS_MOTIVO)[number]['codigo'];
 
 export const MOTIVOS_TRILHEIRO = [
   { codigo: 'DESCARGA_REALIZADA', rotulo: 'Descarga realizada', grupo: null },
-  { codigo: 'FAIXA_NEGADA_CCO', rotulo: 'Via não liberada pelo CCO', grupo: 'CIRCULACAO' },
+  { codigo: 'FAIXA_NEGADA_CCO', rotulo: 'Faixa não concedida pelo CCO', grupo: 'CIRCULACAO' },
   { codigo: 'SEM_PROGRAMACAO', rotulo: 'Sem descarga programada', grupo: 'CIRCULACAO' },
-  { codigo: 'SEM_EQUIPE_VIA', rotulo: 'Falta de equipe de via', grupo: 'EQUIPE' },
+  { codigo: 'SEM_EQUIPE_VIA', rotulo: 'Equipe de via indisponível', grupo: 'EQUIPE' },
   { codigo: 'SEM_MAQUINISTA', rotulo: 'Falta de maquinista', grupo: 'EQUIPE' },
   { codigo: 'EQUIPE_TREINAMENTO', rotulo: 'Equipe em treinamento', grupo: 'EQUIPE' },
   { codigo: 'AVARIA_LOCOMOTIVA', rotulo: 'Locomotiva avariada', grupo: 'MATERIAL' },
@@ -27,11 +27,11 @@ export const MOTIVOS_TRILHEIRO = [
   { codigo: 'EOT_INDISPONIVEL', rotulo: 'Sem EOT (equipamento de cauda)', grupo: 'MATERIAL' },
   { codigo: 'VANDALISMO', rotulo: 'Vandalismo ou furto', grupo: 'MATERIAL' },
   { codigo: 'CHUVA', rotulo: 'Chuva', grupo: 'CLIMA' },
-  { codigo: 'FOLGA_EQUIPE', rotulo: 'Equipe de folga', grupo: 'GIRO' },
+  { codigo: 'FOLGA_EQUIPE', rotulo: 'Folga programada da equipe', grupo: 'GIRO' },
   { codigo: 'DESLOCAMENTO_TRILHEIRO', rotulo: 'Trilheiro em deslocamento', grupo: 'GIRO' },
   { codigo: 'DESLOCAMENTO_EQUIPE', rotulo: 'Equipe em deslocamento', grupo: 'GIRO' },
   { codigo: 'AGUARDANDO_PARTIDA', rotulo: 'Liberado, aguardando retirada', grupo: 'LIBERADO' },
-  { codigo: 'CARREGAMENTO_USINA', rotulo: 'Carregando na usina', grupo: 'GIRO' },
+  { codigo: 'CARREGAMENTO_USINA', rotulo: 'Carregamento na usina', grupo: 'GIRO' },
   { codigo: 'MANUTENCAO_TRILHEIRO', rotulo: 'Trilheiro em manutenção', grupo: 'GIRO' },
 ] as const satisfies readonly { codigo: string; rotulo: string; grupo: GrupoMotivo | null }[];
 export type MotivoTrilheiro = (typeof MOTIVOS_TRILHEIRO)[number]['codigo'];
