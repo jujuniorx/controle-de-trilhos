@@ -167,7 +167,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
           <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor={ESCURO} floodOpacity={0.18} />
         </filter>
         <clipPath id="tr-barra">
-          <rect x={bx} y={by} width={bw} height={44} rx={14} />
+          <rect x={bx} y={by + 14} width={bw} height={16} rx={6} />
         </clipPath>
       </defs>
 
@@ -303,17 +303,17 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
       <Secao y={y1} titulo="Material enviado por perfil" />
       <Cartao x={60} y={y1 + 50} w={W - 120} h={200} />
       {m.composicao.length === 0 ? (
-        <rect x={bx} y={by} width={bw} height={44} rx={14} fill={LINHA} />
+        <rect x={bx} y={by + 14} width={bw} height={16} rx={6} fill={LINHA} />
       ) : (
-        <g clipPath="url(#tr-barra)">
+        <g>
           {m.composicao.map((c) => {
             const x = bx + bw * acumulado;
             const w = bw * c.fracao;
             acumulado += c.fracao;
             return (
               <g key={c.rotulo}>
-                <rect x={x} y={by} width={w} height={44} fill={c.cor} />
-                {w > 52 && <text x={x + w / 2} y={by + 28} textAnchor="middle" fontSize={w > 90 ? 18 : 15} fontWeight={800} fill="#ffffff">{Math.round(c.fracao * 100)}%</text>}
+                {/* Barra fina só com a proporção; a % fica na legenda embaixo. */}
+                <rect x={x} y={by + 14} width={Math.max(0, w - 4)} height={16} rx={6} fill={c.cor} />
               </g>
             );
           })}
