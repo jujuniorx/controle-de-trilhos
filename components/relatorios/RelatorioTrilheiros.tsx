@@ -375,7 +375,6 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
 
           {/* C: causas em ranking, com a conclusão em cima */}
           <text x={100} y={yTabela + 22} fontSize={18} fontWeight={800} fill={TINTA}>Principais causas de indisponibilidade</text>
-          <text x={W - 100} y={yTabela + 22} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>{`Base: ${num(diasProblema)} dias de indisponibilidade`}</text>
           {(() => {
             let gx = 100;
             return gruposProblema.map((g, k) => {
