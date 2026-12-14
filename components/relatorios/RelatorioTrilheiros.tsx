@@ -430,7 +430,6 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
 
           {/* B: rotina do giro, uma barra só, como contexto */}
           <text x={100} y={yRotina} fontSize={16} fontWeight={800} fill={TINTA}>Atividades programadas do giro</text>
-          <text x={W - 100} y={yRotina} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>{`${num(diasRotina)} dias · não considerados como indisponibilidade`}</text>
           {!emQuadros && (
             <>
           {(() => {
