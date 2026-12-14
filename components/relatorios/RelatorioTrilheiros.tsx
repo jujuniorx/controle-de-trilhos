@@ -128,7 +128,20 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
   const yTabela = y2 + 50 + 208;
   const yRanking = yTabela + (emColunas ? 104 : 86);
   const alturaLinhaR = 44;
-  const yRotina = yRanking + linhasRanking.length * alturaLinhaR + 34;
+  // Detalhe de "Demais causas": nomes e dias numa linha pequena embaixo, quebrando se não couber.
+  const detalheResto: string[] = [];
+  {
+    let atual = 'Inclui:';
+    for (const l of resto) {
+      const item = `${l.rotulo} ${num(l.dias)}`;
+      const tentativa = atual === 'Inclui:' ? `${atual} ${item}` : atual ? `${atual}  ·  ${item}` : item;
+      if (atual && tentativa.length * 6.3 > W - 200) { detalheResto.push(atual); atual = item; } else atual = tentativa;
+    }
+    if (atual && atual !== 'Inclui:') detalheResto.push(atual);
+  }
+  const extraResto = detalheResto.length ? detalheResto.length * 20 + 12 : 0;
+  const yFimRanking = yRanking + linhasRanking.length * alturaLinhaR + extraResto;
+  const yRotina = yFimRanking + 34;
   const alturaRotina = emQuadros ? 16 + 84 + 18 : 70 + linhasLegenda * 26 + 12;
   const alturaJ = !js || diasTotal === 0 ? 120 : yRotina + alturaRotina - (y2 + 50);
   // Ranking: rótulo | barra | dias | (E40 E42 E46) | %
@@ -426,7 +439,10 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
               </g>
             );
           })}
-          <line x1={100} x2={W - 100} y1={yRanking + linhasRanking.length * alturaLinhaR} y2={yRanking + linhasRanking.length * alturaLinhaR} stroke={LINHA} strokeWidth={1.5} />
+          {detalheResto.map((t, k) => (
+            <text key={k} x={100} y={yRanking + linhasRanking.length * alturaLinhaR + 10 + k * 20} fontSize={13} fontWeight={500} fill={APAGADO}>{t}</text>
+          ))}
+          <line x1={100} x2={W - 100} y1={yFimRanking} y2={yFimRanking} stroke={LINHA} strokeWidth={1.5} />
 
           {/* B: rotina do giro, uma barra só, como contexto */}
           <text x={100} y={yRotina} fontSize={16} fontWeight={800} fill={TINTA}>Atividades programadas do giro</text>
