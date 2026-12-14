@@ -1,5 +1,7 @@
 'use server';
 
+import { CARGAS_GIRO, TRILHEIROS_GIRO, salvarCargaGiro, type TrilheiroGiroCod } from '@/lib/services/relatorioTrilheiros';
+
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
@@ -167,6 +169,24 @@ export async function apagarGiroAction(formData: FormData): Promise<void> {
   const id = String(formData.get('id') ?? '');
   if (id) await apagarGiroTrilheiro(id);
   atualizar();
+}
+
+/** Barras por perfil de um giro (TR68/TR60, novo/reemprego). Entra no relatório dos trilheiros. */
+export async function salvarCargaGiroAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
+  await requireAdmin();
+  const trilheiro = String(formData.get('trilheiro') ?? '') as TrilheiroGiroCod;
+  const boEm = String(formData.get('boEm') ?? '');
+  if (!TRILHEIROS_GIRO.includes(trilheiro) || !ehIsoValido(boEm)) return { ok: false, erro: 'Giro inválido. Recarregue a página.' };
+  const quantidades: Record<string, number> = {};
+  for (const c of CARGAS_GIRO) {
+    const bruto = String(formData.get(c.campo) ?? '').trim();
+    const n = bruto === '' ? 0 : Number(bruto);
+    if (!Number.isInteger(n) || n < 0 || n > 100) return { ok: false, erro: `${c.rotulo}: use um número inteiro de 0 a 100.` };
+    quantidades[c.campo] = n;
+  }
+  await salvarCargaGiro(trilheiro, boEm, quantidades);
+  atualizar();
+  return { ok: true };
 }
 
 export async function apagarManutencaoTrilheiroAction(formData: FormData): Promise<void> {

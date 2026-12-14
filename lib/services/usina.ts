@@ -460,7 +460,12 @@ export async function trilheirosDoPeriodo(periodo: Periodo, data: string) {
 }
 
 export async function apagarGiroTrilheiro(id: string) {
-  await prisma.trilheiroGiro.delete({ where: { id } });
+  // As barras por perfil do giro (mesmo trilheiro e B.O.) saem junto.
+  const giro = await prisma.trilheiroGiro.findUnique({ where: { id }, select: { trilheiro: true, boEm: true } });
+  await prisma.$transaction([
+    ...(giro?.boEm ? [prisma.trilheiroCarga.deleteMany({ where: { trilheiro: giro.trilheiro, boEm: giro.boEm } })] : []),
+    prisma.trilheiroGiro.delete({ where: { id } }),
+  ]);
 }
 
 /** Apaga uma manutenção do trilheiro. */

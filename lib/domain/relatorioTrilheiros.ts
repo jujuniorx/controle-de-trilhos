@@ -208,3 +208,26 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
     marcas,
   };
 }
+
+export interface GiroRegistrado { id: string; trilheiro: string; boEm: string; carregados: number; descarregados: number }
+export interface LancamentoDiario { trilheiro: string; boEm: string; total: number | null; descarregadas: number | null }
+export interface GiroMesclado { id: string | null; trilheiro: string; boEm: string; carregados: number; descarregados: number }
+
+/**
+ * Giros do relatório: os lançados como giro (ex.: o quadro de 2026) e os que saem do acompanhamento diário da Usina
+ * (um giro por trilheiro e B.O.: total do giro e o maior acumulado de descarregadas). Quando os dois existem para o
+ * mesmo trilheiro e B.O., vale o giro lançado.
+ */
+export function mesclarGiros(registrados: GiroRegistrado[], diarios: LancamentoDiario[]): GiroMesclado[] {
+  const chave = (t: string, bo: string) => `${t}|${bo}`;
+  const saida = new Map<string, GiroMesclado>();
+  for (const d of diarios) {
+    const k = chave(d.trilheiro, d.boEm);
+    const atual = saida.get(k) ?? { id: null, trilheiro: d.trilheiro, boEm: d.boEm, carregados: 0, descarregados: 0 };
+    atual.carregados = Math.max(atual.carregados, d.total ?? 0);
+    atual.descarregados = Math.max(atual.descarregados, d.descarregadas ?? 0);
+    saida.set(k, atual);
+  }
+  for (const r of registrados) saida.set(chave(r.trilheiro, r.boEm), { ...r });
+  return [...saida.values()].sort((a, b) => a.boEm.localeCompare(b.boEm) || a.trilheiro.localeCompare(b.trilheiro));
+}

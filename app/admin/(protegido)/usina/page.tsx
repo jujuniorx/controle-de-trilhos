@@ -3,7 +3,6 @@ import {
   estaleiroDoPeriodo,
   geracaoDoPeriodo,
   trilheirosDoPeriodo,
-  ROTULO_TLS,
   LIDERES,
   nomesDasEquipes,
   COMPOSICOES,
@@ -24,8 +23,10 @@ import { SetoresNav } from '@/components/usina/SetoresNav';
 import { NavegacaoSemana } from '@/components/usina/NavegacaoSemana';
 import { FocoDia } from '@/components/usina/FocoDia';
 import { fmtMetros, fmtPeso } from '@/lib/format';
-import { ehIsoValido, faixaSemanaSegSex, type Periodo } from '@/lib/usina/periodo';
+import { ehIsoValido, faixaSemanaSegSex, intervaloDoPeriodo, type Periodo } from '@/lib/usina/periodo';
 import { FormularioUsina } from '@/components/usina/FormularioUsina';
+import { GirosDoBo } from '@/components/usina/GirosDoBo';
+import { girosDoRelatorio } from '@/lib/services/relatorioTrilheiros';
 import { observacoesDoPeriodo } from '@/lib/services/observacaoSetor';
 import { ObservacoesDoSetor } from '@/components/usina/ObservacoesDoSetor';
 import { estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, trilheirosDaSemana } from '@/lib/services/usina';
@@ -38,7 +39,6 @@ import {
   salvarCaminhoesSemanaAction,
   salvarGeracaoSemanaAction,
   salvarNomesEquipesAction,
-  apagarGiroAction,
   apagarManutencaoTrilheiroAction,
 } from './actions';
 
@@ -72,11 +72,17 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
   const data = ehIsoValido(params.data) ? params.data : hojeIso();
 
 
-  const [est, ger, tril] = await Promise.all([
+  const faixaTela = intervaloDoPeriodo(periodo, data);
+  const [est, ger, tril, girosAno] = await Promise.all([
     estaleiroDoPeriodo(periodo, data),
     geracaoDoPeriodo(periodo, data),
     trilheirosDoPeriodo(periodo, data),
+    setor === 'trilheiros'
+      ? girosDoRelatorio({ ano: Number(faixaTela.fim.slice(0, 4)), mes: null, inicio: `${faixaTela.fim.slice(0, 4)}-01-01`, fim: faixaTela.fim })
+      : Promise.resolve([]),
   ]);
+  // Giros do período na tela e, do ano, os que ainda não têm os perfis lançados (para não ficarem esquecidos).
+  const girosTela = girosAno.filter((g) => (g.boEm >= faixaTela.inicio && g.boEm <= faixaTela.fim) || g.cargas.length === 0).reverse();
   // Consultas independentes rodam juntas: em banco remoto, uma a uma a página demora e pode estourar.
   const [diasSemana, serraSemana, caminhoesSemana, geracaoSemana, nomesEquipes, trilheirosSemana, observacoesSemana] = await Promise.all([
     estaleiroDiasDaSemana(est.semana),
@@ -372,44 +378,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
           <Cartao rotulo="Manutenções no período" valor={tril.manutencoes.length} />
         </div>
 
-        {tril.giros.length > 0 && (
-          <details className="card">
-            <summary className="cursor-pointer font-semibold">Giros pelo dia do B.O. ({tril.giros.length})</summary>
-            <p className="mt-2 text-sm text-ink-muted">Cada giro conta no dia do B.O. São estes giros que entram no relatório dos trilheiros.</p>
-            <div className="mt-3">
-          <div className="card overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-ink-muted">
-                  <th>Trilheiro</th><th>B.O.</th><th>Chegada</th><th>Partida</th><th>Perfis</th><th>Carregados</th><th>Descarregados</th><th>Saldo</th><th>Local</th><th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {tril.giros.map((g) => (
-                  <tr key={g.id} className="border-t border-line">
-                    <td className="font-mono">{g.trilheiro}</td>
-                    <td>{g.boEm ? br(g.boEm.toISOString().slice(0, 10)) : '—'}</td>
-                    <td>{g.chegadaUsinaEm ? br(g.chegadaUsinaEm.toISOString().slice(0, 10)) : '—'}</td>
-                    <td>{g.partidaEm ? br(g.partidaEm.toISOString().slice(0, 10)) : '—'}</td>
-                    <td>{g.perfis.length > 0 ? g.perfis.map((p) => ROTULO_TLS[p]).join(', ') : g.perfil ? ROTULO_TLS[g.perfil] : '—'}</td>
-                    <td>{g.carregados}</td>
-                    <td>{g.descarregados}</td>
-                    <td className="font-mono">{g.carregados - g.descarregados}</td>
-                    <td>{g.local ?? '—'}</td>
-                    <td className="text-right">
-                      <BotaoApagarRegistro acao={apagarGiroAction} campos={{ id: g.id }} />
-                    </td>
-                  </tr>
-                ))}
-                {tril.giros.length === 0 && (
-                  <tr><td colSpan={10} className="py-3 text-ink-muted">Nenhum giro neste período.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-            </div>
-          </details>
-        )}
+        <GirosDoBo giros={girosTela} />
 
         <div className="card space-y-3">
           <CabecalhoSemana semana={est.semana} ajuda="Preencha o B.O., a partida, o local e a observação de cada trilheiro. Depois, as barras de cada dia." />

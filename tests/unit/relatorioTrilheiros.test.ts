@@ -80,3 +80,30 @@ describe('relatório dos trilheiros', () => {
     expect(m.marcas.length).toBeGreaterThan(0);
   });
 });
+
+import { mesclarGiros } from '@/lib/domain/relatorioTrilheiros';
+
+describe('giros do relatório: lançados + acompanhamento diário', () => {
+  it('um giro por trilheiro e B.O., com o total e o maior acumulado do diário', () => {
+    const m = mesclarGiros([], [
+      { trilheiro: 'E46', boEm: '2026-12-10', total: 40, descarregadas: 12 },
+      { trilheiro: 'E46', boEm: '2026-12-10', total: 40, descarregadas: 31 },
+      { trilheiro: 'E46', boEm: '2026-12-10', total: null, descarregadas: null },
+    ]);
+    expect(m).toEqual([{ id: null, trilheiro: 'E46', boEm: '2026-12-10', carregados: 40, descarregados: 31 }]);
+  });
+
+  it('o giro lançado vale sobre o diário do mesmo B.O.', () => {
+    const m = mesclarGiros(
+      [{ id: 'g1', trilheiro: 'E40', boEm: '2026-10-08', carregados: 27, descarregados: 27 }],
+      [
+        { trilheiro: 'E40', boEm: '2026-10-08', total: 27, descarregadas: 22 },
+        { trilheiro: 'E42', boEm: '2026-12-01', total: 40, descarregadas: 5 },
+      ],
+    );
+    expect(m.map((g) => [g.id, g.trilheiro, g.boEm, g.descarregados])).toEqual([
+      ['g1', 'E40', '2026-10-08', 27],
+      [null, 'E42', '2026-12-01', 5],
+    ]);
+  });
+});
