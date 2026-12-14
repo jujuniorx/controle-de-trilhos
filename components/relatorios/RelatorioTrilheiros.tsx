@@ -17,11 +17,11 @@ const ESCURO = '#0d1014';
 
 const num = (n: number, casas = 0) => n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
-function Secao({ y, titulo, sub }: { y: number; titulo: string; sub: string }) {
+function Secao({ y, titulo, sub }: { y: number; titulo: string; sub?: string }) {
   return (
     <>
       <text x={60} y={y} fontSize={30} fontWeight={800} fill={TINTA}>{titulo}</text>
-      <text x={60} y={y + 28} fontSize={17} fontWeight={500} fill={APAGADO}>{sub}</text>
+      {sub && <text x={60} y={y + 28} fontSize={17} fontWeight={500} fill={APAGADO}>{sub}</text>}
     </>
   );
 }
@@ -37,7 +37,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
 
   // Cartões do topo.
   const cartoes = [
-    { rotulo: 'BARRAS LEVADAS', valor: num(m.barras), unidade: 'TLS', apoio: m.descarregadas === m.barras ? 'todas descarregadas' : `${num(m.descarregadas)} descarregadas` },
+    { rotulo: 'BARRAS ENVIADAS', valor: num(m.barras), unidade: 'TLS', apoio: m.descarregadas === m.barras ? 'todas descarregadas' : `${num(m.descarregadas)} descarregadas` },
     { rotulo: 'TONELADAS', valor: m.toneladas === null ? '—' : num(m.toneladas), unidade: 't', apoio: `≈ ${num(m.km)} km de trilho` },
     { rotulo: 'GIROS', valor: num(m.giros), unidade: m.giros === 1 ? 'giro' : 'no período', apoio: m.girosPorTrilheiro },
     { rotulo: 'INTERVALO MÉDIO', valor: m.intervaloMedio === null ? '—' : num(m.intervaloMedio), unidade: 'dias', apoio: 'entre B.O.s do mesmo trilheiro' },
@@ -129,7 +129,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
       })}
 
       {/* Linha do tempo */}
-      <Secao y={y0} titulo="Linha do tempo dos giros" sub="Cada bloco é um giro, no dia do B.O., com as barras levadas" />
+      <Secao y={y0} titulo="Linha do tempo dos giros" />
       {m.composicao.slice(0, 4).map((c, i, todos) => {
         const larg = todos.slice(0, i).reduce((a, t) => a + 40 + t.rotulo.length * 9, 0);
         const x = W - 60 - todos.reduce((a, t) => a + 40 + t.rotulo.length * 9, 0) + larg;
@@ -181,7 +181,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
       })}
 
       {/* O que foi levado */}
-      <Secao y={y1} titulo="O que foi levado" sub="Barras e toneladas por perfil no período" />
+      <Secao y={y1} titulo="Enviado" sub="Barras e toneladas por perfil no período" />
       <Cartao x={60} y={y1 + 50} w={W - 120} h={200} />
       {m.composicao.length === 0 ? (
         <rect x={bx} y={by} width={bw} height={44} rx={14} fill={LINHA} />
@@ -194,7 +194,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
             return (
               <g key={c.rotulo}>
                 <rect x={x} y={by} width={w} height={44} fill={c.cor} />
-                {w > 90 && <text x={x + 16} y={by + 29} fontSize={18} fontWeight={800} fill="#ffffff">{Math.round(c.fracao * 100)}%</text>}
+                {w > 52 && <text x={x + w / 2} y={by + 28} textAnchor="middle" fontSize={w > 90 ? 18 : 15} fontWeight={800} fill="#ffffff">{Math.round(c.fracao * 100)}%</text>}
               </g>
             );
           })}
@@ -205,7 +205,10 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
         return (
           <g key={c.rotulo}>
             <rect x={x} y={by + 76} width={14} height={14} rx={4} fill={c.cor} />
-            <text x={x + 24} y={by + 89} fontSize={17} fontWeight={700} fill={TINTA}>{c.rotulo}</text>
+            <text x={x + 24} y={by + 89} fontSize={17} fontWeight={700} fill={TINTA}>
+              {c.rotulo}
+              <tspan fontWeight={800} fill={c.cor} dx={8}>{`${Math.round(c.fracao * 100)}%`}</tspan>
+            </text>
             <text x={x} y={by + 128} fontSize={32} fontWeight={900} fill={TINTA}>
               {num(c.barras)}
               <tspan fontSize={16} fontWeight={600} fill={APAGADO} dx={6}>{`barras${c.toneladas === null ? '' : ` · ${num(c.toneladas)} t`}`}</tspan>
