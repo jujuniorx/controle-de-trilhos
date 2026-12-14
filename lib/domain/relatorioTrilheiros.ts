@@ -18,6 +18,8 @@ export interface GiroRelatorio {
   descarregados: number;
   /** Barras por perfil. Vazio quando o giro não tem a carga detalhada. */
   cargas: CargaGiro[];
+  /** Dia em que o trilheiro saiu da usina depois do B.O., AAAA-MM-DD (quando lançado). */
+  partidaEm?: string | null;
 }
 
 export interface PeriodoTrilheiros {
@@ -47,7 +49,7 @@ const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'S
 const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 export interface ParteCarga { rotulo: string; cor: string; fracao: number }
-export interface ItemLinha { posicao: number; barras: number; data: string; partes: ParteCarga[] }
+export interface ItemLinha { posicao: number; barras: number; data: string; partes: ParteCarga[]; partida: string | null; espera: number | null }
 export interface LinhaTrilheiro { trilheiro: string; barras: number; itens: ItemLinha[] }
 export interface Composicao { rotulo: string; cor: string; barras: number; toneladas: number | null; fracao: number }
 export interface PontoCurva { posicao: number; acumulado: number }
@@ -65,6 +67,10 @@ export interface RelatorioTrilheiros {
   giros: number;
   girosPorTrilheiro: string;
   intervaloMedio: number | null;
+  /** Dias entre o B.O. e a partida: média dos giros com partida lançada. */
+  esperaMedia: number | null;
+  girosComPartida: number;
+  maiorEspera: { trilheiro: string; dias: number; bo: string } | null;
   linhas: LinhaTrilheiro[];
   composicao: Composicao[];
   curva: PontoCurva[];
@@ -100,6 +106,13 @@ function cargasDo(g: GiroRelatorio): { rotulo: string; quantidade: number; tonel
 function intervalos(datas: string[]): number[] {
   const ord = [...datas].sort();
   return ord.slice(1).map((d, i) => Math.round((dia(d) - dia(ord[i])) / DIA_MS));
+}
+
+/** Dias entre o B.O. e a partida; null sem partida ou com partida antes do B.O. (lançamento errado). */
+function esperaDo(g: GiroRelatorio): number | null {
+  if (!g.partidaEm) return null;
+  const d = Math.round((dia(g.partidaEm) - dia(g.boEm)) / DIA_MS);
+  return d >= 0 ? d : null;
 }
 
 function media(ns: number[]): number | null {
@@ -144,11 +157,23 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
       itens: gs.map((g) => {
         const cs = cargasDo(g);
         const n = cs.reduce((a, c) => a + c.quantidade, 0) || 1;
-        return { posicao: pos(g.boEm), barras: g.carregados, data: ddmm(g.boEm), partes: cs.map((c) => ({ rotulo: c.rotulo, cor: cor.get(c.rotulo)!, fracao: c.quantidade / n })) };
+        const espera = esperaDo(g);
+        return {
+          posicao: pos(g.boEm),
+          barras: g.carregados,
+          data: ddmm(g.boEm),
+          partes: cs.map((c) => ({ rotulo: c.rotulo, cor: cor.get(c.rotulo)!, fracao: c.quantidade / n })),
+          partida: espera === null ? null : ddmm(g.partidaEm as string),
+          espera,
+        };
       }),
     };
   });
 
+  const esperas = giros.flatMap((g) => {
+    const d = esperaDo(g);
+    return d === null ? [] : [{ trilheiro: g.trilheiro, dias: d, bo: ddmm(g.boEm) }];
+  });
   const intervalosTodos: number[] = [];
   const porTrilheiro: ResumoTrilheiro[] = TRILHEIROS_RELATORIO.map((t) => {
     const gs = giros.filter((g) => g.trilheiro === t);
@@ -199,6 +224,9 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
     giros: giros.length,
     girosPorTrilheiro: porTrilheiro.map((t) => `${t.trilheiro}: ${t.giros}`).join(' · '),
     intervaloMedio: media(intervalosTodos),
+    esperaMedia: media(esperas.map((e) => e.dias)),
+    girosComPartida: esperas.length,
+    maiorEspera: esperas.length ? esperas.reduce((a, b) => (b.dias > a.dias ? b : a)) : null,
     linhas,
     composicao,
     curva,
@@ -208,9 +236,9 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
   };
 }
 
-export interface GiroRegistrado { id: string; trilheiro: string; boEm: string; carregados: number; descarregados: number }
-export interface LancamentoDiario { trilheiro: string; boEm: string; total: number | null; descarregadas: number | null }
-export interface GiroMesclado { id: string | null; trilheiro: string; boEm: string; carregados: number; descarregados: number }
+export interface GiroRegistrado { id: string; trilheiro: string; boEm: string; carregados: number; descarregados: number; partidaEm?: string | null }
+export interface LancamentoDiario { trilheiro: string; boEm: string; total: number | null; descarregadas: number | null; partidaEm?: string | null }
+export interface GiroMesclado { id: string | null; trilheiro: string; boEm: string; carregados: number; descarregados: number; partidaEm: string | null }
 
 /**
  * Giros do relatório: os lançados como giro (ex.: o quadro de 2026) e os que saem do acompanhamento diário da Usina
@@ -222,11 +250,17 @@ export function mesclarGiros(registrados: GiroRegistrado[], diarios: LancamentoD
   const saida = new Map<string, GiroMesclado>();
   for (const d of diarios) {
     const k = chave(d.trilheiro, d.boEm);
-    const atual = saida.get(k) ?? { id: null, trilheiro: d.trilheiro, boEm: d.boEm, carregados: 0, descarregados: 0 };
+    const atual = saida.get(k) ?? { id: null, trilheiro: d.trilheiro, boEm: d.boEm, carregados: 0, descarregados: 0, partidaEm: null };
     atual.carregados = Math.max(atual.carregados, d.total ?? 0);
     atual.descarregados = Math.max(atual.descarregados, d.descarregadas ?? 0);
+    // A partida corrigida no acompanhamento vale a mais recente.
+    if (d.partidaEm && (!atual.partidaEm || d.partidaEm > atual.partidaEm)) atual.partidaEm = d.partidaEm;
     saida.set(k, atual);
   }
-  for (const r of registrados) saida.set(chave(r.trilheiro, r.boEm), { ...r });
+  for (const r of registrados) {
+    const k = chave(r.trilheiro, r.boEm);
+    // Vale o giro lançado; a partida dele, se tiver, senão a do acompanhamento.
+    saida.set(k, { ...r, partidaEm: r.partidaEm ?? saida.get(k)?.partidaEm ?? null });
+  }
   return [...saida.values()].sort((a, b) => a.boEm.localeCompare(b.boEm) || a.trilheiro.localeCompare(b.trilheiro));
 }

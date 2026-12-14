@@ -58,7 +58,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
 
   // Resumo do período: frases curtas antes dos gráficos.
   const temIndisp = !!justificativas && justificativas.linhas.some((l) => l.grupo !== 'GIRO' && l.grupo !== 'LIBERADO' && l.dias > 0);
-  const nResumo = 1 + (m.intervaloMedio === null ? 0 : 1) + (temIndisp ? 1 : 0);
+  const nResumo = 1 + (m.intervaloMedio === null ? 0 : 1) + (m.esperaMedia === null ? 0 : 1) + (temIndisp ? 1 : 0);
   const yResumo = 460;
   const hResumo = 62 + nResumo * 34;
   const DY = hResumo + 30;
@@ -243,6 +243,15 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
             </>,
           );
         }
+        if (m.esperaMedia !== null) {
+          frases.push(
+            <>
+              {'Após a liberação no B.O., a saída da usina ocorreu, em média, '}
+              <tspan fontWeight={900}>{`${num(m.esperaMedia)} ${m.esperaMedia === 1 ? 'dia' : 'dias'} depois`}</tspan>
+              {m.maiorEspera && m.maiorEspera.dias > m.esperaMedia ? ` (maior espera: ${m.maiorEspera.trilheiro}, B.O. de ${m.maiorEspera.bo}, ${num(m.maiorEspera.dias)} dias).` : '.'}
+            </>,
+          );
+        }
         if (temIndisp && grupoPrincipal && diasTotal > 0) {
           frases.push(
             <>
@@ -264,6 +273,20 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
 
       {/* Linha do tempo */}
       <Secao y={y0} titulo="Cronograma de giros" />
+      {m.girosComPartida > 0 && (
+        <text
+          x={W - 60 - m.composicao.slice(0, 4).reduce((a, t) => a + 40 + t.rotulo.length * 9, 0) - 14}
+          y={y0 + 12}
+          textAnchor="end"
+          fontSize={16}
+          fontWeight={600}
+          fill={APAGADO}
+        >
+          {'B.O. '}
+          <tspan fontWeight={800} fill="#2e9e5b">→ saída</tspan>
+          <tspan fill={LINHA} dx={10}>|</tspan>
+        </text>
+      )}
       {m.composicao.slice(0, 4).map((c, i, todos) => {
         const larg = todos.slice(0, i).reduce((a, t) => a + 40 + t.rotulo.length * 9, 0);
         const x = W - 60 - todos.reduce((a, t) => a + 40 + t.rotulo.length * 9, 0) + larg;
@@ -294,11 +317,12 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
             {l.itens.map((it, k) => {
               const x = X(it.posicao);
               const bxi = x - 30;
-              const byi = cy - 36;
+              const temSaida = it.partida !== null;
+              const byi = temSaida ? cy - 44 : cy - 36;
               let sx = bxi + 8;
               return (
                 <g key={k}>
-                  <rect x={bxi} y={byi} width={60} height={72} rx={12} fill="#ffffff" filter="url(#tr-sombra2)" />
+                  <rect x={bxi} y={byi} width={60} height={temSaida ? 88 : 72} rx={12} fill="#ffffff" filter="url(#tr-sombra2)" />
                   {it.partes.map((pt, j) => {
                     const w = 44 * pt.fracao;
                     const el = <rect key={j} x={sx} y={byi + 8} width={w} height={8} fill={pt.cor} />;
@@ -307,6 +331,9 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
                   })}
                   <text x={x} y={byi + 46} textAnchor="middle" fontSize={26} fontWeight={900} fill={TINTA}>{it.barras}</text>
                   <text x={x} y={byi + 64} textAnchor="middle" fontSize={12} fontWeight={600} fill={APAGADO}>{it.data}</text>
+                  {temSaida && (
+                    <text x={x} y={byi + 80} textAnchor="middle" fontSize={11} fontWeight={800} fill="#2e9e5b">{`→ ${it.partida}`}</text>
+                  )}
                 </g>
               );
             })}

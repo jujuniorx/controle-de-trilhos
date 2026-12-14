@@ -90,7 +90,7 @@ describe('giros do relatório: lançados + acompanhamento diário', () => {
       { trilheiro: 'E46', boEm: '2026-12-10', total: 40, descarregadas: 31 },
       { trilheiro: 'E46', boEm: '2026-12-10', total: null, descarregadas: null },
     ]);
-    expect(m).toEqual([{ id: null, trilheiro: 'E46', boEm: '2026-12-10', carregados: 40, descarregados: 31 }]);
+    expect(m).toEqual([{ id: null, trilheiro: 'E46', boEm: '2026-12-10', carregados: 40, descarregados: 31, partidaEm: null }]);
   });
 
   it('o giro lançado vale sobre o diário do mesmo B.O.', () => {
@@ -134,5 +134,50 @@ describe('justificativas dos dias sem descarga', () => {
     expect(ehMotivoTrilheiro('CHUVA')).toBe(true);
     expect(ehMotivoTrilheiro('chuva')).toBe(false);
     expect(ehMotivoTrilheiro(null)).toBe(false);
+  });
+});
+
+describe('partida depois do B.O.', () => {
+  it('mescla a partida: vale a do giro lançado; sem ela, a mais recente do acompanhamento', () => {
+    const m = mesclarGiros(
+      [
+        { id: 'g1', trilheiro: 'E40', boEm: '2026-10-08', carregados: 27, descarregados: 27, partidaEm: null },
+        { id: 'g2', trilheiro: 'E46', boEm: '2026-02-24', carregados: 40, descarregados: 40, partidaEm: '2026-02-27' },
+      ],
+      [
+        { trilheiro: 'E40', boEm: '2026-10-08', total: 27, descarregadas: 20, partidaEm: '2026-10-14' },
+        { trilheiro: 'E42', boEm: '2026-11-25', total: 40, descarregadas: 0, partidaEm: '2026-12-01' },
+        { trilheiro: 'E42', boEm: '2026-11-25', total: 40, descarregadas: 5, partidaEm: '2026-12-02' },
+        { trilheiro: 'E46', boEm: '2026-02-24', total: 40, descarregadas: 40, partidaEm: '2026-03-01' },
+      ],
+    );
+    expect(m.map((g) => [g.trilheiro, g.partidaEm])).toEqual([
+      ['E46', '2026-02-27'],
+      ['E40', '2026-10-14'],
+      ['E42', '2026-12-02'],
+    ]);
+  });
+
+  it('calcula a espera de cada giro e a média, só com os giros que têm partida', () => {
+    const giros: GiroRelatorio[] = [
+      { trilheiro: 'E42', boEm: '2026-05-15', carregados: 40, descarregados: 40, cargas: [], partidaEm: '2026-06-05' },
+      { trilheiro: 'E46', boEm: '2026-06-22', carregados: 40, descarregados: 40, cargas: [], partidaEm: '2026-06-26' },
+      { trilheiro: 'E40', boEm: '2026-07-20', carregados: 40, descarregados: 40, cargas: [], partidaEm: null },
+    ];
+    const r = montarRelatorioTrilheiros(giros, { ano: 2026, mes: null, inicio: '2026-01-01', fim: '2026-12-31' });
+    expect(r.linhas.find((l) => l.trilheiro === 'E42')!.itens[0]).toMatchObject({ partida: '05/06', espera: 21 });
+    expect(r.linhas.find((l) => l.trilheiro === 'E40')!.itens[0]).toMatchObject({ partida: null, espera: null });
+    expect(r.esperaMedia).toBe(13);
+    expect(r.girosComPartida).toBe(2);
+    expect(r.maiorEspera).toEqual({ trilheiro: 'E42', dias: 21, bo: '15/05' });
+  });
+
+  it('sem nenhuma partida, a média fica vazia', () => {
+    const r = montarRelatorioTrilheiros(
+      [{ trilheiro: 'E40', boEm: '2026-07-20', carregados: 40, descarregados: 40, cargas: [] }],
+      { ano: 2026, mes: null, inicio: '2026-01-01', fim: '2026-12-31' },
+    );
+    expect(r.esperaMedia).toBeNull();
+    expect(r.maiorEspera).toBeNull();
   });
 });
