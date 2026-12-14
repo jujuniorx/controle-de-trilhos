@@ -1,4 +1,5 @@
 import type { RelatorioTrilheiros } from '@/lib/domain/relatorioTrilheiros';
+import { CSS_FONTE_INTER_RELATORIO, FAMILIA_INTER_RELATORIO } from '@/components/relatorios/fonteInterRelatorio';
 
 /**
  * Relatório dos trilheiros com visual próprio (cabeçalho grafite e azul aço, linha do tempo dos giros,
@@ -6,7 +7,8 @@ import type { RelatorioTrilheiros } from '@/lib/domain/relatorioTrilheiros';
  */
 const W = 1240;
 const H = 1860;
-const FONTE = "Inter, 'Segoe UI', Arial, Helvetica, sans-serif";
+// A Inter vai embutida no SVG (fonteInterRelatorio), então a imagem sai igual em qualquer aparelho.
+const FONTE = `${FAMILIA_INTER_RELATORIO}, Inter, 'Segoe UI', Arial, Helvetica, sans-serif`;
 const AZUL = '#2d74c7';
 const AZUL_CLARO = '#5b9be6';
 const TINTA = '#0f1720';
@@ -76,6 +78,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
   return (
     <svg id={id} xmlns="http://www.w3.org/2000/svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} fontFamily={FONTE} style={{ width: '100%', height: 'auto', display: 'block' }}>
       <defs>
+        <style dangerouslySetInnerHTML={{ __html: CSS_FONTE_INTER_RELATORIO }} />
         <linearGradient id="tr-cabeca" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={ESCURO} />
           <stop offset="1" stopColor="#1c2732" />
