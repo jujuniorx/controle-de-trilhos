@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
-import { salvarComposicao, salvarComposicoesDias, salvarCaminhao, salvarGiro, trilheirosDaSemana, salvarTrilheirosDias, salvarManutencaoTrilheiro, apagarGiroTrilheiro, apagarManutencaoTrilheiro, zerarTrilheiro, LIDERES, COMPOSICOES, CAMINHOES_ATIVOS, salvarNomeEquipe, TRILHEIROS, type LiderValor, type CarretaGeracaoValor } from '@/lib/services/usina';
+import { salvarComposicao, salvarComposicoesDias, salvarCaminhao, trilheirosDaSemana, salvarTrilheirosDias, salvarManutencaoTrilheiro, apagarGiroTrilheiro, apagarManutencaoTrilheiro, zerarTrilheiro, LIDERES, COMPOSICOES, CAMINHOES_ATIVOS, salvarNomeEquipe, TRILHEIROS, type LiderValor, type CarretaGeracaoValor } from '@/lib/services/usina';
 import { PERFIS } from '@/lib/validation/recebimento';
 import { ehIsoValido } from '@/lib/usina/periodo';
 import { salvarObservacaoSetor } from '@/lib/services/observacaoSetor';
@@ -140,39 +140,6 @@ export async function salvarCaminhaoAction(_: ResultadoUsina | undefined, formDa
     inicioMacro1: texto(formData.get('inicioMacro1'), 20),
     terminoMacro9: texto(formData.get('terminoMacro9'), 20),
     perdaDiaria,
-  });
-  atualizar();
-  return { ok: true };
-}
-
-export async function salvarGiroAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
-  await requireAdmin();
-  const trilheiro = String(formData.get('trilheiro') ?? '') as (typeof TRILHEIROS)[number];
-  if (!TRILHEIROS.includes(trilheiro)) return { ok: false, erro: 'Trilheiro inválido.' };
-  const datas = ['boEm', 'chegadaUsinaEm', 'partidaEm', 'retornoEm'] as const;
-  const valores: Record<string, string | null> = {};
-  for (const d of datas) {
-    const raw = String(formData.get(d) ?? '');
-    if (raw === '') valores[d] = null;
-    else if (ehIsoValido(raw)) valores[d] = raw;
-    else return { ok: false, erro: 'Data inválida.' };
-  }
-  const carregados = inteiro(formData.get('carregados'));
-  const descarregados = inteiro(formData.get('descarregados'));
-  if (carregados === 'invalido' || descarregados === 'invalido') return { ok: false, erro: 'Use só números inteiros em TLS.' };
-  // Vários perfis: vários campos "perfis" no formulário.
-  const perfis = formData.getAll('perfis').map(String).filter((p): p is TipoTlsValor => TIPOS_TLS.includes(p as TipoTlsValor));
-  await salvarGiro({
-    trilheiro,
-    boEm: valores.boEm,
-    chegadaUsinaEm: valores.chegadaUsinaEm,
-    partidaEm: valores.partidaEm,
-    retornoEm: valores.retornoEm,
-    perfis,
-    carregados: carregados ?? 0,
-    descarregados: descarregados ?? 0,
-    local: texto(formData.get('local'), 120),
-    observacao: texto(formData.get('observacao')),
   });
   atualizar();
   return { ok: true };

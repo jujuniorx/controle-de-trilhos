@@ -374,14 +374,14 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
 
         {tril.giros.length > 0 && (
           <details className="card">
-            <summary className="cursor-pointer font-semibold">Histórico de giros antigos ({tril.giros.length})</summary>
-            <p className="mt-2 text-sm text-ink-muted">Lançamentos do sistema anterior. Não são usados no relatório atual.</p>
+            <summary className="cursor-pointer font-semibold">Giros pelo dia do B.O. ({tril.giros.length})</summary>
+            <p className="mt-2 text-sm text-ink-muted">Cada giro conta no dia do B.O. São estes giros que entram no relatório dos trilheiros.</p>
             <div className="mt-3">
           <div className="card overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-ink-muted">
-                  <th>Trilheiro</th><th>B.O.</th><th>Chegada</th><th>Partida</th><th>Retorno</th><th>Perfis</th><th>Carregados</th><th>Descarregados</th><th>Saldo</th><th>Local</th><th></th>
+                  <th>Trilheiro</th><th>B.O.</th><th>Chegada</th><th>Partida</th><th>Perfis</th><th>Carregados</th><th>Descarregados</th><th>Saldo</th><th>Local</th><th></th>
                 </tr>
               </thead>
               <tbody>
@@ -391,7 +391,6 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                     <td>{g.boEm ? br(g.boEm.toISOString().slice(0, 10)) : '—'}</td>
                     <td>{g.chegadaUsinaEm ? br(g.chegadaUsinaEm.toISOString().slice(0, 10)) : '—'}</td>
                     <td>{g.partidaEm ? br(g.partidaEm.toISOString().slice(0, 10)) : '—'}</td>
-                    <td>{g.retornoEm ? br(g.retornoEm.toISOString().slice(0, 10)) : '—'}</td>
                     <td>{g.perfis.length > 0 ? g.perfis.map((p) => ROTULO_TLS[p]).join(', ') : g.perfil ? ROTULO_TLS[g.perfil] : '—'}</td>
                     <td>{g.carregados}</td>
                     <td>{g.descarregados}</td>
@@ -403,7 +402,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                   </tr>
                 ))}
                 {tril.giros.length === 0 && (
-                  <tr><td colSpan={11} className="py-3 text-ink-muted">Nenhum giro neste período.</td></tr>
+                  <tr><td colSpan={10} className="py-3 text-ink-muted">Nenhum giro neste período.</td></tr>
                 )}
               </tbody>
             </table>
