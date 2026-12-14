@@ -34,7 +34,14 @@ function Cartao({ x, y, w, h, escuro = false }: { x: number; y: number; w: numbe
   return <rect x={x} y={y} width={w} height={h} rx={16} fill={escuro ? ESCURO : '#ffffff'} filter="url(#tr-sombra)" />;
 }
 
-export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m: RelatorioTrilheiros; id: string; geradoEm: string; justificativas?: Justificativas | null }) {
+export interface VarianteRelatorio {
+  /** Onde aparece a divisão das causas por trilheiro. */
+  porTrilheiro: 'colunas' | 'cartoes';
+  /** Como aparecem as atividades programadas do giro. */
+  atividades: 'barra' | 'quadros';
+}
+
+export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, variante = { porTrilheiro: 'colunas', atividades: 'quadros' } }: { m: RelatorioTrilheiros; id: string; geradoEm: string; justificativas?: Justificativas | null; variante?: VarianteRelatorio }) {
   const tx0 = 230;
   const tx1 = 1150;
   const X = (p: number) => tx0 + p * (tx1 - tx0);
@@ -108,18 +115,29 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
     });
   }
   const linhasLegenda = legendaRotina.length ? legendaRotina[legendaRotina.length - 1].linha + 1 : 0;
+  const emColunas = variante.porTrilheiro === 'colunas';
+  const emQuadros = variante.atividades === 'quadros';
   const yTabela = y2 + 50 + 230;
-  const yRanking = yTabela + 112;
+  const yRanking = yTabela + (emColunas ? 128 : 112);
   const alturaLinhaR = 44;
   const yRotina = yRanking + linhasRanking.length * alturaLinhaR + 34;
-  const alturaJ = !js || diasTotal === 0 ? 120 : yRotina + 70 + linhasLegenda * 26 - (y2 + 50) + 12;
-  // Ranking: rótulo | barra | dias | por trilheiro | %
-  const XB = 380;
-  const WB = 400;
+  const alturaRotina = emQuadros ? 16 + 84 + 18 : 70 + linhasLegenda * 26 + 12;
+  const alturaJ = !js || diasTotal === 0 ? 120 : yRotina + alturaRotina - (y2 + 50);
+  // Ranking: rótulo | barra | dias | (E40 E42 E46) | %
+  const XB = 360;
+  const WB = emColunas ? 330 : 540;
+  const COLS = [820, 895, 970];
+  // Principal causa de cada trilheiro (para os cartões, na variante 'cartoes').
+  const causaPrincipal = [0, 1, 2].map((k) => {
+    const top = [...problemas].sort((a, b) => (b.porTrilheiro[k]?.dias ?? 0) - (a.porTrilheiro[k]?.dias ?? 0))[0];
+    return top && (top.porTrilheiro[k]?.dias ?? 0) > 0 ? { rotulo: top.rotulo, cor: top.cor, dias: top.porTrilheiro[k].dias } : null;
+  });
+  const comCausaNoCartao = !emColunas && !!js && diasTotal > 0;
+  const hCartaoT = comCausaNoCartao ? 156 : 96;
 
   // Resumo por trilheiro.
   const y3 = y2 + 50 + alturaJ + 40;
-  const H = y3 + 96 + 70;
+  const H = y3 + hCartaoT + 70;
   const rw = (W - 120 - 2 * 20) / 3;
 
   return (
@@ -331,6 +349,15 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
               return el;
             });
           })()}
+          {emColunas && (
+            <>
+              <rect x={COLS[0] - 40} y={yRanking - 30} width={COLS[2] - COLS[0] + 80} height={24} rx={8} fill="#f3f5f8" />
+              {['E40', 'E42', 'E46'].map((t, k) => (
+                <text key={t} x={COLS[k]} y={yRanking - 13} textAnchor="middle" fontSize={13} fontWeight={800} fill={APAGADO}>{t}</text>
+              ))}
+              <text x={W - 100} y={yRanking - 13} textAnchor="end" fontSize={13} fontWeight={800} fill={APAGADO}>% do total</text>
+            </>
+          )}
           {linhasRanking.map((l, i) => {
             const y = yRanking + i * alturaLinhaR;
             const w = Math.max(6, (l.total / maxRanking) * WB);
@@ -342,9 +369,14 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
                 <rect x={XB} y={y + 12} width={WB} height={20} rx={6} fill="#f1f4f7" />
                 <rect x={XB} y={y + 12} width={w} height={20} rx={6} fill={l.cor} />
                 <text x={XB + WB + 16} y={y + 28} fontSize={16} fontWeight={800} fill={TINTA}>{`${num(l.total)} dias`}</text>
-                <text x={900} y={y + 28} fontSize={13} fontWeight={600} fill={APAGADO}>
-                  {['E40', 'E42', 'E46'].map((t, k) => `${t} ${num(l.valores[k] ?? 0)}`).join('  ·  ')}
-                </text>
+                {emColunas && l.valores.map((v, k) => {
+                  const maior = v > 0 && v === Math.max(...l.valores);
+                  return (
+                    <text key={k} x={COLS[k]} y={y + 28} textAnchor="middle" fontSize={16} fontWeight={maior ? 900 : 600} fill={v === 0 ? '#b5bdc8' : maior ? (outros ? APAGADO : l.cor) : APAGADO}>
+                      {v === 0 ? '—' : num(v)}
+                    </text>
+                  );
+                })}
                 <text x={W - 100} y={y + 29} textAnchor="end" fontSize={18} fontWeight={900} fill={TINTA}>{pct(l.total / Math.max(1, diasProblema))}</text>
               </g>
             );
@@ -354,6 +386,8 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
           {/* B: rotina do giro, uma barra só, como contexto */}
           <text x={100} y={yRotina} fontSize={16} fontWeight={800} fill={TINTA}>Atividades programadas do giro</text>
           <text x={W - 100} y={yRotina} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>{`${num(diasRotina)} dias · não contam como indisponibilidade`}</text>
+          {!emQuadros && (
+            <>
           {(() => {
             let bx = 100;
             const larg = W - 200;
@@ -377,6 +411,31 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
               <text x={g.x + 20} y={yRotina + 69 + g.linha * 26} fontSize={14} fontWeight={600} fill={APAGADO}>{g.texto}</text>
             </g>
           ))}
+            </>
+          )}
+          {emQuadros && (() => {
+            const n = Math.max(1, rotina.length);
+            const gap = 14;
+            const wq = (W - 200 - gap * (n - 1)) / n;
+            const maxR = Math.max(1, ...rotina.map((l) => l.dias));
+            return rotina.map((l, i) => {
+              const x = 100 + i * (wq + gap);
+              const y = yRotina + 16;
+              return (
+                <g key={l.codigo}>
+                  <rect x={x} y={y} width={wq} height={84} rx={12} fill="#f6f8fa" stroke={LINHA} strokeWidth={1.2} />
+                  <text x={x + 16} y={y + 34} fontSize={26} fontWeight={900} fill={TINTA}>
+                    {num(l.dias)}
+                    <tspan fontSize={14} fontWeight={600} fill={APAGADO} dx={5}>dias</tspan>
+                  </text>
+                  <text x={x + wq - 16} y={y + 32} textAnchor="end" fontSize={13} fontWeight={800} fill={APAGADO}>{pct(l.dias / Math.max(1, diasRotina))}</text>
+                  <text x={x + 16} y={y + 56} fontSize={13} fontWeight={700} fill={TINTA}>{l.rotulo}</text>
+                  <rect x={x + 16} y={y + 66} width={wq - 32} height={6} rx={3} fill="#e3e8ef" />
+                  <rect x={x + 16} y={y + 66} width={Math.max(6, ((wq - 32) * l.dias) / maxR)} height={6} rx={3} fill="#8a96a6" />
+                </g>
+              );
+            });
+          })()}
         </>
       )}
 
@@ -385,7 +444,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
         const x = 60 + i * (rw + 20);
         return (
           <g key={t.trilheiro}>
-            <Cartao x={x} y={y3} w={rw} h={96} escuro />
+            <Cartao x={x} y={y3} w={rw} h={hCartaoT} escuro />
             <text x={x + 24} y={y3 + 42} fontSize={28} fontWeight={900} fill="#ffffff">{t.trilheiro}</text>
             <text x={x + 24} y={y3 + 74} fontSize={14} fontWeight={500} fill="#9aa6b4">
               {`${t.giros} ${t.giros === 1 ? 'giro' : 'giros'}${t.intervalo === null ? '' : ` · intervalo médio de ${t.intervalo} dias`}`}
@@ -397,6 +456,15 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
             <text x={x + rw - 24} y={y3 + 74} textAnchor="end" fontSize={14} fontWeight={700} fill="#9aa6b4">
               {t.toneladas === null ? '' : `${num(t.toneladas)} t`}
             </text>
+            {comCausaNoCartao && causaPrincipal[i] && (
+              <>
+                <line x1={x + 24} x2={x + rw - 24} y1={y3 + 94} y2={y3 + 94} stroke="#2a3441" strokeWidth={1.2} />
+                <text x={x + 24} y={y3 + 116} fontSize={12} fontWeight={700} fill="#9aa6b4" letterSpacing={1}>PRINCIPAL CAUSA</text>
+                <rect x={x + 24} y={y3 + 127} width={10} height={10} rx={2} fill={causaPrincipal[i]!.cor} />
+                <text x={x + 42} y={y3 + 137} fontSize={15} fontWeight={800} fill="#ffffff">{causaPrincipal[i]!.rotulo}</text>
+                <text x={x + rw - 24} y={y3 + 137} textAnchor="end" fontSize={14} fontWeight={700} fill="#9aa6b4">{`${num(causaPrincipal[i]!.dias)} dias`}</text>
+              </>
+            )}
           </g>
         );
       })}
