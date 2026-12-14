@@ -183,11 +183,10 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
   }
 
   const ultimo = giros.at(-1)?.boEm;
+  const inicioTxt = br(p.inicio);
   const subtitulo = p.mes
-    ? `Giros pelo dia do B.O. · ${MESES_LONGOS[p.mes - 1]} de ${p.ano}`
-    : ultimo
-      ? `Giros pelo dia do B.O. · janeiro a ${br(ultimo)}`
-      : `Giros pelo dia do B.O. · ${p.ano}`;
+    ? `Período de ${MESES_LONGOS[p.mes - 1]} de ${p.ano} · por data do B.O.`
+    : `Período de ${inicioTxt} a ${br(ultimo ?? p.fim)} · por data do B.O.`;
 
   return {
     titulo: 'Trilheiros',
@@ -198,7 +197,7 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
     toneladas,
     km: (barras * METROS_TLS) / 1000,
     giros: giros.length,
-    girosPorTrilheiro: porTrilheiro.map((t) => `${t.trilheiro} ${t.giros}`).join(' · '),
+    girosPorTrilheiro: porTrilheiro.map((t) => `${t.trilheiro}: ${t.giros}`).join(' | '),
     intervaloMedio: media(intervalosTodos),
     linhas,
     composicao,

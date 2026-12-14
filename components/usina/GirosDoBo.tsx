@@ -15,7 +15,7 @@ export function GirosDoBo({ giros }: { giros: GiroComId[] }) {
       <div>
         <h3 className="card-title">Giros pelo dia do B.O. ({giros.length})</h3>
         <p className="text-sm text-ink-muted">
-          Cada giro sai do B.O. e do total lançados na semana. Preencha as barras por perfil de cada giro: é o que entra no relatório dos trilheiros.
+          Os giros são gerados a partir do B.O. e do total informados no acompanhamento semanal. Informe as barras por perfil de cada giro para compor o relatório.
         </p>
       </div>
       {giros.length === 0 && <p className="text-sm text-ink-muted">Nenhum giro com B.O. neste período.</p>}
@@ -32,7 +32,7 @@ export function GirosDoBo({ giros }: { giros: GiroComId[] }) {
               </p>
               <div className="flex items-center gap-3">
                 <span className={`text-sm ${g.cargas.length === 0 ? 'text-amber-500' : confere ? 'text-emerald-500' : 'text-red-500'}`}>
-                  {g.cargas.length === 0 ? 'Falta lançar os perfis' : confere ? 'Perfis conferem com o total' : `Perfis somam ${soma}, o giro tem ${g.carregados}`}
+                  {g.cargas.length === 0 ? 'Perfis pendentes' : confere ? 'Perfis conferidos' : `Divergência: perfis somam ${soma} de ${g.carregados} barras`}
                 </span>
                 {g.id && <BotaoApagarRegistro acao={apagarGiroAction} campos={{ id: g.id }} />}
               </div>

@@ -37,10 +37,10 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
 
   // Cartões do topo.
   const cartoes = [
-    { rotulo: 'BARRAS ENVIADAS', valor: num(m.barras), unidade: 'TLS', apoio: m.descarregadas === m.barras ? 'todas descarregadas' : `${num(m.descarregadas)} descarregadas` },
+    { rotulo: 'BARRAS ENVIADAS', valor: num(m.barras), unidade: 'TLS', apoio: m.barras === 0 ? 'nenhum giro no período' : `${Math.round((m.descarregadas / m.barras) * 100)}% descarregadas` },
     { rotulo: 'TONELADAS', valor: m.toneladas === null ? '—' : num(m.toneladas), unidade: 't', apoio: `≈ ${num(m.km)} km de trilho` },
-    { rotulo: 'GIROS', valor: num(m.giros), unidade: m.giros === 1 ? 'giro' : 'no período', apoio: m.girosPorTrilheiro },
-    { rotulo: 'INTERVALO MÉDIO', valor: m.intervaloMedio === null ? '—' : num(m.intervaloMedio), unidade: 'dias', apoio: 'entre B.O.s do mesmo trilheiro' },
+    { rotulo: 'GIROS REALIZADOS', valor: num(m.giros), unidade: m.giros === 1 ? 'giro' : 'giros', apoio: m.girosPorTrilheiro },
+    { rotulo: 'INTERVALO MÉDIO ENTRE GIROS', valor: m.intervaloMedio === null ? '—' : num(m.intervaloMedio), unidade: 'dias', apoio: 'por trilheiro' },
   ];
   const cw = (W - 120 - 3 * 20) / 4;
 
@@ -118,7 +118,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
           <g key={c.rotulo}>
             <Cartao x={x} y={280} w={cw} h={150} />
             <rect x={x} y={302} width={4} height={22} rx={2} fill={AZUL} />
-            <text x={x + 22} y={320} fontSize={15} fontWeight={700} letterSpacing={1.5} fill={APAGADO}>{c.rotulo}</text>
+            <text x={x + 22} y={320} fontSize={c.rotulo.length > 20 ? 13 : 15} fontWeight={700} letterSpacing={c.rotulo.length > 20 ? 0.6 : 1.5} fill={APAGADO}>{c.rotulo}</text>
             <text x={x + 22} y={380} fontSize={54} fontWeight={900} fill={TINTA}>
               {c.valor}
               <tspan fontSize={22} fontWeight={600} fill={APAGADO} dx={8}>{c.unidade}</tspan>
@@ -129,7 +129,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
       })}
 
       {/* Linha do tempo */}
-      <Secao y={y0} titulo="Linha do tempo dos giros" />
+      <Secao y={y0} titulo="Cronograma de giros" />
       {m.composicao.slice(0, 4).map((c, i, todos) => {
         const larg = todos.slice(0, i).reduce((a, t) => a + 40 + t.rotulo.length * 9, 0);
         const x = W - 60 - todos.reduce((a, t) => a + 40 + t.rotulo.length * 9, 0) + larg;
@@ -181,7 +181,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
       })}
 
       {/* O que foi levado */}
-      <Secao y={y1} titulo="Enviado" sub="Barras e toneladas por perfil no período" />
+      <Secao y={y1} titulo="Enviado" sub="Composição por perfil (barras e toneladas)" />
       <Cartao x={60} y={y1 + 50} w={W - 120} h={200} />
       {m.composicao.length === 0 ? (
         <rect x={bx} y={by} width={bw} height={44} rx={14} fill={LINHA} />
@@ -248,14 +248,14 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
           <g key={t.trilheiro}>
             <Cartao x={x} y={y3} w={rw} h={96} escuro />
             <text x={x + 24} y={y3 + 42} fontSize={28} fontWeight={900} fill="#ffffff">{t.trilheiro}</text>
-            <text x={x + 24} y={y3 + 74} fontSize={15} fontWeight={500} fill="#9aa6b4">
-              {`${t.giros} ${t.giros === 1 ? 'giro' : 'giros'}${t.intervalo === null ? '' : ` · a cada ${t.intervalo} dias`}`}
+            <text x={x + 24} y={y3 + 74} fontSize={14} fontWeight={500} fill="#9aa6b4">
+              {`${t.giros} ${t.giros === 1 ? 'giro' : 'giros'}${t.intervalo === null ? '' : ` · intervalo médio de ${t.intervalo} dias`}`}
             </text>
             <text x={x + rw - 24} y={y3 + 44} textAnchor="end" fontSize={30} fontWeight={900} fill={AZUL_CLARO}>
               {num(t.barras)}
               <tspan fontSize={15} fontWeight={600} fill="#9aa6b4" dx={6}>barras</tspan>
             </text>
-            <text x={x + rw - 24} y={y3 + 74} textAnchor="end" fontSize={15} fontWeight={600} fill="#9aa6b4">
+            <text x={x + rw - 24} y={y3 + 74} textAnchor="end" fontSize={14} fontWeight={700} fill="#9aa6b4">
               {t.toneladas === null ? '' : `${num(t.toneladas)} t`}
             </text>
           </g>
@@ -263,7 +263,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
       })}
 
       <text x={60} y={H - 24} fontSize={14} fontWeight={500} fill={APAGADO}>
-        {`Fonte: Controle de Trilhos, giros dos trilheiros pelo dia do B.O. · Gerado em ${geradoEm}`}
+        {`Fonte: Controle de Trilhos · Usina de Trilhos ZTP. Dados por data do B.O. Emitido em ${geradoEm}.`}
       </text>
     </svg>
   );

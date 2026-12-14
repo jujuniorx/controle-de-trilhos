@@ -34,7 +34,7 @@ describe('relatório dos trilheiros', () => {
     expect(m.toneladas).toBeCloseTo(10514.4, 1);
     expect(m.km).toBeCloseTo(158.2, 1);
     expect(m.intervaloMedio).toBe(67);
-    expect(m.subtitulo).toBe('Giros pelo dia do B.O. · janeiro a 25/11/2026');
+    expect(m.subtitulo).toBe('Período de 01/01/2026 a 25/11/2026 · por data do B.O.');
   });
 
   it('separa o que foi levado por perfil e novo/reemprego', () => {
@@ -76,7 +76,7 @@ describe('relatório dos trilheiros', () => {
   it('período sem giros não quebra', () => {
     const m = montarRelatorioTrilheiros([], { ano: 2026, mes: 12, inicio: '2026-12-01', fim: '2026-12-14' });
     expect(m.barras).toBe(0);
-    expect(m.subtitulo).toBe('Giros pelo dia do B.O. · dezembro de 2026');
+    expect(m.subtitulo).toBe('Período de dezembro de 2026 · por data do B.O.');
     expect(m.marcas.length).toBeGreaterThan(0);
   });
 });
