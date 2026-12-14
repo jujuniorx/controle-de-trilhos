@@ -60,16 +60,51 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
   const by = y1 + 90;
   let acumulado = 0;
 
-  // Justificativas dos dias sem descarga.
+  // Por que não houve descarga: como os dias foram usados (A), principais problemas por trilheiro (C) e rotina (B).
   const y2 = 1310;
   const js = justificativas;
-  const alturaLinha = 32;
   const linhasJ = js?.linhas ?? [];
-  const alturaJ = js ? 190 + Math.max(1, linhasJ.length) * alturaLinha : 120;
-  const maxDias = Math.max(1, ...linhasJ.map((l) => l.dias));
-  const jx0 = 430;
-  const jx1 = 1000;
-  const TONS = [1, 0.68, 0.42];
+  const problemas = linhasJ.filter((l) => l.grupo !== 'GIRO' && l.grupo !== 'LIBERADO');
+  const rotina = linhasJ.filter((l) => l.grupo === 'GIRO');
+  const TOPO = 6;
+  const principais = problemas.slice(0, TOPO);
+  const resto = problemas.slice(TOPO);
+  const linhasTabela = [
+    ...principais.map((l) => ({ rotulo: l.rotulo, cor: l.cor, valores: l.porTrilheiro.map((t) => t.dias), total: l.dias })),
+    ...(resto.length
+      ? [{
+          rotulo: `Outros (${resto.length} ${resto.length === 1 ? 'motivo' : 'motivos'})`,
+          cor: '#8a96a6',
+          valores: [0, 1, 2].map((k) => resto.reduce((a, l) => a + (l.porTrilheiro[k]?.dias ?? 0), 0)),
+          total: resto.reduce((a, l) => a + l.dias, 0),
+        }]
+      : []),
+  ];
+  const maxCelula = Math.max(1, ...linhasTabela.flatMap((l) => l.valores));
+  const diasDescarga = js?.diasComDescarga ?? 0;
+  const diasRotina = rotina.reduce((a, l) => a + l.dias, 0);
+  const diasLiberado = linhasJ.filter((l) => l.grupo === 'LIBERADO').reduce((a, l) => a + l.dias, 0);
+  const diasProblema = problemas.reduce((a, l) => a + l.dias, 0);
+  const diasTotal = diasDescarga + diasLiberado + diasRotina + diasProblema;
+  // Pílulas da rotina, quebrando linha quando não cabem.
+  const pilulas: { texto: string; x: number; linha: number; w: number }[] = [];
+  {
+    let px = 100;
+    let linha = 0;
+    for (const l of rotina) {
+      const texto = `${l.rotulo} · ${num(l.dias)}`;
+      const w = 28 + texto.length * 7.4;
+      if (px + w > W - 100) { px = 100; linha += 1; }
+      pilulas.push({ texto, x: px, linha, w });
+      px += w + 10;
+    }
+  }
+  const linhasPilula = pilulas.length ? pilulas[pilulas.length - 1].linha + 1 : 0;
+  const yTabela = y2 + 50 + 210;
+  const alturaLinhaT = 42;
+  const yRotina = yTabela + 40 + linhasTabela.length * alturaLinhaT + 26;
+  const alturaJ = !js || diasTotal === 0 ? 120 : yRotina - (y2 + 50) + 14 + linhasPilula * 40 + 22;
+  const COLS = [640, 790, 940];
 
   // Resumo por trilheiro.
   const y3 = y2 + 50 + alturaJ + 40;
@@ -185,7 +220,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
       })}
 
       {/* O que foi levado */}
-      <Secao y={y1} titulo="Enviado" />
+      <Secao y={y1} titulo="Material enviado por perfil" />
       <Cartao x={60} y={y1 + 50} w={W - 120} h={200} />
       {m.composicao.length === 0 ? (
         <rect x={bx} y={by} width={bw} height={44} rx={14} fill={LINHA} />
@@ -221,80 +256,80 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
         );
       })}
 
-      {/* Dias sem descarga por motivo */}
-      <Secao y={y2} titulo="Por que não houve descarga" />
+      {/* Por que não houve descarga */}
+      <Secao y={y2} titulo="Indisponibilidade para descarga" />
       <Cartao x={60} y={y2 + 50} w={W - 120} h={alturaJ} />
-      {!js || js.diasSemDescarga === 0 ? (
+      {!js || diasTotal === 0 ? (
         <text x={W / 2} y={y2 + 50 + alturaJ / 2 + 6} textAnchor="middle" fontSize={18} fontWeight={600} fill={APAGADO}>Nenhuma justificativa lançada no período</text>
       ) : (
         <>
-          {[
-            { v: num(js.diasComDescarga), r: 'dias com descarga' },
-            { v: num(js.diasSemDescarga), r: 'dias sem descarga' },
-            { v: pct(linhasJ[0].fracao), r: linhasJ[0].rotulo.charAt(0).toLowerCase() + linhasJ[0].rotulo.slice(1) },
-          ].map((k, i) => (
-            <g key={k.r}>
-              <text x={100 + i * 300} y={y2 + 112} fontSize={36} fontWeight={900} fill={TINTA}>{k.v}</text>
-              <text x={100 + i * 300} y={y2 + 138} fontSize={15} fontWeight={600} fill={APAGADO}>{i === 2 ? `motivo mais comum: ${k.r}` : k.r}</text>
-            </g>
-          ))}
-          {/* Legenda dos tons: cada barra é dividida por trilheiro, do mais escuro (E40) ao mais claro (E46). */}
-          <text x={W - 330} y={y2 + 12} textAnchor="end" fontSize={16} fontWeight={600} fill={APAGADO}>Cada barra:</text>
-          {['E40', 'E42', 'E46'].map((t, i) => (
-            <g key={t}>
-              <rect x={W - 318 + i * 86} y={y2 - 1} width={16} height={16} rx={4} fill={TINTA} opacity={TONS[i]} />
-              <text x={W - 294 + i * 86} y={y2 + 12} fontSize={16} fontWeight={700} fill={APAGADO}>{t}</text>
-            </g>
-          ))}
+          {/* A: como os dias foram usados */}
+          <text x={100} y={y2 + 94} fontSize={18} fontWeight={800} fill={TINTA}>Distribuição dos dias operacionais</text>
+          <text x={W - 100} y={y2 + 94} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>Total consolidado E40, E42 e E46</text>
           {(() => {
-            let gx = 100;
-            const gw = W - 200;
-            return js.grupos.map((g) => {
-              const w = gw * g.fracao;
+            const partes = [
+              { rotulo: 'Descarga', dias: diasDescarga, cor: AZUL, apoio: 'dias com descarga' },
+              { rotulo: 'Liberado', dias: diasLiberado, cor: '#2e9e5b', apoio: 'dias liberado pela usina' },
+              { rotulo: 'Atividades programadas', dias: diasRotina, cor: '#aeb7c3', apoio: 'dias em atividades programadas' },
+              { rotulo: 'Indisponibilidade', dias: diasProblema, cor: '#d9644a', apoio: 'dias indisponíveis' },
+            ];
+            const bw = W - 200;
+            let x = 100;
+            return partes.map((p, i) => {
+              const w = (bw * p.dias) / diasTotal;
               const el = (
-                <g key={g.codigo}>
-                  <rect x={gx} y={y2 + 160} width={Math.max(0, w - 3)} height={10} rx={5} fill={g.cor} />
+                <g key={p.rotulo}>
+                  <rect x={x} y={y2 + 108} width={Math.max(0, w - 4)} height={44} rx={10} fill={p.cor} />
+                  {w > 110 && (
+                    <text x={x + 14} y={y2 + 136} fontSize={16} fontWeight={800} fill="#ffffff">{`${p.rotulo} ${pct(p.dias / diasTotal)}`}</text>
+                  )}
+                  <rect x={100 + i * 262} y={y2 + 168} width={4} height={50} rx={2} fill={p.cor} />
+                  <text x={116 + i * 262} y={y2 + 194} fontSize={30} fontWeight={900} fill={TINTA}>{num(p.dias)}</text>
+                  <text x={116 + i * 262} y={y2 + 215} fontSize={14} fontWeight={600} fill={APAGADO}>{p.apoio}</text>
                 </g>
               );
-              gx += w;
+              x += w;
               return el;
             });
           })()}
-          {(() => {
-            let lx = 100;
-            return js.grupos.map((g) => {
-              const txt = `${g.rotulo} ${pct(g.fracao)}`;
-              const el = (
-                <g key={g.codigo}>
-                  <rect x={lx} y={y2 + 183} width={12} height={12} rx={3} fill={g.cor} />
-                  <text x={lx + 18} y={y2 + 194} fontSize={14} fontWeight={700} fill={APAGADO}>{txt}</text>
-                </g>
-              );
-              lx += 40 + txt.length * 7.6;
-              return el;
-            });
-          })()}
-          {linhasJ.map((l, i) => {
-            const y = y2 + 50 + 175 + i * alturaLinha;
-            let bx = jx0;
+
+          {/* C: principais problemas por trilheiro */}
+          <text x={100} y={yTabela + 22} fontSize={18} fontWeight={800} fill={TINTA}>Principais causas de indisponibilidade</text>
+          {['E40', 'E42', 'E46'].map((t, k) => (
+            <text key={t} x={COLS[k]} y={yTabela + 22} textAnchor="middle" fontSize={15} fontWeight={800} fill={APAGADO}>{t}</text>
+          ))}
+          <text x={W - 100} y={yTabela + 22} textAnchor="end" fontSize={15} fontWeight={800} fill={APAGADO}>Total</text>
+          {linhasTabela.map((l, i) => {
+            const y = yTabela + 40 + i * alturaLinhaT;
             return (
-              <g key={l.codigo}>
-                {i % 2 === 0 && <rect x={80} y={y - 4} width={W - 160} height={alturaLinha} rx={8} fill="#f7f9fc" />}
-                <rect x={100} y={y + 7} width={10} height={10} rx={3} fill={l.cor} />
-                <text x={120} y={y + 17} fontSize={16} fontWeight={600} fill={TINTA}>{l.rotulo}</text>
-                {l.porTrilheiro.map((t, k) => {
-                  const w = ((jx1 - jx0) * t.dias) / maxDias;
-                  const el = t.dias > 0 ? <rect key={t.trilheiro} x={bx} y={y + 3} width={Math.max(0, w - 1.5)} height={18} fill={l.cor} opacity={TONS[k]} /> : null;
-                  bx += w;
-                  return el;
+              <g key={l.rotulo}>
+                <line x1={100} x2={W - 100} y1={y} y2={y} stroke={LINHA} strokeWidth={1.5} />
+                <rect x={100} y={y + 15} width={12} height={12} rx={3} fill={l.cor} />
+                <text x={122} y={y + 27} fontSize={16} fontWeight={700} fill={TINTA}>{l.rotulo}</text>
+                {l.valores.map((v, k) => {
+                  const forca = v === 0 ? 0 : 0.14 + 0.8 * (v / maxCelula);
+                  return (
+                    <g key={k}>
+                      <rect x={COLS[k] - 56} y={y + 6} width={112} height={30} rx={8} fill={v === 0 ? '#f3f5f8' : l.cor} opacity={v === 0 ? 1 : forca} />
+                      <text x={COLS[k]} y={y + 27} textAnchor="middle" fontSize={16} fontWeight={800} fill={forca > 0.55 ? '#ffffff' : v === 0 ? '#b5bdc8' : TINTA}>{v === 0 ? '—' : num(v)}</text>
+                    </g>
+                  );
                 })}
-                <text x={W - 100} y={y + 17} textAnchor="end" fontSize={16} fill={APAGADO}>
-                  <tspan fontWeight={900} fill={TINTA}>{num(l.dias)}</tspan>
-                  <tspan fontWeight={600} dx={6}>{`dias · ${pct(l.fracao)}`}</tspan>
-                </text>
+                <text x={W - 100} y={y + 27} textAnchor="end" fontSize={18} fontWeight={900} fill={TINTA}>{num(l.total)}</text>
               </g>
             );
           })}
+
+          {/* B: rotina do giro, só como contexto */}
+          <text x={100} y={yRotina} fontSize={15} fontWeight={800} fill={APAGADO}>
+            Atividades programadas do giro
+          </text>
+          {pilulas.map((p) => (
+            <g key={p.texto}>
+              <rect x={p.x} y={yRotina + 14 + p.linha * 40} width={p.w} height={30} rx={15} fill="#eef1f5" />
+              <text x={p.x + 14} y={yRotina + 34 + p.linha * 40} fontSize={14} fontWeight={700} fill={APAGADO}>{p.texto}</text>
+            </g>
+          ))}
         </>
       )}
 
