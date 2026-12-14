@@ -377,7 +377,9 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
           <text x={100} y={yTabela + 22} fontSize={18} fontWeight={800} fill={TINTA}>Principais causas de indisponibilidade</text>
           {(() => {
             let gx = 100;
-            return gruposProblema.map((g, k) => {
+            // Só grupos que aparecem em alguma linha do ranking (os que caem só em "Demais causas" ficam de fora).
+            const visiveis = new Set(principais.map((l) => l.grupo));
+            return gruposProblema.filter((g) => visiveis.has(g.codigo)).map((g, k) => {
               const texto = `${g.rotulo} ${pct(g.dias / Math.max(1, diasProblema))}`;
               const principal = k === 0;
               const larg = 20 + texto.length * (principal ? 8.6 : 7.8) + (principal ? 28 : 0);
