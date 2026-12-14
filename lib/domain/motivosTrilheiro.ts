@@ -30,7 +30,7 @@ export const MOTIVOS_TRILHEIRO = [
   { codigo: 'FOLGA_EQUIPE', rotulo: 'Folga programada da equipe', grupo: 'GIRO' },
   { codigo: 'DESLOCAMENTO_TRILHEIRO', rotulo: 'Trilheiro em deslocamento', grupo: 'GIRO' },
   { codigo: 'DESLOCAMENTO_EQUIPE', rotulo: 'Equipe em deslocamento', grupo: 'GIRO' },
-  { codigo: 'AGUARDANDO_PARTIDA', rotulo: 'Liberado, aguardando retirada', grupo: 'LIBERADO' },
+  { codigo: 'AGUARDANDO_PARTIDA', rotulo: 'Aguardando retirada', grupo: 'LIBERADO' },
   { codigo: 'CARREGAMENTO_USINA', rotulo: 'Carregamento na usina', grupo: 'GIRO' },
   { codigo: 'MANUTENCAO_TRILHEIRO', rotulo: 'Trilheiro em manutenção', grupo: 'GIRO' },
 ] as const satisfies readonly { codigo: string; rotulo: string; grupo: GrupoMotivo | null }[];

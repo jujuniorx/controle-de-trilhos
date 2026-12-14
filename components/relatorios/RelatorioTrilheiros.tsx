@@ -80,7 +80,8 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
   const js = justificativas;
   const linhasJ = js?.linhas ?? [];
   const problemas = linhasJ.filter((l) => l.grupo !== 'GIRO' && l.grupo !== 'LIBERADO');
-  const rotina = linhasJ.filter((l) => l.grupo === 'GIRO');
+  // Atividades programadas + trilheiro liberado aguardando retirada (nenhum dos dois é indisponibilidade).
+  const rotina = linhasJ.filter((l) => l.grupo === 'GIRO' || l.grupo === 'LIBERADO').sort((a, b) => b.dias - a.dias);
   const TOPO = 6;
   const principais = problemas.slice(0, TOPO);
   const resto = problemas.slice(TOPO);
@@ -98,9 +99,8 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
   const maxRanking = Math.max(1, ...linhasRanking.map((l) => l.total));
   const diasDescarga = js?.diasComDescarga ?? 0;
   const diasRotina = rotina.reduce((a, l) => a + l.dias, 0);
-  const diasLiberado = linhasJ.filter((l) => l.grupo === 'LIBERADO').reduce((a, l) => a + l.dias, 0);
   const diasProblema = problemas.reduce((a, l) => a + l.dias, 0);
-  const diasTotal = diasDescarga + diasLiberado + diasRotina + diasProblema;
+  const diasTotal = diasDescarga + diasRotina + diasProblema;
   // Grupos de causa (só os que tiram dia de descarga), do maior para o menor.
   const gruposProblema = GRUPOS_MOTIVO
     .filter((g) => g.codigo !== 'GIRO' && g.codigo !== 'LIBERADO')
@@ -142,7 +142,9 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
   const extraResto = detalheResto.length ? detalheResto.length * 20 + 12 : 0;
   const yFimRanking = yRanking + linhasRanking.length * alturaLinhaR + extraResto;
   const yRotina = yFimRanking + 34;
-  const alturaRotina = emQuadros ? 16 + 84 + 18 : 70 + linhasLegenda * 26 + 12;
+  const colsRotina = rotina.length > 5 ? 3 : Math.max(1, rotina.length);
+  const linhasRotina = Math.ceil(rotina.length / colsRotina);
+  const alturaRotina = emQuadros ? 16 + linhasRotina * 84 + (linhasRotina - 1) * 14 + 18 : 70 + linhasLegenda * 26 + 12;
   const alturaJ = !js || diasTotal === 0 ? 120 : yRotina + alturaRotina - (y2 + 50);
   // Ranking: rótulo | barra | dias | (E40 E42 E46) | %
   const XB = 360;
@@ -362,7 +364,6 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
           {(() => {
             const partes = [
               { rotulo: 'Descarga', dias: diasDescarga, cor: AZUL, apoio: 'com descarga' },
-              { rotulo: 'Liberado', dias: diasLiberado, cor: '#2e9e5b', apoio: 'liberado pela usina' },
               { rotulo: 'Atividades programadas', dias: diasRotina, cor: '#aeb7c3', apoio: 'em atividades programadas' },
               { rotulo: 'Indisponibilidade', dias: diasProblema, cor: '#d9644a', apoio: 'indisponível' },
             ];
@@ -375,10 +376,10 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
                   {/* Barra fina só para dar a proporção; os números ficam embaixo, sem repetir dentro da barra. */}
                   <rect x={x} y={y2 + 110} width={Math.max(0, w - 4)} height={16} rx={6} fill={p.cor} />
                   {/* O número principal é a porcentagem; os dias vêm como média por trilheiro (a soma dos 3 assusta). */}
-                  <rect x={100 + i * 262} y={y2 + 146} width={4} height={68} rx={2} fill={p.cor} />
-                  <text x={116 + i * 262} y={y2 + 172} fontSize={30} fontWeight={900} fill={TINTA}>{pct(p.dias / diasTotal)}</text>
-                  <text x={116 + i * 262} y={y2 + 193} fontSize={15} fontWeight={700} fill={TINTA}>{p.apoio}</text>
-                  <text x={116 + i * 262} y={y2 + 212} fontSize={13} fontWeight={500} fill={APAGADO}>{`média de ${num(Math.round(p.dias / 3))} dias por trilheiro`}</text>
+                  <rect x={100 + i * 350} y={y2 + 146} width={4} height={68} rx={2} fill={p.cor} />
+                  <text x={116 + i * 350} y={y2 + 172} fontSize={30} fontWeight={900} fill={TINTA}>{pct(p.dias / diasTotal)}</text>
+                  <text x={116 + i * 350} y={y2 + 193} fontSize={15} fontWeight={700} fill={TINTA}>{p.apoio}</text>
+                  <text x={116 + i * 350} y={y2 + 212} fontSize={13} fontWeight={500} fill={APAGADO}>{`média de ${num(Math.round(p.dias / 3))} dias por trilheiro`}</text>
                 </g>
               );
               x += w;
@@ -474,13 +475,13 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
             </>
           )}
           {emQuadros && (() => {
-            const n = Math.max(1, rotina.length);
+            const n = colsRotina;
             const gap = 14;
             const wq = (W - 200 - gap * (n - 1)) / n;
             const maxR = Math.max(1, ...rotina.map((l) => l.dias));
             return rotina.map((l, i) => {
-              const x = 100 + i * (wq + gap);
-              const y = yRotina + 16;
+              const x = 100 + (i % n) * (wq + gap);
+              const y = yRotina + 16 + Math.floor(i / n) * (84 + 14);
               return (
                 <g key={l.codigo}>
                   <rect x={x} y={y} width={wq} height={84} rx={12} fill="#f6f8fa" stroke={LINHA} strokeWidth={1.2} />
@@ -489,7 +490,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
                     <tspan fontSize={14} fontWeight={600} fill={APAGADO} dx={5}>dias</tspan>
                   </text>
                   <text x={x + wq - 16} y={y + 32} textAnchor="end" fontSize={13} fontWeight={800} fill={APAGADO}>{pct(l.dias / Math.max(1, diasRotina))}</text>
-                  <text x={x + 16} y={y + 56} fontSize={l.rotulo.length > 24 ? 12 : 13} fontWeight={700} fill={TINTA}>{l.rotulo}</text>
+                  <text x={x + 16} y={y + 56} fontSize={n <= 3 ? 14 : l.rotulo.length > 24 ? 12 : 13} fontWeight={700} fill={TINTA}>{l.rotulo}</text>
                   <rect x={x + 16} y={y + 66} width={wq - 32} height={6} rx={3} fill="#e3e8ef" />
                   <rect x={x + 16} y={y + 66} width={Math.max(6, ((wq - 32) * l.dias) / maxR)} height={6} rx={3} fill="#8a96a6" />
                 </g>
