@@ -1,4 +1,5 @@
 import type { RelatorioTrilheiros } from '@/lib/domain/relatorioTrilheiros';
+import type { Justificativas } from '@/lib/domain/motivosTrilheiro';
 import { CSS_FONTE_INTER_RELATORIO, FAMILIA_INTER_RELATORIO } from '@/components/relatorios/fonteInterRelatorio';
 
 /**
@@ -6,7 +7,6 @@ import { CSS_FONTE_INTER_RELATORIO, FAMILIA_INTER_RELATORIO } from '@/components
  * o que foi levado, curva do ano e resumo por trilheiro). É um SVG só, igual na tela e no PNG.
  */
 const W = 1240;
-const H = 1860;
 // A Inter vai embutida no SVG (fonteInterRelatorio), então a imagem sai igual em qualquer aparelho.
 const FONTE = `${FAMILIA_INTER_RELATORIO}, Inter, 'Segoe UI', Arial, Helvetica, sans-serif`;
 const AZUL = '#2d74c7';
@@ -17,12 +17,14 @@ const LINHA = '#e3e8ef';
 const FUNDO = '#f3f5f8';
 const ESCURO = '#0d1014';
 
+const pct = (f: number) => (f > 0 && f < 0.005 ? '<1%' : `${Math.round(f * 100)}%`);
 const num = (n: number, casas = 0) => n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
 function Secao({ y, titulo, sub }: { y: number; titulo: string; sub?: string }) {
   return (
     <>
-      <text x={60} y={y} fontSize={30} fontWeight={800} fill={TINTA}>{titulo}</text>
+      {/* Sem subtítulo, o título desce para ficar perto do cartão. */}
+      <text x={60} y={sub ? y : y + 20} fontSize={30} fontWeight={800} fill={TINTA}>{titulo}</text>
       {sub && <text x={60} y={y + 28} fontSize={17} fontWeight={500} fill={APAGADO}>{sub}</text>}
     </>
   );
@@ -32,7 +34,7 @@ function Cartao({ x, y, w, h, escuro = false }: { x: number; y: number; w: numbe
   return <rect x={x} y={y} width={w} height={h} rx={16} fill={escuro ? ESCURO : '#ffffff'} filter="url(#tr-sombra)" />;
 }
 
-export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilheiros; id: string; geradoEm: string }) {
+export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m: RelatorioTrilheiros; id: string; geradoEm: string; justificativas?: Justificativas | null }) {
   const tx0 = 230;
   const tx1 = 1150;
   const X = (p: number) => tx0 + p * (tx1 - tx0);
@@ -58,21 +60,20 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
   const by = y1 + 90;
   let acumulado = 0;
 
-  // Curva.
+  // Justificativas dos dias sem descarga.
   const y2 = 1310;
-  const cy0 = y2 + 300;
-  const cy1 = y2 + 90;
-  // Eixo em 3 passos redondos (ex.: 507 barras → 0, 200, 400, 600).
-  const passoCurva = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => s * 3 >= m.barras * 1.15) ?? Math.ceil((m.barras * 1.15) / 3000) * 1000;
-  const topoCurva = passoCurva * 3;
-  const CY = (v: number) => cy0 - (v / topoCurva) * (cy0 - cy1);
-  const passos = [0, 1, 2, 3].map((k) => passoCurva * k);
-  const pontos = [...m.curva, { posicao: m.fimCurva, acumulado: m.barras }];
-  const caminho = pontos.map((p, i) => `${i ? 'L' : 'M'}${X(p.posicao).toFixed(1)},${CY(p.acumulado).toFixed(1)}`).join(' ');
-  const marcadores = m.curva.filter((_, i) => i > 0 && i % 2 === 0);
+  const js = justificativas;
+  const alturaLinha = 32;
+  const linhasJ = js?.linhas ?? [];
+  const alturaJ = js ? 190 + Math.max(1, linhasJ.length) * alturaLinha : 120;
+  const maxDias = Math.max(1, ...linhasJ.map((l) => l.dias));
+  const jx0 = 430;
+  const jx1 = 1000;
+  const TONS = [1, 0.68, 0.42];
 
   // Resumo por trilheiro.
-  const y3 = 1700;
+  const y3 = y2 + 50 + alturaJ + 40;
+  const H = y3 + 96 + 70;
   const rw = (W - 120 - 2 * 20) / 3;
 
   return (
@@ -138,8 +139,8 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
         const x = W - 60 - todos.reduce((a, t) => a + 40 + t.rotulo.length * 9, 0) + larg;
         return (
           <g key={c.rotulo}>
-            <rect x={x} y={y0 - 21} width={16} height={16} rx={4} fill={c.cor} />
-            <text x={x + 24} y={y0 - 8} fontSize={16} fontWeight={600} fill={APAGADO}>{c.rotulo}</text>
+            <rect x={x} y={y0 - 1} width={16} height={16} rx={4} fill={c.cor} />
+            <text x={x + 24} y={y0 + 12} fontSize={16} fontWeight={600} fill={APAGADO}>{c.rotulo}</text>
           </g>
         );
       })}
@@ -184,7 +185,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
       })}
 
       {/* O que foi levado */}
-      <Secao y={y1} titulo="Enviado" sub="Composição por perfil (barras e toneladas)" />
+      <Secao y={y1} titulo="Enviado" />
       <Cartao x={60} y={y1 + 50} w={W - 120} h={200} />
       {m.composicao.length === 0 ? (
         <rect x={bx} y={by} width={bw} height={44} rx={14} fill={LINHA} />
@@ -220,27 +221,80 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm }: { m: RelatorioTrilhe
         );
       })}
 
-      {/* Curva */}
-      <Secao y={y2} titulo={m.marcas.length === 12 ? 'Curva do ano' : 'Curva do mês'} sub="Barras levadas, somadas giro a giro" />
-      <Cartao x={60} y={y2 + 50} w={W - 120} h={300} />
-      {passos.map((v) => (
-        <g key={v}>
-          <line x1={tx0} x2={tx1} y1={CY(v)} y2={CY(v)} stroke={LINHA} strokeWidth={1.5} />
-          <text x={tx0 - 14} y={CY(v) + 5} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>{num(v)}</text>
-        </g>
-      ))}
-      {m.marcas.map((mc) => (
-        <text key={mc.rotulo + mc.posicao} x={X(mc.meio)} y={cy0 + 28} textAnchor="middle" fontSize={14} fontWeight={600} fill={APAGADO}>{mc.rotulo}</text>
-      ))}
-      {m.barras > 0 && (
+      {/* Dias sem descarga por motivo */}
+      <Secao y={y2} titulo="Por que não houve descarga" />
+      <Cartao x={60} y={y2 + 50} w={W - 120} h={alturaJ} />
+      {!js || js.diasSemDescarga === 0 ? (
+        <text x={W / 2} y={y2 + 50 + alturaJ / 2 + 6} textAnchor="middle" fontSize={18} fontWeight={600} fill={APAGADO}>Nenhuma justificativa lançada no período</text>
+      ) : (
         <>
-          <path d={`${caminho} L${X(m.fimCurva).toFixed(1)},${cy0} L${tx0},${cy0} Z`} fill="url(#tr-area)" />
-          <path d={caminho} fill="none" stroke={AZUL} strokeWidth={4} strokeLinejoin="round" />
-          {marcadores.map((p, i) => (
-            <circle key={i} cx={X(p.posicao)} cy={CY(p.acumulado)} r={6} fill="#ffffff" stroke={AZUL} strokeWidth={3.5} />
+          {[
+            { v: num(js.diasComDescarga), r: 'dias com descarga' },
+            { v: num(js.diasSemDescarga), r: 'dias sem descarga' },
+            { v: pct(linhasJ[0].fracao), r: linhasJ[0].rotulo.charAt(0).toLowerCase() + linhasJ[0].rotulo.slice(1) },
+          ].map((k, i) => (
+            <g key={k.r}>
+              <text x={100 + i * 300} y={y2 + 112} fontSize={36} fontWeight={900} fill={TINTA}>{k.v}</text>
+              <text x={100 + i * 300} y={y2 + 138} fontSize={15} fontWeight={600} fill={APAGADO}>{i === 2 ? `motivo mais comum: ${k.r}` : k.r}</text>
+            </g>
           ))}
-          <rect x={X(m.fimCurva) - 34} y={CY(m.barras) - 54} width={68} height={34} rx={10} fill={ESCURO} />
-          <text x={X(m.fimCurva)} y={CY(m.barras) - 31} textAnchor="middle" fontSize={19} fontWeight={900} fill="#ffffff">{num(m.barras)}</text>
+          {/* Legenda dos tons: cada barra é dividida por trilheiro, do mais escuro (E40) ao mais claro (E46). */}
+          <text x={W - 330} y={y2 + 12} textAnchor="end" fontSize={16} fontWeight={600} fill={APAGADO}>Cada barra:</text>
+          {['E40', 'E42', 'E46'].map((t, i) => (
+            <g key={t}>
+              <rect x={W - 318 + i * 86} y={y2 - 1} width={16} height={16} rx={4} fill={TINTA} opacity={TONS[i]} />
+              <text x={W - 294 + i * 86} y={y2 + 12} fontSize={16} fontWeight={700} fill={APAGADO}>{t}</text>
+            </g>
+          ))}
+          {(() => {
+            let gx = 100;
+            const gw = W - 200;
+            return js.grupos.map((g) => {
+              const w = gw * g.fracao;
+              const el = (
+                <g key={g.codigo}>
+                  <rect x={gx} y={y2 + 160} width={Math.max(0, w - 3)} height={10} rx={5} fill={g.cor} />
+                </g>
+              );
+              gx += w;
+              return el;
+            });
+          })()}
+          {(() => {
+            let lx = 100;
+            return js.grupos.map((g) => {
+              const txt = `${g.rotulo} ${pct(g.fracao)}`;
+              const el = (
+                <g key={g.codigo}>
+                  <rect x={lx} y={y2 + 183} width={12} height={12} rx={3} fill={g.cor} />
+                  <text x={lx + 18} y={y2 + 194} fontSize={14} fontWeight={700} fill={APAGADO}>{txt}</text>
+                </g>
+              );
+              lx += 40 + txt.length * 7.6;
+              return el;
+            });
+          })()}
+          {linhasJ.map((l, i) => {
+            const y = y2 + 50 + 175 + i * alturaLinha;
+            let bx = jx0;
+            return (
+              <g key={l.codigo}>
+                {i % 2 === 0 && <rect x={80} y={y - 4} width={W - 160} height={alturaLinha} rx={8} fill="#f7f9fc" />}
+                <rect x={100} y={y + 7} width={10} height={10} rx={3} fill={l.cor} />
+                <text x={120} y={y + 17} fontSize={16} fontWeight={600} fill={TINTA}>{l.rotulo}</text>
+                {l.porTrilheiro.map((t, k) => {
+                  const w = ((jx1 - jx0) * t.dias) / maxDias;
+                  const el = t.dias > 0 ? <rect key={t.trilheiro} x={bx} y={y + 3} width={Math.max(0, w - 1.5)} height={18} fill={l.cor} opacity={TONS[k]} /> : null;
+                  bx += w;
+                  return el;
+                })}
+                <text x={W - 100} y={y + 17} textAnchor="end" fontSize={16} fill={APAGADO}>
+                  <tspan fontWeight={900} fill={TINTA}>{num(l.dias)}</tspan>
+                  <tspan fontWeight={600} dx={6}>{`dias · ${pct(l.fracao)}`}</tspan>
+                </text>
+              </g>
+            );
+          })}
         </>
       )}
 

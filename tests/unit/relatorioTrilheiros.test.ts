@@ -107,3 +107,32 @@ describe('giros do relatório: lançados + acompanhamento diário', () => {
     ]);
   });
 });
+
+import { montarJustificativas, ehMotivoTrilheiro, type DiaMotivo } from '@/lib/domain/motivosTrilheiro';
+
+describe('justificativas dos dias sem descarga', () => {
+  const dias: DiaMotivo[] = [
+    { data: '2026-03-01', trilheiro: 'E40', motivo: 'FAIXA_NEGADA_CCO' },
+    { data: '2026-03-02', trilheiro: 'E40', motivo: 'FAIXA_NEGADA_CCO' },
+    { data: '2026-03-02', trilheiro: 'E42', motivo: 'FAIXA_NEGADA_CCO' },
+    { data: '2026-03-03', trilheiro: 'E46', motivo: 'CHUVA' },
+    { data: '2026-03-04', trilheiro: 'E46', motivo: 'DESCARGA_REALIZADA' },
+    { data: '2027-01-01', trilheiro: 'E46', motivo: 'CHUVA' },
+  ];
+
+  it('conta só dias do período, ordena do maior motivo e divide por trilheiro', () => {
+    const j = montarJustificativas(dias, ['E40', 'E42', 'E46'], '2026-01-01', '2026-12-31');
+    expect(j.diasComDescarga).toBe(1);
+    expect(j.diasSemDescarga).toBe(4);
+    expect(j.linhas.map((l) => [l.rotulo, l.dias])).toEqual([['Via não liberada pelo CCO', 3], ['Chuva', 1]]);
+    expect(j.linhas[0].fracao).toBe(0.75);
+    expect(j.linhas[0].porTrilheiro).toEqual([{ trilheiro: 'E40', dias: 2 }, { trilheiro: 'E42', dias: 1 }, { trilheiro: 'E46', dias: 0 }]);
+    expect(j.grupos.map((g) => [g.rotulo, g.dias])).toEqual([['Liberação da via', 3], ['Clima', 1]]);
+  });
+
+  it('reconhece só os códigos da lista', () => {
+    expect(ehMotivoTrilheiro('CHUVA')).toBe(true);
+    expect(ehMotivoTrilheiro('chuva')).toBe(false);
+    expect(ehMotivoTrilheiro(null)).toBe(false);
+  });
+});
