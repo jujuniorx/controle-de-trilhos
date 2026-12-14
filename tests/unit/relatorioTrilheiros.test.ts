@@ -1,0 +1,82 @@
+import { describe, it, expect } from 'vitest';
+import { montarRelatorioTrilheiros, type GiroRelatorio } from '@/lib/domain/relatorioTrilheiros';
+
+const g = (trilheiro: string, boEm: string, partes: [string, boolean, number][]): GiroRelatorio => {
+  const n = partes.reduce((a, p) => a + p[2], 0);
+  return { trilheiro, boEm, carregados: n, descarregados: n, cargas: partes.map(([perfil, reemprego, quantidade]) => ({ perfil, reemprego, quantidade })) };
+};
+
+// Os 13 giros de 2026 do quadro de programação de carregamento.
+const GIROS: GiroRelatorio[] = [
+  g('E46', '2026-02-24', [['TR68', false, 33], ['TR60', true, 7]]),
+  g('E42', '2026-03-23', [['TR68', false, 38], ['TR60', false, 2]]),
+  g('E40', '2026-04-20', [['TR68', false, 40]]),
+  g('E42', '2026-05-15', [['TR68', false, 40]]),
+  g('E46', '2026-05-15', [['TR68', false, 40]]),
+  g('E46', '2026-06-22', [['TR68', false, 32], ['TR60', true, 7], ['TR60', false, 1]]),
+  g('E40', '2026-07-20', [['TR68', false, 18], ['TR60', false, 22]]),
+  g('E46', '2026-08-24', [['TR68', false, 40]]),
+  g('E42', '2026-09-11', [['TR68', false, 40]]),
+  g('E46', '2026-10-02', [['TR68', false, 24], ['TR60', false, 16]]),
+  g('E40', '2026-10-08', [['TR60', true, 27]]),
+  g('E40', '2026-11-05', [['TR68', false, 27], ['TR60', true, 13]]),
+  g('E42', '2026-11-25', [['TR68', false, 38], ['TR60', false, 2]]),
+];
+
+const ANO = { ano: 2026, mes: null, inicio: '2026-01-01', fim: '2026-12-14' };
+
+describe('relatório dos trilheiros', () => {
+  it('soma barras, toneladas, km e giros como no quadro', () => {
+    const m = montarRelatorioTrilheiros(GIROS, ANO);
+    expect(m.barras).toBe(507);
+    expect(m.descarregadas).toBe(507);
+    expect(m.giros).toBe(13);
+    expect(m.toneladas).toBeCloseTo(10514.4, 1);
+    expect(m.km).toBeCloseTo(158.2, 1);
+    expect(m.intervaloMedio).toBe(67);
+    expect(m.subtitulo).toBe('Giros pelo dia do B.O. · janeiro a 25/11/2026');
+  });
+
+  it('separa o que foi levado por perfil e novo/reemprego', () => {
+    const m = montarRelatorioTrilheiros(GIROS, ANO);
+    expect(m.composicao.map((c) => [c.rotulo, c.barras])).toEqual([
+      ['TR68 novo', 410],
+      ['TR60 novo', 43],
+      ['TR60 reemprego', 54],
+    ]);
+    expect(m.composicao[0].toneladas).toBeCloseTo(8698.56, 2);
+  });
+
+  it('resume cada trilheiro com giros, barras e intervalo', () => {
+    const m = montarRelatorioTrilheiros(GIROS, ANO);
+    expect(m.porTrilheiro.map((t) => [t.trilheiro, t.giros, t.barras, t.intervalo])).toEqual([
+      ['E40', 4, 147, 66],
+      ['E42', 4, 160, 82],
+      ['E46', 5, 200, 55],
+    ]);
+  });
+
+  it('põe cada giro na linha do tempo e a curva soma giro a giro', () => {
+    const m = montarRelatorioTrilheiros(GIROS, ANO);
+    const e40 = m.linhas.find((l) => l.trilheiro === 'E40')!;
+    expect(e40.itens.map((i) => i.data)).toEqual(['20/04', '20/07', '08/10', '05/11']);
+    expect(e40.itens[0].posicao).toBeGreaterThan(0.29);
+    expect(e40.itens[0].posicao).toBeLessThan(0.31);
+    expect(m.curva.at(-1)!.acumulado).toBe(507);
+  });
+
+  it('giro sem carga por perfil entra como "sem perfil" e sem peso', () => {
+    const m = montarRelatorioTrilheiros([{ trilheiro: 'E40', boEm: '2026-12-02', carregados: 40, descarregados: 12, cargas: [] }], ANO);
+    expect(m.composicao.map((c) => [c.rotulo, c.barras, c.toneladas])).toEqual([['Sem perfil', 40, null]]);
+    expect(m.toneladas).toBeNull();
+    expect(m.intervaloMedio).toBeNull();
+    expect(m.descarregadas).toBe(12);
+  });
+
+  it('período sem giros não quebra', () => {
+    const m = montarRelatorioTrilheiros([], { ano: 2026, mes: 12, inicio: '2026-12-01', fim: '2026-12-14' });
+    expect(m.barras).toBe(0);
+    expect(m.subtitulo).toBe('Giros pelo dia do B.O. · dezembro de 2026');
+    expect(m.marcas.length).toBeGreaterThan(0);
+  });
+});

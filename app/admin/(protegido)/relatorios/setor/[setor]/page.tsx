@@ -10,6 +10,9 @@ import {
   nomeSetor,
 } from '@/lib/services/relatorioSetor';
 import { GraficoSetor, formatarNumero } from '@/components/relatorios/GraficoSetor';
+import { RelatorioTrilheirosSvg } from '@/components/relatorios/RelatorioTrilheiros';
+import { montarRelatorioTrilheiros } from '@/lib/domain/relatorioTrilheiros';
+import { girosDoRelatorio } from '@/lib/services/relatorioTrilheiros';
 import { BaixarImagemSerra } from '@/components/relatorios/BaixarImagemSerra';
 import { alertasDoSetor } from '@/lib/services/alertasSetor';
 import { buscarObservacaoRelatorio } from '@/lib/services/observacaoRelatorio';
@@ -35,6 +38,8 @@ export default async function RelatorioSetorPage({
   const periodo = periodoDoRelatorio(anoPedido, mesPedido, hoje, atePedido);
   const r = await montarRelatorioSetor(setor, periodo);
   const alertas = await alertasDoSetor(r, hoje);
+  // Trilheiros têm visual próprio (linha do tempo dos giros); os outros setores usam o modelo compartilhado.
+  const trilheiros = setor === 'trilheiros' ? montarRelatorioTrilheiros(await girosDoRelatorio(periodo), periodo) : null;
   // Só a imagem dos caminhões de solda tem a faixa de observação.
   const temObservacao = setor === 'caminhoes';
   const observacao = temObservacao ? await buscarObservacaoRelatorio(setor, periodo.ano) : null;
@@ -98,7 +103,11 @@ export default async function RelatorioSetorPage({
       ) : (
         <div className="card overflow-x-auto p-0" style={{ background: '#ffffff' }}>
           <div style={{ minWidth: 720 }}>
-            <GraficoSetor r={r} id="grafico-setor" observacao={observacao} />
+            {trilheiros ? (
+              <RelatorioTrilheirosSvg m={trilheiros} id="grafico-setor" geradoEm={`${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}`} />
+            ) : (
+              <GraficoSetor r={r} id="grafico-setor" observacao={observacao} />
+            )}
           </div>
         </div>
       )}
