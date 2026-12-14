@@ -100,7 +100,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
     }
   }
   const linhasPilula = pilulas.length ? pilulas[pilulas.length - 1].linha + 1 : 0;
-  const yTabela = y2 + 50 + 210;
+  const yTabela = y2 + 50 + 230;
   const alturaLinhaT = 42;
   const yRotina = yTabela + 40 + linhasTabela.length * alturaLinhaT + 26;
   const alturaJ = !js || diasTotal === 0 ? 120 : yRotina - (y2 + 50) + 14 + linhasPilula * 40 + 22;
@@ -268,10 +268,10 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
           <text x={W - 100} y={y2 + 94} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>Total consolidado E40, E42 e E46</text>
           {(() => {
             const partes = [
-              { rotulo: 'Descarga', dias: diasDescarga, cor: AZUL, apoio: 'dias com descarga' },
-              { rotulo: 'Liberado', dias: diasLiberado, cor: '#2e9e5b', apoio: 'dias liberado pela usina' },
-              { rotulo: 'Atividades programadas', dias: diasRotina, cor: '#aeb7c3', apoio: 'dias em atividades programadas' },
-              { rotulo: 'Indisponibilidade', dias: diasProblema, cor: '#d9644a', apoio: 'dias indisponíveis' },
+              { rotulo: 'Descarga', dias: diasDescarga, cor: AZUL, apoio: 'com descarga' },
+              { rotulo: 'Liberado', dias: diasLiberado, cor: '#2e9e5b', apoio: 'liberado pela usina' },
+              { rotulo: 'Atividades programadas', dias: diasRotina, cor: '#aeb7c3', apoio: 'em atividades programadas' },
+              { rotulo: 'Indisponibilidade', dias: diasProblema, cor: '#d9644a', apoio: 'indisponível' },
             ];
             const bw = W - 200;
             let x = 100;
@@ -280,12 +280,16 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
               const el = (
                 <g key={p.rotulo}>
                   <rect x={x} y={y2 + 108} width={Math.max(0, w - 4)} height={44} rx={10} fill={p.cor} />
-                  {w > 110 && (
+                  {w > 110 ? (
                     <text x={x + 14} y={y2 + 136} fontSize={16} fontWeight={800} fill="#ffffff">{`${p.rotulo} ${pct(p.dias / diasTotal)}`}</text>
-                  )}
-                  <rect x={100 + i * 262} y={y2 + 168} width={4} height={50} rx={2} fill={p.cor} />
-                  <text x={116 + i * 262} y={y2 + 194} fontSize={30} fontWeight={900} fill={TINTA}>{num(p.dias)}</text>
-                  <text x={116 + i * 262} y={y2 + 215} fontSize={14} fontWeight={600} fill={APAGADO}>{p.apoio}</text>
+                  ) : w > 34 ? (
+                    <text x={x + (w - 4) / 2} y={y2 + 136} textAnchor="middle" fontSize={15} fontWeight={800} fill="#ffffff">{pct(p.dias / diasTotal)}</text>
+                  ) : null}
+                  {/* O número principal é a porcentagem; os dias vêm como média por trilheiro (a soma dos 3 assusta). */}
+                  <rect x={100 + i * 262} y={y2 + 168} width={4} height={68} rx={2} fill={p.cor} />
+                  <text x={116 + i * 262} y={y2 + 194} fontSize={30} fontWeight={900} fill={TINTA}>{pct(p.dias / diasTotal)}</text>
+                  <text x={116 + i * 262} y={y2 + 215} fontSize={15} fontWeight={700} fill={TINTA}>{p.apoio}</text>
+                  <text x={116 + i * 262} y={y2 + 234} fontSize={13} fontWeight={500} fill={APAGADO}>{`média de ${num(Math.round(p.dias / 3))} dias por trilheiro`}</text>
                 </g>
               );
               x += w;
