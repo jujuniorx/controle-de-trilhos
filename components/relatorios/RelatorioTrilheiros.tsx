@@ -1,5 +1,5 @@
 import type { RelatorioTrilheiros } from '@/lib/domain/relatorioTrilheiros';
-import type { Justificativas } from '@/lib/domain/motivosTrilheiro';
+import { GRUPOS_MOTIVO, type Justificativas } from '@/lib/domain/motivosTrilheiro';
 import { CSS_FONTE_INTER_RELATORIO, FAMILIA_INTER_RELATORIO } from '@/components/relatorios/fonteInterRelatorio';
 
 /**
@@ -69,42 +69,53 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
   const TOPO = 6;
   const principais = problemas.slice(0, TOPO);
   const resto = problemas.slice(TOPO);
-  const linhasTabela = [
+  const linhasRanking = [
     ...principais.map((l) => ({ rotulo: l.rotulo, cor: l.cor, valores: l.porTrilheiro.map((t) => t.dias), total: l.dias })),
     ...(resto.length
       ? [{
           rotulo: `Outros (${resto.length} ${resto.length === 1 ? 'motivo' : 'motivos'})`,
-          cor: '#8a96a6',
+          cor: '#aeb7c3',
           valores: [0, 1, 2].map((k) => resto.reduce((a, l) => a + (l.porTrilheiro[k]?.dias ?? 0), 0)),
           total: resto.reduce((a, l) => a + l.dias, 0),
         }]
       : []),
   ];
-  const maxCelula = Math.max(1, ...linhasTabela.flatMap((l) => l.valores));
+  const maxRanking = Math.max(1, ...linhasRanking.map((l) => l.total));
   const diasDescarga = js?.diasComDescarga ?? 0;
   const diasRotina = rotina.reduce((a, l) => a + l.dias, 0);
   const diasLiberado = linhasJ.filter((l) => l.grupo === 'LIBERADO').reduce((a, l) => a + l.dias, 0);
   const diasProblema = problemas.reduce((a, l) => a + l.dias, 0);
   const diasTotal = diasDescarga + diasLiberado + diasRotina + diasProblema;
-  // Pílulas da rotina, quebrando linha quando não cabem.
-  const pilulas: { texto: string; x: number; linha: number; w: number }[] = [];
+  // Grupos de causa (só os que tiram dia de descarga), do maior para o menor.
+  const gruposProblema = GRUPOS_MOTIVO
+    .filter((g) => g.codigo !== 'GIRO' && g.codigo !== 'LIBERADO')
+    .map((g) => ({ ...g, dias: problemas.filter((l) => l.grupo === g.codigo).reduce((a, l) => a + l.dias, 0) }))
+    .filter((g) => g.dias > 0)
+    .sort((a, b) => b.dias - a.dias);
+  const grupoPrincipal = gruposProblema[0];
+  // Atividades programadas: uma barra só, em tons de cinza, com legenda que quebra linha.
+  const CINZAS = ['#7d8896', '#98a2ae', '#b2bac4', '#c8ced6', '#dce1e7', '#e8ecf0'];
+  const legendaRotina: { texto: string; cor: string; x: number; linha: number }[] = [];
   {
     let px = 100;
     let linha = 0;
-    for (const l of rotina) {
-      const texto = `${l.rotulo} · ${num(l.dias)}`;
-      const w = 28 + texto.length * 7.4;
+    rotina.forEach((l, i) => {
+      const texto = `${l.rotulo} · ${num(l.dias)} dias`;
+      const w = 26 + texto.length * 7.6;
       if (px + w > W - 100) { px = 100; linha += 1; }
-      pilulas.push({ texto, x: px, linha, w });
-      px += w + 10;
-    }
+      legendaRotina.push({ texto, cor: CINZAS[Math.min(i, CINZAS.length - 1)], x: px, linha });
+      px += w + 22;
+    });
   }
-  const linhasPilula = pilulas.length ? pilulas[pilulas.length - 1].linha + 1 : 0;
+  const linhasLegenda = legendaRotina.length ? legendaRotina[legendaRotina.length - 1].linha + 1 : 0;
   const yTabela = y2 + 50 + 230;
-  const alturaLinhaT = 42;
-  const yRotina = yTabela + 40 + linhasTabela.length * alturaLinhaT + 26;
-  const alturaJ = !js || diasTotal === 0 ? 120 : yRotina - (y2 + 50) + 14 + linhasPilula * 40 + 22;
-  const COLS = [640, 790, 940];
+  const yRanking = yTabela + 112;
+  const alturaLinhaR = 44;
+  const yRotina = yRanking + linhasRanking.length * alturaLinhaR + 34;
+  const alturaJ = !js || diasTotal === 0 ? 120 : yRotina + 70 + linhasLegenda * 26 - (y2 + 50) + 12;
+  // Ranking: rótulo | barra | dias | por trilheiro | %
+  const XB = 380;
+  const WB = 400;
 
   // Resumo por trilheiro.
   const y3 = y2 + 50 + alturaJ + 40;
@@ -297,41 +308,73 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas }: { m:
             });
           })()}
 
-          {/* C: principais problemas por trilheiro */}
+          {/* C: causas em ranking, com a conclusão em cima */}
           <text x={100} y={yTabela + 22} fontSize={18} fontWeight={800} fill={TINTA}>Principais causas de indisponibilidade</text>
-          {['E40', 'E42', 'E46'].map((t, k) => (
-            <text key={t} x={COLS[k]} y={yTabela + 22} textAnchor="middle" fontSize={15} fontWeight={800} fill={APAGADO}>{t}</text>
-          ))}
-          <text x={W - 100} y={yTabela + 22} textAnchor="end" fontSize={15} fontWeight={800} fill={APAGADO}>Total</text>
-          {linhasTabela.map((l, i) => {
-            const y = yTabela + 40 + i * alturaLinhaT;
+          <text x={W - 100} y={yTabela + 22} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>{`Base: ${num(diasProblema)} dias indisponíveis`}</text>
+          {grupoPrincipal && (
+            <text x={100} y={yTabela + 52} fontSize={16} fontWeight={500} fill={APAGADO}>
+              <tspan fontWeight={800} fill={grupoPrincipal.cor}>{grupoPrincipal.rotulo}</tspan>
+              {` respondeu por ${pct(grupoPrincipal.dias / Math.max(1, diasProblema))} dos dias indisponíveis no período.`}
+            </text>
+          )}
+          {(() => {
+            let gx = 100;
+            return gruposProblema.map((g) => {
+              const texto = `${g.rotulo} ${pct(g.dias / Math.max(1, diasProblema))}`;
+              const el = (
+                <g key={g.codigo}>
+                  <rect x={gx} y={yTabela + 70} width={12} height={12} rx={3} fill={g.cor} />
+                  <text x={gx + 20} y={yTabela + 81} fontSize={14} fontWeight={700} fill={TINTA}>{texto}</text>
+                </g>
+              );
+              gx += 20 + texto.length * 8 + 28;
+              return el;
+            });
+          })()}
+          {linhasRanking.map((l, i) => {
+            const y = yRanking + i * alturaLinhaR;
+            const w = Math.max(6, (l.total / maxRanking) * WB);
+            const outros = l.rotulo.startsWith('Outros');
             return (
               <g key={l.rotulo}>
                 <line x1={100} x2={W - 100} y1={y} y2={y} stroke={LINHA} strokeWidth={1.5} />
-                <rect x={100} y={y + 15} width={12} height={12} rx={3} fill={l.cor} />
-                <text x={122} y={y + 27} fontSize={16} fontWeight={700} fill={TINTA}>{l.rotulo}</text>
-                {l.valores.map((v, k) => {
-                  const forca = v === 0 ? 0 : 0.14 + 0.8 * (v / maxCelula);
-                  return (
-                    <g key={k}>
-                      <rect x={COLS[k] - 56} y={y + 6} width={112} height={30} rx={8} fill={v === 0 ? '#f3f5f8' : l.cor} opacity={v === 0 ? 1 : forca} />
-                      <text x={COLS[k]} y={y + 27} textAnchor="middle" fontSize={16} fontWeight={800} fill={forca > 0.55 ? '#ffffff' : v === 0 ? '#b5bdc8' : TINTA}>{v === 0 ? '—' : num(v)}</text>
-                    </g>
-                  );
-                })}
-                <text x={W - 100} y={y + 27} textAnchor="end" fontSize={18} fontWeight={900} fill={TINTA}>{num(l.total)}</text>
+                <text x={100} y={y + 28} fontSize={16} fontWeight={700} fill={outros ? APAGADO : TINTA}>{l.rotulo}</text>
+                <rect x={XB} y={y + 12} width={WB} height={20} rx={6} fill="#f1f4f7" />
+                <rect x={XB} y={y + 12} width={w} height={20} rx={6} fill={l.cor} />
+                <text x={XB + WB + 16} y={y + 28} fontSize={16} fontWeight={800} fill={TINTA}>{`${num(l.total)} dias`}</text>
+                <text x={900} y={y + 28} fontSize={13} fontWeight={600} fill={APAGADO}>
+                  {['E40', 'E42', 'E46'].map((t, k) => `${t} ${num(l.valores[k] ?? 0)}`).join('  ·  ')}
+                </text>
+                <text x={W - 100} y={y + 29} textAnchor="end" fontSize={18} fontWeight={900} fill={TINTA}>{pct(l.total / Math.max(1, diasProblema))}</text>
               </g>
             );
           })}
+          <line x1={100} x2={W - 100} y1={yRanking + linhasRanking.length * alturaLinhaR} y2={yRanking + linhasRanking.length * alturaLinhaR} stroke={LINHA} strokeWidth={1.5} />
 
-          {/* B: rotina do giro, só como contexto */}
-          <text x={100} y={yRotina} fontSize={15} fontWeight={800} fill={APAGADO}>
-            Atividades programadas do giro
-          </text>
-          {pilulas.map((p) => (
-            <g key={p.texto}>
-              <rect x={p.x} y={yRotina + 14 + p.linha * 40} width={p.w} height={30} rx={15} fill="#eef1f5" />
-              <text x={p.x + 14} y={yRotina + 34 + p.linha * 40} fontSize={14} fontWeight={700} fill={APAGADO}>{p.texto}</text>
+          {/* B: rotina do giro, uma barra só, como contexto */}
+          <text x={100} y={yRotina} fontSize={16} fontWeight={800} fill={TINTA}>Atividades programadas do giro</text>
+          <text x={W - 100} y={yRotina} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>{`${num(diasRotina)} dias · não contam como indisponibilidade`}</text>
+          {(() => {
+            let bx = 100;
+            const larg = W - 200;
+            return rotina.map((l, i) => {
+              const w = (l.dias / Math.max(1, diasRotina)) * larg;
+              const el = (
+                <g key={l.codigo}>
+                  <rect x={bx} y={yRotina + 16} width={Math.max(0, w - 3)} height={26} rx={6} fill={CINZAS[Math.min(i, CINZAS.length - 1)]} />
+                  {w > 44 && (
+                    <text x={bx + (w - 3) / 2} y={yRotina + 34} textAnchor="middle" fontSize={13} fontWeight={800} fill={i < 2 ? '#ffffff' : TINTA}>{pct(l.dias / Math.max(1, diasRotina))}</text>
+                  )}
+                </g>
+              );
+              bx += w;
+              return el;
+            });
+          })()}
+          {legendaRotina.map((g) => (
+            <g key={g.texto}>
+              <rect x={g.x} y={yRotina + 58 + g.linha * 26} width={12} height={12} rx={3} fill={g.cor} />
+              <text x={g.x + 20} y={yRotina + 69 + g.linha * 26} fontSize={14} fontWeight={600} fill={APAGADO}>{g.texto}</text>
             </g>
           ))}
         </>
