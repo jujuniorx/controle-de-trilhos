@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useMemo, useState } from 'react';
 import { IconeCheck, IconeLocal } from '@/components/icones/Icones';
 import { SeletorObservacao } from '@/components/usina/CampoObservacaoPadrao';
+import { MotivoDoDia } from '@/components/usina/MotivoDoDia';
 import { ajustarCiclo, situacaoTrilheiro } from '@/lib/domain/cicloTrilheiro';
 import type { PainelTrilheiro } from '@/lib/services/usina';
 
@@ -163,6 +164,15 @@ function Cartao({ t, data, acao }: { t: PainelTrilheiro; data: string; acao: (e:
         <span>Observação do dia</span>
         <SeletorObservacao setor="trilheiro" valor={t.observacao ?? ''} aoMudar={(v) => { setObs(v); setSujo(true); }} rotulo={`Observação ${t.trilheiro}`} largura="w-full" />
       </div>
+
+      <MotivoDoDia
+        trilheiro={t.trilheiro}
+        data={data}
+        observacao={obs}
+        barrasDoDia={(() => { const n = num(barras[data] ?? ''); return n !== null && !Number.isNaN(n) ? n : null; })()}
+        inicial={{ motivo: t.motivo, fatores: t.fatores, auto: t.motivoAuto }}
+        aoMudar={() => setSujo(true)}
+      />
 
       <div className="lan-acoes">
         <button type="submit" className="btn btn-primary h-11" disabled={pendente || passou}>

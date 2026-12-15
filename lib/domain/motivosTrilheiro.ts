@@ -16,7 +16,10 @@ export type GrupoMotivo = (typeof GRUPOS_MOTIVO)[number]['codigo'];
 export const MOTIVOS_TRILHEIRO = [
   { codigo: 'DESCARGA_REALIZADA', rotulo: 'Descarga realizada', grupo: null },
   { codigo: 'FAIXA_NEGADA_CCO', rotulo: 'Faixa não concedida pelo CCO', grupo: 'CIRCULACAO' },
-  { codigo: 'SEM_PROGRAMACAO', rotulo: 'Sem descarga programada', grupo: 'CIRCULACAO' },
+  { codigo: 'SEM_PROGRAMACAO', rotulo: 'Sem intervalo do PCM', grupo: 'CIRCULACAO' },
+  { codigo: 'MANUTENCAO_VIA', rotulo: 'Manutenção ou ocorrência na via', grupo: 'CIRCULACAO' },
+  { codigo: 'LOCAL_DESCARGA', rotulo: 'Local de descarga inadequado', grupo: 'CIRCULACAO' },
+  { codigo: 'AGUARDANDO_MRS', rotulo: 'Aguardando a MRS', grupo: 'CIRCULACAO' },
   { codigo: 'SEM_EQUIPE_VIA', rotulo: 'Equipe de via indisponível', grupo: 'EQUIPE' },
   { codigo: 'SEM_MAQUINISTA', rotulo: 'Falta de maquinista', grupo: 'EQUIPE' },
   { codigo: 'EQUIPE_TREINAMENTO', rotulo: 'Equipe em treinamento', grupo: 'EQUIPE' },
@@ -26,7 +29,9 @@ export const MOTIVOS_TRILHEIRO = [
   { codigo: 'AGUARDANDO_MECANICA', rotulo: 'Aguardando a mecânica', grupo: 'MATERIAL' },
   { codigo: 'EOT_INDISPONIVEL', rotulo: 'Sem EOT (equipamento de cauda)', grupo: 'MATERIAL' },
   { codigo: 'VANDALISMO', rotulo: 'Vandalismo ou furto', grupo: 'MATERIAL' },
+  { codigo: 'COMPOSICAO_NAO_FORMADA', rotulo: 'Composição não formada', grupo: 'MATERIAL' },
   { codigo: 'CHUVA', rotulo: 'Chuva', grupo: 'CLIMA' },
+  { codigo: 'SEM_INTERVALO_FIM_SEMANA', rotulo: 'Fim de semana ou feriado sem intervalo', grupo: 'GIRO' },
   { codigo: 'FOLGA_EQUIPE', rotulo: 'Folga programada da equipe', grupo: 'GIRO' },
   { codigo: 'DESLOCAMENTO_TRILHEIRO', rotulo: 'Trilheiro em deslocamento', grupo: 'GIRO' },
   { codigo: 'DESLOCAMENTO_EQUIPE', rotulo: 'Equipe em deslocamento', grupo: 'GIRO' },
@@ -44,6 +49,8 @@ export interface DiaMotivo {
   data: string;
   trilheiro: string;
   motivo: MotivoTrilheiro;
+  /** Outros fatores que pesaram no dia além do motivo principal (ex.: chuva num dia de descarga atrasada). */
+  fatores?: readonly MotivoTrilheiro[];
 }
 
 export interface LinhaJustificativa {
@@ -61,6 +68,8 @@ export interface Justificativas {
   diasSemDescarga: number;
   linhas: LinhaJustificativa[];
   grupos: { codigo: GrupoMotivo; rotulo: string; cor: string; dias: number; fracao: number }[];
+  /** Dias em que o fator pesou sem ser o motivo principal (não entram no ranking, só são citados). */
+  agravantes: { codigo: MotivoTrilheiro; rotulo: string; dias: number }[];
 }
 
 /** Dias sem descarga por justificativa, do maior para o menor, com a divisão por trilheiro. */
@@ -89,5 +98,9 @@ export function montarJustificativas(dias: DiaMotivo[], trilheiros: readonly str
     const n = linhas.filter((l) => l.grupo === g.codigo).reduce((a, l) => a + l.dias, 0);
     return { codigo: g.codigo, rotulo: g.rotulo, cor: g.cor, dias: n, fracao: total ? n / total : 0 };
   }).filter((g) => g.dias > 0);
-  return { diasComDescarga, diasSemDescarga: total, linhas, grupos };
+  const agravantes = MOTIVOS_TRILHEIRO.filter((m) => m.grupo !== null)
+    .map((m) => ({ codigo: m.codigo as MotivoTrilheiro, rotulo: m.rotulo, dias: doPeriodo.filter((d) => d.motivo !== m.codigo && d.fatores?.includes(m.codigo)).length }))
+    .filter((a) => a.dias > 0)
+    .sort((a, b) => b.dias - a.dias);
+  return { diasComDescarga, diasSemDescarga: total, linhas, grupos, agravantes };
 }

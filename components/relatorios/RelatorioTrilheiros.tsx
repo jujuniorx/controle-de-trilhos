@@ -139,7 +139,11 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
     }
     if (atual && atual !== 'Inclui:') detalheResto.push(atual);
   }
-  const extraResto = detalheResto.length ? detalheResto.length * 20 + 12 : 0;
+  // Fatores que pesaram em dias com outro motivo principal (ex.: chuva num dia de descarga atrasada).
+  const notasAgravante = (js?.agravantes ?? []).slice(0, 2).map((a) =>
+    `${a.rotulo} também pesou em outros ${num(a.dias)} ${a.dias === 1 ? 'dia' : 'dias'}, nos quais o motivo principal foi outro.`);
+  const linhasNota = [...detalheResto, ...notasAgravante];
+  const extraResto = linhasNota.length ? linhasNota.length * 20 + 12 : 0;
   const yFimRanking = yRanking + linhasRanking.length * alturaLinhaR + extraResto;
   const yRotina = yFimRanking + 34;
   const colsRotina = rotina.length > 5 ? 3 : Math.max(1, rotina.length);
@@ -284,20 +288,6 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
 
       {/* Linha do tempo */}
       <Secao y={y0} titulo="Cronograma de giros" />
-      {m.girosComPartida > 0 && (
-        <text
-          x={W - 60 - m.composicao.slice(0, 4).reduce((a, t) => a + 40 + t.rotulo.length * 9, 0) - 14}
-          y={y0 + 12}
-          textAnchor="end"
-          fontSize={16}
-          fontWeight={600}
-          fill={APAGADO}
-        >
-          {'B.O. '}
-          <tspan fontWeight={800} fill="#2e9e5b">→ saída</tspan>
-          <tspan fill={LINHA} dx={10}>|</tspan>
-        </text>
-      )}
       {m.composicao.slice(0, 4).map((c, i, todos) => {
         const larg = todos.slice(0, i).reduce((a, t) => a + 40 + t.rotulo.length * 9, 0);
         const x = W - 60 - todos.reduce((a, t) => a + 40 + t.rotulo.length * 9, 0) + larg;
@@ -327,23 +317,23 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
             <line x1={tx0} x2={tx1} y1={cy} y2={cy} stroke="#c9d3df" strokeWidth={3} strokeDasharray="2 8" strokeLinecap="round" />
             {l.itens.map((it, k) => {
               const x = X(it.posicao);
-              const bxi = x - 30;
+              const bxi = x - 33;
               const temSaida = it.partida !== null;
               const byi = temSaida ? cy - 44 : cy - 36;
               let sx = bxi + 8;
               return (
                 <g key={k}>
-                  <rect x={bxi} y={byi} width={60} height={temSaida ? 88 : 72} rx={12} fill="#ffffff" filter="url(#tr-sombra2)" />
+                  <rect x={bxi} y={byi} width={66} height={temSaida ? 88 : 72} rx={12} fill="#ffffff" filter="url(#tr-sombra2)" />
                   {it.partes.map((pt, j) => {
-                    const w = 44 * pt.fracao;
+                    const w = 50 * pt.fracao;
                     const el = <rect key={j} x={sx} y={byi + 8} width={w} height={8} fill={pt.cor} />;
                     sx += w;
                     return el;
                   })}
                   <text x={x} y={byi + 46} textAnchor="middle" fontSize={26} fontWeight={900} fill={TINTA}>{it.barras}</text>
-                  <text x={x} y={byi + 64} textAnchor="middle" fontSize={12} fontWeight={600} fill={APAGADO}>{it.data}</text>
+                  <text x={x} y={byi + 64} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={APAGADO}>{`B.O. ${it.data}`}</text>
                   {temSaida && (
-                    <text x={x} y={byi + 80} textAnchor="middle" fontSize={11} fontWeight={800} fill="#2e9e5b">{`→ ${it.partida}`}</text>
+                    <text x={x} y={byi + 80} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#2e9e5b">{`Saída ${it.partida}`}</text>
                   )}
                 </g>
               );
@@ -476,8 +466,8 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
               </g>
             );
           })}
-          {detalheResto.map((t, k) => (
-            <text key={k} x={100} y={yRanking + linhasRanking.length * alturaLinhaR + 10 + k * 20} fontSize={13} fontWeight={500} fill={APAGADO}>{t}</text>
+          {linhasNota.map((t, k) => (
+            <text key={k} x={100} y={yRanking + linhasRanking.length * alturaLinhaR + 10 + k * 20} fontSize={13} fontWeight={500} fill={APAGADO} fontStyle={k >= detalheResto.length ? 'italic' : undefined}>{t}</text>
           ))}
           <line x1={100} x2={W - 100} y1={yFimRanking} y2={yFimRanking} stroke={LINHA} strokeWidth={1.5} />
 

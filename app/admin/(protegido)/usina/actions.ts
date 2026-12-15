@@ -1,5 +1,7 @@
 'use server';
 
+import { ehMotivoTrilheiro } from '@/lib/domain/motivosTrilheiro';
+
 import { CARGAS_GIRO, TRILHEIROS_GIRO, salvarCargaGiro, type TrilheiroGiroCod } from '@/lib/services/relatorioTrilheiros';
 
 import { revalidatePath } from 'next/cache';
@@ -507,7 +509,16 @@ export async function salvarTrilheiroDoDiaAction(_: ResultadoUsina | undefined, 
     if (n === 'invalido') return { ok: false, erro: 'Use só números inteiros nas barras.' };
     descargas[dia] = n;
   }
+  // Motivo do dia: código da lista; fatores separados por vírgula; "auto" = identificado pela observação.
+  const motivoTxt = String(formData.get('motivo') ?? '').trim();
+  if (motivoTxt && !ehMotivoTrilheiro(motivoTxt)) return { ok: false, erro: 'Motivo do dia inválido.' };
+  const fatores = String(formData.get('fatores') ?? '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter((x) => x && x !== motivoTxt);
+  if (fatores.some((x) => !ehMotivoTrilheiro(x))) return { ok: false, erro: 'Fator do dia inválido.' };
   const r = await salvarTrilheiroDoDia(trilheiro, data, {
+    motivo: { motivo: motivoTxt || null, fatores: [...new Set(fatores)], auto: motivoTxt ? formData.get('motivoAuto') === '1' : null },
     chegada: datas.chegada,
     bo: datas.bo,
     partida: datas.partida,

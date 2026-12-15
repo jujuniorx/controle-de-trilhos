@@ -668,6 +668,24 @@ model TrilheiroDia {
   @@unique([data, trilheiro])
 }
 
+// Motivo de cada dia do trilheiro (código de MOTIVOS_TRILHEIRO), à parte de TrilheiroDia: guardar o motivo de um dia
+// não pode virar "o lançamento mais recente" do ciclo. fonte: LANCAMENTO (cartão), GRUPO (equipe), INFORMATIVO (Rumo),
+// PLANILHA. auto = identificado pela observação (false = escolhido por quem lançou ou conciliado).
+model TrilheiroMotivoDia {
+  id           String       @id @default(cuid())
+  data         DateTime     @db.Date
+  trilheiro    TrilheiroCod
+  motivo       String
+  fatores      String[]     @default([])
+  auto         Boolean      @default(false)
+  fonte        String       @default("LANCAMENTO")
+  evidencia    String?
+  atualizadoEm DateTime     @updatedAt
+
+  @@unique([data, trilheiro])
+  @@index([data])
+}
+
 // Trilheiro: manutenções registradas (data, tipo e detalhamento).
 model TrilheiroManutencao {
   id           String       @id @default(cuid())

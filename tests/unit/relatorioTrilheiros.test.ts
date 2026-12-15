@@ -130,6 +130,19 @@ describe('justificativas dos dias sem descarga', () => {
     expect(j.grupos.map((g) => [g.rotulo, g.dias])).toEqual([['Liberação da via', 3], ['Condições climáticas', 1]]);
   });
 
+  it('conta à parte os dias em que um fator pesou sem ser o motivo principal', () => {
+    const comFator: DiaMotivo[] = [
+      ...dias,
+      { data: '2026-03-05', trilheiro: 'E46', motivo: 'DESCARGA_REALIZADA', fatores: ['CHUVA'] },
+      { data: '2026-03-06', trilheiro: 'E46', motivo: 'SEM_MAQUINISTA', fatores: ['CHUVA'] },
+      { data: '2026-03-07', trilheiro: 'E46', motivo: 'CHUVA', fatores: ['CHUVA'] },
+      { data: '2027-01-02', trilheiro: 'E46', motivo: 'SEM_MAQUINISTA', fatores: ['CHUVA'] },
+    ];
+    const j = montarJustificativas(comFator, ['E40', 'E42', 'E46'], '2026-01-01', '2026-12-31');
+    expect(j.linhas.find((l) => l.codigo === 'CHUVA')?.dias).toBe(2);
+    expect(j.agravantes).toEqual([{ codigo: 'CHUVA', rotulo: 'Chuva', dias: 2 }]);
+  });
+
   it('reconhece só os códigos da lista', () => {
     expect(ehMotivoTrilheiro('CHUVA')).toBe(true);
     expect(ehMotivoTrilheiro('chuva')).toBe(false);

@@ -1,5 +1,6 @@
 // Relatório da usina — leitura e gravação dos lançamentos. Datas sempre como 'AAAA-MM-DD'.
 import { acumularDescargas, ajustarCiclo, descargasDoDia, situacaoTrilheiro, type Situacao } from '@/lib/domain/cicloTrilheiro';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { intervaloDoPeriodo, inicioDaSemana, type Periodo, type Faixa } from '@/lib/usina/periodo';
 import { somarDias, diasUteisNaUsina, conjuntoFeriados } from '@/lib/usina/diasUteis';
@@ -593,6 +594,10 @@ export interface PainelTrilheiro {
   descargas: { data: string; barras: number }[];
   /** Observação lançada no próprio dia. */
   observacao: string | null;
+  /** Motivo do dia já gravado (código), outros fatores e se veio da observação. */
+  motivo: string | null;
+  fatores: string[];
+  motivoAuto: boolean | null;
 }
 
 /** Situação de cada trilheiro no dia: o lançamento mais recente diz o ciclo; as barras são as do mesmo giro (mesmo B.O.). */
@@ -601,7 +606,7 @@ export async function painelTrilheiros(data: string): Promise<PainelTrilheiro[]>
     TRILHEIROS.map(async (t) => {
       const atual = await prisma.trilheiroDia.findFirst({ where: { trilheiro: t, data: { lte: dataBanco(data) } }, orderBy: { data: 'desc' } });
       const bo = iso(atual?.boEm);
-      const [doGiro, doDia] = await Promise.all([
+      const [doGiro, doDia, motivoDia] = await Promise.all([
         atual?.boEm
           ? prisma.trilheiroDia.findMany({
               where: { trilheiro: t, boEm: atual.boEm, data: { lte: dataBanco(data) }, descarregadas: { not: null } },
@@ -610,6 +615,7 @@ export async function painelTrilheiros(data: string): Promise<PainelTrilheiro[]>
             })
           : Promise.resolve([] as { data: Date; descarregadas: number | null }[]),
         prisma.trilheiroDia.findUnique({ where: { data_trilheiro: { data: dataBanco(data), trilheiro: t } }, select: { observacao: true } }),
+        prisma.trilheiroMotivoDia.findUnique({ where: { data_trilheiro: { data: dataBanco(data), trilheiro: t } }, select: { motivo: true, fatores: true, auto: true } }),
       ]);
       const acumulados = doGiro.map((x) => x.descarregadas as number);
       const descarregadas = acumulados.length ? acumulados[acumulados.length - 1] : 0;
@@ -628,6 +634,9 @@ export async function painelTrilheiros(data: string): Promise<PainelTrilheiro[]>
         situacao: situacaoTrilheiro({ ...c, carregado, descarregadas }),
         descargas,
         observacao: doDia?.observacao ?? null,
+        motivo: motivoDia?.motivo ?? null,
+        fatores: motivoDia?.fatores ?? [],
+        motivoAuto: motivoDia ? motivoDia.auto : null,
       };
     }),
   );
@@ -671,7 +680,7 @@ export async function lancarDescargaDoDia(trilheiro: (typeof TRILHEIROS)[number]
 export async function salvarTrilheiroDoDia(
   trilheiro: (typeof TRILHEIROS)[number],
   data: string,
-  v: { chegada: string | null; bo: string | null; partida: string | null; local: string | null; carregado: number | null; observacao: string | null; descargas: Record<string, number | null> },
+  v: { chegada: string | null; bo: string | null; partida: string | null; local: string | null; carregado: number | null; observacao: string | null; descargas: Record<string, number | null>; motivo?: { motivo: string | null; fatores: string[]; auto: boolean | null } },
 ): Promise<{ ok: true } | { ok: false; erro: string }> {
   const ciclo = ajustarCiclo({ chegada: v.chegada, bo: v.bo, partida: v.partida });
   const carregado = v.carregado ?? BARRAS_POR_TRILHEIRO;
@@ -695,7 +704,7 @@ export async function salvarTrilheiroDoDia(
   if (!r.ok) return { ok: false, erro: `${trilheiro}: passou das ${carregado} barras carregadas (em ${datas[r.dia].split('-').reverse().join('/')} só faltavam ${r.faltavam}).` };
   const acumuladoEm = new Map(datas.map((d, k) => [d, r.acumulados[k]]));
 
-  const ops = [
+  const ops: Prisma.PrismaPromise<unknown>[] = [
     prisma.trilheiroDia.upsert({
       where: { data_trilheiro: { data: dataBanco(data), trilheiro } },
       update: {
@@ -729,6 +738,14 @@ export async function salvarTrilheiroDoDia(
         }),
       ),
   ];
+  // Motivo do dia, na tabela própria: vazio apaga o que havia.
+  if (v.motivo) {
+    const chave = { data_trilheiro: { data: dataBanco(data), trilheiro } };
+    if (v.motivo.motivo) {
+      const campos = { motivo: v.motivo.motivo, fatores: v.motivo.fatores, auto: !!v.motivo.auto, fonte: 'LANCAMENTO', evidencia: v.observacao };
+      ops.push(prisma.trilheiroMotivoDia.upsert({ where: chave, update: campos, create: { data: dataBanco(data), trilheiro, ...campos } }));
+    } else ops.push(prisma.trilheiroMotivoDia.deleteMany({ where: { data: dataBanco(data), trilheiro } }));
+  }
   await prisma.$transaction(ops);
   return { ok: true };
 }
