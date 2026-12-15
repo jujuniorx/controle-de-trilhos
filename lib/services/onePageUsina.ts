@@ -533,6 +533,12 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
         where: { trilheiro: t, data: { lte: dataRel }, descarregadas: { not: null } },
         orderBy: { data: 'desc' },
       });
+      // Lançamento mais recente até a data (com ou sem barras): é ele que diz o B.O. e a partida que valem agora.
+      // Se o B.O. foi apagado (giro encerrado), o trilheiro fica sem giro, mesmo que o último dia com barras tenha um B.O.
+      const atual = await prisma.trilheiroDia.findFirst({
+        where: { trilheiro: t, data: { lte: dataRel } },
+        orderBy: { data: 'desc' },
+      });
       // Local: o último dia com local preenchido até a data (independe de ter barras lançadas no dia).
       const comLocal = await prisma.trilheiroDia.findFirst({
         where: { trilheiro: t, data: { lte: dataRel }, local: { not: null } },
@@ -566,7 +572,27 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
             orderBy: { data: 'desc' },
           })
         : null;
-      if (!r) {
+      const mesmoGiro = (a: { boEm: Date | null } | null, b: { boEm: Date | null } | null) => (a?.boEm?.getTime() ?? null) === (b?.boEm?.getTime() ?? null);
+      // Sem lançamento nenhum, ou o lançamento atual sem B.O. (giro encerrado): sem giro em andamento.
+      if (!r || !atual?.boEm || !mesmoGiro(r, atual)) {
+        // Giro novo (B.O. lançado) que ainda não tem barras descarregadas: mostra o giro com zero.
+        if (atual?.boEm) {
+          const boNovo = iso(atual.boEm) as string;
+          const partidaNova = atual.partidaEm ? (iso(atual.partidaEm) as string) : null;
+          return {
+            trilheiro: t,
+            giroDias: Math.round((diaMs(data) - diaMs(boNovo)) / 86400000),
+            bo: boNovo,
+            partida: partidaNova,
+            diasDesdePartida: partidaNova ? Math.round((diaMs(data) - diaMs(partidaNova)) / 86400000) : null,
+            local: comLocal?.local || null,
+            observacao: varios ? obsFaixa : doDia?.observacao ?? null,
+            total: atual.total ?? BARRAS_POR_TRILHEIRO,
+            descarregadas: 0,
+            descarregadasDia: 0,
+            status: 'Em execução',
+          };
+        }
         return {
           trilheiro: t,
           giroDias: null,
@@ -583,7 +609,9 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
       }
       const bo = r.boEm ? r.boEm.toISOString().slice(0, 10) : null;
       const giroDias = bo ? Math.round((diaMs(data) - diaMs(bo)) / 86400000) : null;
-      const partida = r.partidaEm ? r.partidaEm.toISOString().slice(0, 10) : null;
+      // A partida vale a do lançamento mais recente do mesmo giro (pode ter sido corrigida depois das barras).
+      const partidaEm = atual?.partidaEm ?? r.partidaEm;
+      const partida = partidaEm ? partidaEm.toISOString().slice(0, 10) : null;
       const diasDesdePartida = partida ? Math.round((diaMs(data) - diaMs(partida)) / 86400000) : null;
       const descarregadas = r.descarregadas ?? 0;
       const baseDoGiro = anterior && anterior.boEm?.getTime() === r.boEm?.getTime() ? anterior.descarregadas ?? 0 : 0;
