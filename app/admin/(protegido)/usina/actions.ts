@@ -258,6 +258,7 @@ export async function salvarCaminhoesSemanaAction(_: ResultadoUsina | undefined,
       if (producaoDiaria === 'invalido' || perdaDiaria === 'invalido') return { ok: false, erro: 'Use só números inteiros no caminhão.' };
       await salvarCaminhao(d.data, c, {
         local: texto(formData.get(`local_${c}_${d.data}`), 120),
+        sub: texto(formData.get(`sub_${c}_${d.data}`), 20),
         producaoDiaria,
         perdaDiaria,
         inicioMacro1: texto(formData.get(`inicio_${c}_${d.data}`), 10),

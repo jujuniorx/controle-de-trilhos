@@ -328,6 +328,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                         <th className="py-2 text-right">Produção</th>
                         <th className="py-2 text-right">Solda reprovada</th>
                         <th className="py-2">Local</th>
+                        <th className="py-2">Sub</th>
                         <th className="py-2">Início (macro 1)</th>
                         <th className="py-2">Término (macro 9)</th>
                         <th className="py-2">Observação</th>
@@ -345,6 +346,9 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                           </td>
                           <td className="py-2">
                             <input name={`local_${c}_${d.data}`} defaultValue={d.caminhoes[c].local ?? ''} className="h-11 w-36" aria-label={`Local ${c} ${br(d.data)}`} />
+                          </td>
+                          <td className="py-2">
+                            <input name={`sub_${c}_${d.data}`} inputMode="numeric" maxLength={20} defaultValue={d.caminhoes[c].sub ?? ''} className="h-11 w-24" placeholder="170" aria-label={`Sub ${c} ${br(d.data)}`} />
                           </td>
                           <td className="py-2">
                             <input inputMode="numeric" maxLength={5} name={`inicio_${c}_${d.data}`} defaultValue={d.caminhoes[c].inicioMacro1 ?? ''} className="h-11 w-24" placeholder="07:00" aria-label={`Início ${c} ${br(d.data)}`} />

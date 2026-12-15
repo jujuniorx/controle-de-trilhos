@@ -685,6 +685,8 @@ model CaminhaoSoldaDia {
   data            DateTime      @db.Date
   caminhao        CaminhaoSolda
   local           String?
+  // Sub (subdivisão da via) onde o caminhão trabalhou, ex.: "170" em "ZRX · Sub 170".
+  sub             String?
   producaoDiaria  Int?
   inicioMacro1    String?
   terminoMacro9   String?

@@ -10,6 +10,7 @@ import {
   rotuloComposicao,
   ROTULO_TLS,
 } from '@/lib/services/usina';
+import { localComSub } from '@/lib/domain/caminhaoSolda';
 import { seriesDaSemana } from '@/lib/services/usinaGraficos';
 import { prisma } from '@/lib/db';
 import { intervaloDoPeriodo, rotuloDoDia, desdeValido, diasDaFaixa, linhasPorDia, rotuloFaixaCurta, separarObservacoes, localValido, motivoDoDia, type EntradaObservacao } from '@/lib/usina/periodo';
@@ -156,11 +157,13 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
   const registrosCaminhao = await prisma.caminhaoSoldaDia.findMany({
     where: { data: { lte: new Date(`${data}T00:00:00Z`) } },
     orderBy: { data: 'asc' },
-    select: { data: true, caminhao: true, local: true, observacao: true, inicioMacro1: true, terminoMacro9: true },
+    select: { data: true, caminhao: true, local: true, sub: true, observacao: true, inicioMacro1: true, terminoMacro9: true },
   });
   const infoCaminhao = (cw: string) => {
     const doCaminhao = registrosCaminhao.filter((r) => r.caminhao === cw);
-    const comLocal = doCaminhao.filter((r) => r.local).slice(-1)[0];
+    const comLocalReg = doCaminhao.filter((r) => r.local).slice(-1)[0];
+    // O sub vai junto do local: "ZRX · Sub 170".
+    const comLocal = comLocalReg ? { local: localComSub(comLocalReg.local, comLocalReg.sub) } : undefined;
     if (varios) {
       // Vários dias: a observação de cada dia, com o dia na frente.
       const linhas = linhasPorDia(
