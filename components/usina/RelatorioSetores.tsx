@@ -385,14 +385,29 @@ export function TrilheirosBloco({ t }: { t: TrilheirosRelatorio }) {
               {t.equipes.map((e, i) => (
                 <tr key={e.trilheiro} className={`align-top ${i % 2 === 1 ? 'bg-slate-50' : ''}`}>
                   <td className="py-2.5 pl-2 font-bold text-slate-900">{e.trilheiro}</td>
-                  <td className="py-2.5 text-center tabular-nums">{brData(e.bo)}</td>
+                  <td className="py-2.5 text-center tabular-nums">
+                    {!e.bo && e.chegada ? (
+                      <span className="text-[12px] font-semibold leading-tight text-amber-700">Na usina desde {brData(e.chegada).slice(0, 5)}</span>
+                    ) : (
+                      brData(e.bo)
+                    )}
+                  </td>
                   <td className="py-2.5 text-center font-semibold tabular-nums">{e.giroDias ?? '—'}</td>
                   <td className="py-2.5 text-center tabular-nums">{brData(e.partida)}</td>
                   <td className="py-2.5 text-center font-semibold tabular-nums">{e.diasDesdePartida ?? '—'}</td>
                   <td className="py-2.5 text-center">
                     {e.local ? <span className="inline-block rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">{e.local}</span> : '—'}
                   </td>
-                  <td className="py-2.5 text-center font-bold tabular-nums">{e.descarregadas} / {e.total}</td>
+                  <td className="py-2.5 text-center tabular-nums">
+                    {e.bo ? (
+                      <>
+                        <span className="font-bold">{e.descarregadas} / {e.total}</span>
+                        <span className="block text-[11px] text-slate-500">{e.faltam === 0 ? 'concluído' : `faltam ${e.faltam ?? e.total - e.descarregadas}`}</span>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
                   <td className="py-2.5 pr-2 text-[12px] leading-snug text-slate-600">{e.observacao ?? ''}</td>
                 </tr>
               ))}

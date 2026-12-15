@@ -1175,3 +1175,26 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .local-revisar-acoes form:first-child { flex-wrap: nowrap; }
 .local-revisar-acoes select { min-width: 220px; }
 .local-varios-rotulo { font-size: .85rem; font-weight: 600; color: var(--t2); margin: 0; }
+
+/* Painel dos trilheiros (Usina): um cartão por trilheiro com as etapas do ciclo e as barras que faltam. */
+.trp-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.trp-cartao { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.trp-topo { display: flex; align-items: center; justify-content: space-between; }
+.trp-nome { font-size: 1.05rem; font-weight: 700; }
+.trp-local { display: inline-flex; align-items: center; gap: 4px; font-size: .8rem; color: var(--ink-muted); }
+.trp-etapas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; list-style: none; margin: 0; padding: 0; }
+.trp-etapa { text-align: center; font-size: .72rem; line-height: 1.25; padding: 5px 2px; border-radius: 6px; background: var(--surface-2); color: var(--ink-muted); }
+.trp-etapa.feita { background: var(--ok-bg); color: var(--ok); font-weight: 600; }
+.trp-etapa.atual { background: var(--primary-light); color: var(--ink); font-weight: 700; outline: 1.5px solid var(--primary); }
+.trp-etapa-data { display: block; font-variant-numeric: tabular-nums; font-weight: 500; }
+.trp-texto { margin: 0; font-size: .875rem; color: var(--ink-muted); }
+.trp-texto strong { color: var(--ink); }
+.trp-faltam { display: flex; align-items: baseline; gap: 6px; }
+.trp-numero { font-size: 2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.trp-rotulo { font-size: .85rem; color: var(--ink-muted); }
+.trp-barras { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; }
+.trp-barras span { height: 9px; border-radius: 2px; background: var(--surface-3); }
+.trp-barras span.cheia { background: var(--primary); }
+.trp-detalhe { margin: 0; font-size: .78rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.trp-concluido { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; font-weight: 600; color: var(--ok); }
+.trp-lancar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

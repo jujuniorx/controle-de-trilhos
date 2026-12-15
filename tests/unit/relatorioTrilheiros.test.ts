@@ -90,7 +90,7 @@ describe('giros do relatório: lançados + acompanhamento diário', () => {
       { trilheiro: 'E46', boEm: '2026-12-10', total: 40, descarregadas: 31 },
       { trilheiro: 'E46', boEm: '2026-12-10', total: null, descarregadas: null },
     ]);
-    expect(m).toEqual([{ id: null, trilheiro: 'E46', boEm: '2026-12-10', carregados: 40, descarregados: 31, partidaEm: null }]);
+    expect(m).toEqual([{ id: null, trilheiro: 'E46', boEm: '2026-12-10', carregados: 40, descarregados: 31, partidaEm: null, chegadaEm: null }]);
   });
 
   it('o giro lançado vale sobre o diário do mesmo B.O.', () => {
@@ -179,5 +179,22 @@ describe('partida depois do B.O.', () => {
     );
     expect(r.esperaMedia).toBeNull();
     expect(r.maiorEspera).toBeNull();
+  });
+});
+
+describe('chegada na usina e tempo de carregamento', () => {
+  it('média da chegada até o B.O., só dos giros com chegada lançada', () => {
+    const giros: GiroRelatorio[] = [
+      { trilheiro: 'E46', boEm: '2026-12-14', carregados: 40, descarregados: 0, cargas: [], chegadaEm: '2026-12-10' },
+      { trilheiro: 'E42', boEm: '2026-11-25', carregados: 40, descarregados: 40, cargas: [], chegadaEm: '2026-11-23' },
+      { trilheiro: 'E40', boEm: '2026-11-05', carregados: 40, descarregados: 40, cargas: [] },
+    ];
+    const r = montarRelatorioTrilheiros(giros, { ano: 2026, mes: null, inicio: '2026-01-01', fim: '2026-12-31' });
+    expect(r.carregamentoMedio).toBe(3);
+    expect(r.girosComChegada).toBe(2);
+  });
+  it('a chegada lançada no acompanhamento vai para o giro do mesmo B.O.', () => {
+    const m = mesclarGiros([], [{ trilheiro: 'E46', boEm: '2026-12-14', total: 40, descarregadas: null, chegadaEm: '2026-12-10' }]);
+    expect(m[0].chegadaEm).toBe('2026-12-10');
   });
 });

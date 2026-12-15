@@ -20,6 +20,8 @@ export interface GiroRelatorio {
   cargas: CargaGiro[];
   /** Dia em que o trilheiro saiu da usina depois do B.O., AAAA-MM-DD (quando lançado). */
   partidaEm?: string | null;
+  /** Dia em que o trilheiro encostou na usina antes do B.O., AAAA-MM-DD (quando lançado). */
+  chegadaEm?: string | null;
 }
 
 export interface PeriodoTrilheiros {
@@ -69,6 +71,9 @@ export interface RelatorioTrilheiros {
   intervaloMedio: number | null;
   /** Dias entre o B.O. e a partida: média dos giros com partida lançada. */
   esperaMedia: number | null;
+  /** Dias entre a chegada na usina e o B.O. (carregamento): média dos giros com chegada lançada. */
+  carregamentoMedio: number | null;
+  girosComChegada: number;
   girosComPartida: number;
   maiorEspera: { trilheiro: string; dias: number; bo: string } | null;
   linhas: LinhaTrilheiro[];
@@ -170,6 +175,12 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
     };
   });
 
+  // Carregamento na usina: da chegada até o B.O. (chegada depois do B.O. é lançamento errado e fica de fora).
+  const carregamentos = giros.flatMap((g) => {
+    if (!g.chegadaEm) return [];
+    const d = Math.round((dia(g.boEm) - dia(g.chegadaEm)) / DIA_MS);
+    return d >= 0 ? [d] : [];
+  });
   const esperas = giros.flatMap((g) => {
     const d = esperaDo(g);
     return d === null ? [] : [{ trilheiro: g.trilheiro, dias: d, bo: ddmm(g.boEm) }];
@@ -225,6 +236,8 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
     girosPorTrilheiro: porTrilheiro.map((t) => `${t.trilheiro}: ${t.giros}`).join(' · '),
     intervaloMedio: media(intervalosTodos),
     esperaMedia: media(esperas.map((e) => e.dias)),
+    carregamentoMedio: media(carregamentos),
+    girosComChegada: carregamentos.length,
     girosComPartida: esperas.length,
     maiorEspera: esperas.length ? esperas.reduce((a, b) => (b.dias > a.dias ? b : a)) : null,
     linhas,
@@ -236,9 +249,9 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
   };
 }
 
-export interface GiroRegistrado { id: string; trilheiro: string; boEm: string; carregados: number; descarregados: number; partidaEm?: string | null }
-export interface LancamentoDiario { trilheiro: string; boEm: string; total: number | null; descarregadas: number | null; partidaEm?: string | null }
-export interface GiroMesclado { id: string | null; trilheiro: string; boEm: string; carregados: number; descarregados: number; partidaEm: string | null }
+export interface GiroRegistrado { id: string; trilheiro: string; boEm: string; carregados: number; descarregados: number; partidaEm?: string | null; chegadaEm?: string | null }
+export interface LancamentoDiario { trilheiro: string; boEm: string; total: number | null; descarregadas: number | null; partidaEm?: string | null; chegadaEm?: string | null }
+export interface GiroMesclado { id: string | null; trilheiro: string; boEm: string; carregados: number; descarregados: number; partidaEm: string | null; chegadaEm: string | null }
 
 /**
  * Giros do relatório: os lançados como giro (ex.: o quadro de 2026) e os que saem do acompanhamento diário da Usina
@@ -250,7 +263,8 @@ export function mesclarGiros(registrados: GiroRegistrado[], diarios: LancamentoD
   const saida = new Map<string, GiroMesclado>();
   for (const d of diarios) {
     const k = chave(d.trilheiro, d.boEm);
-    const atual = saida.get(k) ?? { id: null, trilheiro: d.trilheiro, boEm: d.boEm, carregados: 0, descarregados: 0, partidaEm: null };
+    const atual = saida.get(k) ?? { id: null, trilheiro: d.trilheiro, boEm: d.boEm, carregados: 0, descarregados: 0, partidaEm: null, chegadaEm: null };
+    if (d.chegadaEm && (!atual.chegadaEm || d.chegadaEm > atual.chegadaEm)) atual.chegadaEm = d.chegadaEm;
     atual.carregados = Math.max(atual.carregados, d.total ?? 0);
     atual.descarregados = Math.max(atual.descarregados, d.descarregadas ?? 0);
     // A partida corrigida no acompanhamento vale a mais recente.
@@ -260,7 +274,7 @@ export function mesclarGiros(registrados: GiroRegistrado[], diarios: LancamentoD
   for (const r of registrados) {
     const k = chave(r.trilheiro, r.boEm);
     // Vale o giro lançado; a partida dele, se tiver, senão a do acompanhamento.
-    saida.set(k, { ...r, partidaEm: r.partidaEm ?? saida.get(k)?.partidaEm ?? null });
+    saida.set(k, { ...r, partidaEm: r.partidaEm ?? saida.get(k)?.partidaEm ?? null, chegadaEm: r.chegadaEm ?? saida.get(k)?.chegadaEm ?? null });
   }
   return [...saida.values()].sort((a, b) => a.boEm.localeCompare(b.boEm) || a.trilheiro.localeCompare(b.trilheiro));
 }

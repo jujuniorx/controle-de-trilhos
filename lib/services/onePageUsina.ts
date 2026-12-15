@@ -446,7 +446,9 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
         titulo: 'Trilheiros',
         cor: CORES_SETOR.trilheiros,
         linhas: trilRel.equipes.map((e) => ({
-          rotulo: `${e.trilheiro} · B.O. ${brDaIso(e.bo)} (${e.giroDias ?? '—'} dias) · Partida ${brDaIso(e.partida)} (${e.diasDesdePartida ?? '—'} dias) · ${e.local ?? '—'}`,
+          rotulo: !e.bo && e.chegada
+            ? `${e.trilheiro} · Na usina desde ${brDaIso(e.chegada)} (${e.diasNaUsina ?? 0} dias) · ${e.local ?? '—'}`
+            : `${e.trilheiro} · B.O. ${brDaIso(e.bo)} (${e.giroDias ?? '—'} dias) · Partida ${brDaIso(e.partida)} (${e.diasDesdePartida ?? '—'} dias) · ${e.local ?? '—'}`,
           dia: `+${e.descarregadasDia}`,
           semana: `${e.descarregadas} / ${e.total}`,
           mes: '—',
@@ -474,6 +476,11 @@ export interface EquipeTrilheiro {
   descarregadas: number;
   descarregadasDia: number;
   status: string;
+  /** Dia em que encostou na usina (giro atual) e, enquanto está na usina sem B.O., há quantos dias. */
+  chegada?: string | null;
+  diasNaUsina?: number | null;
+  /** Barras que faltam descarregar no giro (null sem B.O.). */
+  faltam?: number | null;
 }
 
 /** AAAA-MM-DD para DD/MM/AAAA (ou traço, se vazio). */
@@ -581,6 +588,8 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
           const partidaNova = atual.partidaEm ? (iso(atual.partidaEm) as string) : null;
           return {
             trilheiro: t,
+            chegada: atual.chegadaUsinaEm ? iso(atual.chegadaUsinaEm) : null,
+            faltam: atual.total ?? BARRAS_POR_TRILHEIRO,
             giroDias: Math.round((diaMs(data) - diaMs(boNovo)) / 86400000),
             bo: boNovo,
             partida: partidaNova,
@@ -593,8 +602,13 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
             status: 'Em execução',
           };
         }
+        // Sem B.O.: se a chegada na usina foi lançada, o trilheiro está na usina (giro novo começando).
+        const chegada = atual?.chegadaUsinaEm ? iso(atual.chegadaUsinaEm) : null;
         return {
           trilheiro: t,
+          chegada,
+          diasNaUsina: chegada ? Math.round((diaMs(data) - diaMs(chegada)) / 86400000) : null,
+          faltam: null,
           giroDias: null,
           bo: null,
           partida: null,
@@ -604,7 +618,7 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
           total: 0,
           descarregadas: 0,
           descarregadasDia: 0,
-          status: 'Sem lançamento',
+          status: chegada ? 'Na usina' : 'Sem lançamento',
         };
       }
       const bo = r.boEm ? r.boEm.toISOString().slice(0, 10) : null;
@@ -618,6 +632,8 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
       const total = r.total ?? BARRAS_POR_TRILHEIRO;
       return {
         trilheiro: t,
+        chegada: atual?.chegadaUsinaEm ? iso(atual.chegadaUsinaEm) : null,
+        faltam: Math.max(0, total - descarregadas),
         giroDias,
         bo,
         partida,

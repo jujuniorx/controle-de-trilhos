@@ -5,7 +5,8 @@ import { CARGAS_GIRO, TRILHEIROS_GIRO, salvarCargaGiro, type TrilheiroGiroCod } 
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
-import { salvarComposicao, salvarComposicoesDias, salvarCaminhao, trilheirosDaSemana, salvarTrilheirosDias, salvarManutencaoTrilheiro, apagarGiroTrilheiro, apagarManutencaoTrilheiro, zerarTrilheiro, LIDERES, COMPOSICOES, CAMINHOES_ATIVOS, salvarNomeEquipe, TRILHEIROS, type LiderValor, type CarretaGeracaoValor } from '@/lib/services/usina';
+import { ajustarCiclo, acumularDescargas } from '@/lib/domain/cicloTrilheiro';
+import { salvarComposicao, salvarComposicoesDias, salvarCaminhao, trilheirosDaSemana, descargasAntesDaSemana, lancarDescargaDoDia, BARRAS_POR_TRILHEIRO, salvarTrilheirosDias, salvarManutencaoTrilheiro, apagarGiroTrilheiro, apagarManutencaoTrilheiro, zerarTrilheiro, LIDERES, COMPOSICOES, CAMINHOES_ATIVOS, salvarNomeEquipe, TRILHEIROS, type LiderValor, type CarretaGeracaoValor } from '@/lib/services/usina';
 import { PERFIS } from '@/lib/validation/recebimento';
 import { ehIsoValido } from '@/lib/usina/periodo';
 import { salvarObservacaoSetor } from '@/lib/services/observacaoSetor';
@@ -272,52 +273,88 @@ export async function salvarCaminhoesSemanaAction(_: ResultadoUsina | undefined,
   return { ok: true };
 }
 
+/** Painel dos trilheiros: lança as barras descarregadas num dia e soma ao giro. */
+export async function lancarDescargaAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
+  await requireAdmin();
+  const data = dataDoForm(formData.get('data'));
+  const trilheiro = String(formData.get('trilheiro') ?? '') as (typeof TRILHEIROS)[number];
+  if (!data) return { ok: false, erro: 'Data inválida.' };
+  if (!TRILHEIROS.includes(trilheiro)) return { ok: false, erro: 'Trilheiro inválido.' };
+  const barras = inteiro(formData.get('barras'));
+  if (barras === null || barras === 'invalido' || barras < 1) return { ok: false, erro: 'Informe quantas barras foram descarregadas.' };
+  const r = await lancarDescargaDoDia(trilheiro, data, barras);
+  if (!r.ok) return { ok: false, erro: r.erro };
+  atualizar();
+  return { ok: true };
+}
+
 /** Lança o acompanhamento dos trilheiros da semana (segunda a domingo), de uma vez. */
 export async function salvarTrilheirosSemanaAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
   await requireAdmin();
   const semana = dataDoForm(formData.get('semana'));
   if (!semana) return { ok: false, erro: 'Semana inválida.' };
-  const dias = await trilheirosDaSemana(semana);
-  // B.O., partida e local: uma informação por trilheiro (vale para os dias da semana dele). A observação é de cada dia.
-  const porTrilheiro = {} as Record<(typeof TRILHEIROS)[number], { bo: string | null; partida: string | null; local: string | null }>;
+  const [dias, antes] = await Promise.all([trilheirosDaSemana(semana), descargasAntesDaSemana(semana)]);
+  // Ciclo da semana por trilheiro: chegada na usina, B.O., partida, local e quantas barras foram carregadas.
+  // A observação e as barras descarregadas são de cada dia.
+  const porTrilheiro = {} as Record<(typeof TRILHEIROS)[number], { chegada: string | null; bo: string | null; partida: string | null; local: string | null; carregado: number | null }>;
   for (const t of TRILHEIROS) {
-    const bo = String(formData.get(`bo_${t}`) ?? '').trim();
-    const partida = String(formData.get(`partida_${t}`) ?? '').trim();
-    if (bo !== '' && !ehIsoValido(bo)) return { ok: false, erro: `Data do B.O. de ${t} inválida.` };
-    if (partida !== '' && !ehIsoValido(partida)) return { ok: false, erro: `Data de partida de ${t} inválida.` };
-    porTrilheiro[t] = {
-      bo: bo === '' ? null : bo,
-      partida: partida === '' ? null : partida,
-      local: texto(formData.get(`local_${t}`), 60),
+    const ler = (campo: string, nome: string) => {
+      const v = String(formData.get(`${campo}_${t}`) ?? '').trim();
+      if (v !== '' && !ehIsoValido(v)) throw new Error(`Data ${nome} de ${t} inválida.`);
+      return v === '' ? null : v;
     };
+    let ciclo;
+    try {
+      ciclo = ajustarCiclo({ chegada: ler('chegada', 'de chegada'), bo: ler('bo', 'do B.O.'), partida: ler('partida', 'de partida') });
+    } catch (e) {
+      return { ok: false, erro: (e as Error).message };
+    }
+    const carregado = inteiro(formData.get(`carregado_${t}`));
+    if (carregado === 'invalido' || (carregado !== null && (carregado < 1 || carregado > 100))) return { ok: false, erro: `${t}: barras carregadas deve ser um número de 1 a 100.` };
+    porTrilheiro[t] = { ...ciclo, local: texto(formData.get(`local_${t}`), 60), carregado };
   }
 
   // Valida tudo antes de gravar.
-  const lancamentos: { data: string; trilheiro: (typeof TRILHEIROS)[number]; v: { boEm: string | null; partidaEm: string | null; local: string | null; descarregadas: number | null; total: number | null; programacao: string | null; observacao: string | null } }[] = [];
-  for (const d of dias) {
-    for (const t of TRILHEIROS) {
-      const lida = inteiro(formData.get(`desc_${t}_${d.data}`));
-      // Número que só veio do dia anterior e não foi mexido não vira lançamento do dia: o relatório já usa o último
-      // número do giro, e assim uma troca de B.O. (giro novo) não leva as barras do giro antigo junto.
-      const herdada = d.trilheiros[t];
-      const descarregadas = herdada.descarregadasHerdada && lida === herdada.descarregadas ? null : lida;
-      const total = inteiro(formData.get(`total_${t}_${d.data}`));
-      if (total === 'invalido' || descarregadas === 'invalido') return { ok: false, erro: 'Use só números inteiros nas barras.' };
-      if (total !== null && descarregadas !== null && descarregadas > total) {
-        return { ok: false, erro: `${t}: descarregadas não pode ser maior que o total do giro.` };
+  const lancamentos: Parameters<typeof salvarTrilheirosDias>[0] = [];
+  for (const t of TRILHEIROS) {
+    const info = porTrilheiro[t];
+    // Acumulado que corre pela semana: começa no último número do mesmo giro antes da semana.
+    let giro: string | null = null;
+    let acumulado = 0;
+    for (const d of dias) {
+      const salvo = d.trilheiros[t];
+      // Dias antes da chegada nova continuam no giro anterior (o ciclo que já estava gravado no dia).
+      const doGiroAnterior = info.chegada !== null && d.data < info.chegada;
+      const ciclo = doGiroAnterior
+        ? { chegada: salvo.chegadaUsinaEm, bo: salvo.boEm, partida: salvo.partidaEm, total: salvo.total }
+        : { chegada: info.chegada, bo: info.bo, partida: info.partida, total: info.carregado ?? salvo.total };
+      if (ciclo.bo !== giro) {
+        giro = ciclo.bo;
+        const base = antes[t];
+        acumulado = d === dias[0] && base && base.bo === ciclo.bo ? base.valor : 0;
       }
-      const info = porTrilheiro[t];
+      const lida = inteiro(formData.get(`desc_${t}_${d.data}`));
+      if (lida === 'invalido' || (lida !== null && lida < 0)) return { ok: false, erro: `${t}: use só números inteiros nas barras.` };
+      let descarregadas: number | null = null;
+      if (lida !== null) {
+        if (!ciclo.bo) return { ok: false, erro: `${t}: lance o B.O. antes das barras descarregadas.` };
+        const r = acumularDescargas(acumulado, [lida], ciclo.total ?? BARRAS_POR_TRILHEIRO);
+        if (!r.ok) return { ok: false, erro: `${t} em ${d.data.split('-').reverse().join('/')}: só faltavam ${r.faltavam} barras.` };
+        acumulado = r.total;
+        descarregadas = r.total;
+      }
       lancamentos.push({
         data: d.data,
         trilheiro: t,
         v: {
-          boEm: info.bo,
-          partidaEm: info.partida,
-          local: info.local,
+          chegadaUsinaEm: ciclo.chegada,
+          boEm: ciclo.bo,
+          partidaEm: ciclo.partida,
+          local: doGiroAnterior ? salvo.local : info.local,
           descarregadas,
-          total,
+          total: ciclo.total,
           // A programação do dia não é mais lançada aqui: mantém o que já estava salvo.
-          programacao: d.trilheiros[t].programacao,
+          programacao: salvo.programacao,
           observacao: texto(formData.get(`obs_${t}_${d.data}`), 500),
         },
       });

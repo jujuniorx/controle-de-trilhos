@@ -58,7 +58,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
 
   // Resumo do período: frases curtas antes dos gráficos.
   const temIndisp = !!justificativas && justificativas.linhas.some((l) => l.grupo !== 'GIRO' && l.grupo !== 'LIBERADO' && l.dias > 0);
-  const nResumo = 1 + (m.intervaloMedio === null ? 0 : 1) + (m.esperaMedia === null ? 0 : 1) + (temIndisp ? 1 : 0);
+  const nResumo = 1 + (m.intervaloMedio === null ? 0 : 1) + (m.esperaMedia === null ? 0 : 1) + (m.carregamentoMedio == null ? 0 : 1) + (temIndisp ? 1 : 0);
   const yResumo = 460;
   const hResumo = 62 + nResumo * 34;
   const DY = hResumo + 30;
@@ -242,6 +242,15 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
             <>
               {'Cada trilheiro realizou, em média, um giro a cada '}
               <tspan fontWeight={900}>{`${num(m.intervaloMedio)} dias`}</tspan>.
+            </>,
+          );
+        }
+        if (m.carregamentoMedio != null) {
+          frases.push(
+            <>
+              {'Da chegada na usina até o B.O., o carregamento levou, em média, '}
+              <tspan fontWeight={900}>{`${num(m.carregamentoMedio)} ${m.carregamentoMedio === 1 ? 'dia' : 'dias'}`}</tspan>
+              {m.girosComChegada < m.giros ? ` (${m.girosComChegada} de ${m.giros} giros com a chegada lançada).` : '.'}
             </>,
           );
         }

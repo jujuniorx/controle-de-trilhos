@@ -30,10 +30,12 @@ import { GirosDoBo } from '@/components/usina/GirosDoBo';
 import { girosDoRelatorio } from '@/lib/services/relatorioTrilheiros';
 import { observacoesDoPeriodo } from '@/lib/services/observacaoSetor';
 import { ObservacoesDoSetor } from '@/components/usina/ObservacoesDoSetor';
-import { estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, trilheirosDaSemana } from '@/lib/services/usina';
+import { estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, trilheirosDaSemana, painelTrilheiros } from '@/lib/services/usina';
+import { PainelTrilheiros } from '@/components/usina/PainelTrilheiros';
 import {
   salvarManutencaoAction,
   salvarTrilheirosSemanaAction,
+  lancarDescargaAction,
   salvarManutencaoTrilheiroAction,
   salvarEstaleiroSemanaAction,
   salvarSerraSemanaAction,
@@ -85,7 +87,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
   // Giros do período na tela e, do ano, os que ainda não têm os perfis lançados (para não ficarem esquecidos).
   const girosTela = girosAno.filter((g) => (g.boEm >= faixaTela.inicio && g.boEm <= faixaTela.fim) || g.cargas.length === 0).reverse();
   // Consultas independentes rodam juntas: em banco remoto, uma a uma a página demora e pode estourar.
-  const [diasSemana, serraSemana, caminhoesSemana, geracaoSemana, nomesEquipes, trilheirosSemana, observacoesSemana] = await Promise.all([
+  const [diasSemana, serraSemana, caminhoesSemana, geracaoSemana, nomesEquipes, trilheirosSemana, observacoesSemana, painel] = await Promise.all([
     estaleiroDiasDaSemana(est.semana),
     composicoesDaSemana(est.semana),
     caminhoesDaSemana(est.semana),
@@ -93,15 +95,19 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
     nomesDasEquipes(),
     trilheirosDaSemana(est.semana),
     observacoesDoPeriodo(est.semana, somarDiasPagina(est.semana, 6)),
+    setor === 'trilheiros' ? painelTrilheiros(data) : Promise.resolve([]),
   ]);
   // Padrão das observações: uma por item em cada dia (W61/W62, cada caminhão, cada líder, cada trilheiro).
   // Só o Estaleiro, que não tem itens, usa a observação do dia do setor. Texto antigo de setor continua visível até ser passado para o item.
   const temObservacaoAntiga = (chave: string) => Object.entries(observacoesSemana).some(([k, v]) => k.endsWith(`|${chave}`) && v.trim() !== '');
-  const primeiroDaSemana = (t: (typeof TRILHEIROS)[number], campo: 'boEm' | 'partidaEm' | 'local' | 'observacao') =>
-    trilheirosSemana.map((d) => d.trilheiros[t][campo]).find((v) => v) ?? '';
-  const boSemana = Object.fromEntries(TRILHEIROS.map((t) => [t, primeiroDaSemana(t, 'boEm')]));
-  const partidaSemana = Object.fromEntries(TRILHEIROS.map((t) => [t, primeiroDaSemana(t, 'partidaEm')]));
-  const localSemana = Object.fromEntries(TRILHEIROS.map((t) => [t, primeiroDaSemana(t, 'local')]));
+  // O ciclo da semana (chegada, B.O., partida, local, carregado) é o do fim da semana: se o trilheiro chegou no meio
+  // dela, o formulário já mostra o giro novo; os dias antes da chegada continuam gravados no giro anterior.
+  const fimDaSemana = (t: (typeof TRILHEIROS)[number]) => trilheirosSemana[trilheirosSemana.length - 1].trilheiros[t];
+  const chegadaSemana = Object.fromEntries(TRILHEIROS.map((t) => [t, fimDaSemana(t).chegadaUsinaEm ?? '']));
+  const boSemana = Object.fromEntries(TRILHEIROS.map((t) => [t, fimDaSemana(t).boEm ?? '']));
+  const partidaSemana = Object.fromEntries(TRILHEIROS.map((t) => [t, fimDaSemana(t).partidaEm ?? '']));
+  const localSemana = Object.fromEntries(TRILHEIROS.map((t) => [t, fimDaSemana(t).local ?? '']));
+  const carregadoSemana = Object.fromEntries(TRILHEIROS.map((t) => [t, fimDaSemana(t).total ?? '']));
   const diasObservacao = Array.from({ length: 7 }, (_, i) => {
     const data = somarDiasPagina(est.semana, i);
     return { data, rotulo: `${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'][i]} ${br(data)}` };
@@ -383,16 +389,22 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
           <Cartao rotulo="Manutenções no período" valor={tril.manutencoes.length} />
         </div>
 
+        <PainelTrilheiros trilheiros={painel} data={data} acao={lancarDescargaAction} />
+
         <GirosDoBo giros={girosTela} />
 
         <div className="card space-y-3">
-          <CabecalhoSemana semana={est.semana} ajuda="Preencha o B.O., a partida, o local e a observação de cada trilheiro. Depois, as barras de cada dia." />
+          <CabecalhoSemana semana={est.semana} ajuda="Para cada trilheiro: a chegada na usina abre um giro novo; depois o B.O. e a partida. Em cada dia, lance só as barras descarregadas naquele dia: o sistema soma no giro." />
           <FormularioUsina acao={salvarTrilheirosSemanaAction} rotuloBotao="Salvar a semana">
             <input type="hidden" name="semana" value={est.semana} />
             {TRILHEIROS.map((t) => (
               <div key={t} className="space-y-2 rounded-lg border border-line p-3">
                 <p className="text-sm font-semibold">{t}</p>
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                  <div className="field">
+                    <label htmlFor={`chegada_${t}`}>Chegada na usina</label>
+                    <input id={`chegada_${t}`} type="date" name={`chegada_${t}`} defaultValue={chegadaSemana[t] ?? ''} className="h-11" />
+                  </div>
                   <div className="field">
                     <label htmlFor={`bo_${t}`}>Data do B.O.</label>
                     <input id={`bo_${t}`} type="date" name={`bo_${t}`} defaultValue={boSemana[t] ?? ''} className="h-11" />
@@ -405,14 +417,18 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                     <label htmlFor={`local_${t}`}>Local atual</label>
                     <input id={`local_${t}`} name={`local_${t}`} defaultValue={localSemana[t] ?? ''} className="h-11" placeholder="Ex.: EFH" />
                   </div>
+                  <div className="field">
+                    <label htmlFor={`carregado_${t}`}>Barras carregadas</label>
+                    <input id={`carregado_${t}`} name={`carregado_${t}`} inputMode="numeric" defaultValue={carregadoSemana[t] === '' ? '' : String(carregadoSemana[t])} className="h-11" placeholder="40" />
+                  </div>
                 </div>
                 <div className="tbl-wrap">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-ink-muted">
                         <th className="py-2">Dia</th>
-                        <th className="py-2 text-right">Total do giro</th>
-                        <th className="py-2 text-right">Descarregadas</th>
+                        <th className="py-2 text-right">Descarregadas no dia</th>
+                        <th className="py-2 text-right">No giro</th>
                         <th className="py-2 pl-3 text-left">Observação</th>
                       </tr>
                     </thead>
@@ -421,10 +437,12 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                         <tr key={d.data} className="border-t border-line" data-dia={d.data}>
                           <td className="py-2 font-medium">{NOME_DIA[i]} {br(d.data)}</td>
                           <td className="py-2 text-right">
-                            <input name={`total_${t}_${d.data}`} inputMode="numeric" defaultValue={d.trilheiros[t].total ?? ''} className="h-11 w-24 text-right" aria-label={`Total do giro ${t} ${br(d.data)}`} />
+                            <input name={`desc_${t}_${d.data}`} inputMode="numeric" defaultValue={d.trilheiros[t].noDia ?? ''} className="h-11 w-24 text-right" aria-label={`Barras descarregadas no dia ${t} ${br(d.data)}`} />
                           </td>
-                          <td className="py-2 text-right">
-                            <input name={`desc_${t}_${d.data}`} inputMode="numeric" defaultValue={d.trilheiros[t].descarregadas ?? ''} className="h-11 w-24 text-right" aria-label={`Descarregadas ${t} ${br(d.data)}`} />
+                          <td className="py-2 text-right tabular-nums text-ink-muted">
+                            {d.trilheiros[t].boEm && d.trilheiros[t].descarregadas != null
+                              ? `${d.trilheiros[t].descarregadas} de ${d.trilheiros[t].total ?? 40}`
+                              : '—'}
                           </td>
                           <td className="py-2 pl-3">
                             <CampoObservacaoPadrao setor="trilheiro" name={`obs_${t}_${d.data}`} valorInicial={d.trilheiros[t].observacao} rotulo={`Observação ${t} ${br(d.data)}`} largura="w-full min-w-[14rem]" />

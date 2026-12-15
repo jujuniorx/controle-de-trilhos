@@ -654,6 +654,8 @@ model TrilheiroDia {
   id            String       @id @default(cuid())
   data          DateTime     @db.Date
   trilheiro     TrilheiroCod
+  // Dia em que o trilheiro encostou na usina (começo do ciclo: chegada → B.O. → partida).
+  chegadaUsinaEm DateTime?   @db.Date
   boEm          DateTime?    @db.Date
   partidaEm     DateTime?    @db.Date
   local         String?
