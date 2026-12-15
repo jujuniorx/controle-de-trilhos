@@ -34,7 +34,7 @@ const AZUL: [number, number, number] = [0.07, 0.15, 0.3];
 const CINZA: [number, number, number] = [0.42, 0.45, 0.5];
 
 function dataHora(d: Date): string {
-  return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
+  return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).replace(', ', ' às ');
 }
 
 /**
@@ -47,18 +47,18 @@ export function gerarFichaPortariaPdf(f: FichaPortaria, emitidoEm: Date = new Da
   const largura = A4.largura - m * 2;
 
   p.retangulo(0, A4.altura - 78, A4.largura, 78, AZUL);
-  p.texto(`CONTROLE DE TRILHOS  \u2022  ${f.modulo === 'REMETIDO' ? 'REMETIDO' : 'RECEBIMENTO'}`, m, A4.altura - 36, 11, 'negrito', [0.75, 0.82, 0.95]);
-  p.texto('Ficha da Portaria', m, A4.altura - 62, 24, 'negrito', [1, 1, 1]);
+  p.texto(`CONTROLE DE TRILHOS  \u00b7  ${f.modulo === 'REMETIDO' ? 'CARREGAMENTO DE MATERIAL' : 'RECEBIMENTO DE MATERIAL'}`, m, A4.altura - 36, 11, 'negrito', [0.75, 0.82, 0.95]);
+  p.texto('Registro de Portaria', m, A4.altura - 62, 24, 'negrito', [1, 1, 1]);
 
   let y = A4.altura - 78 - 36;
   p.texto(f.situacao.rotulo.toUpperCase(), m, y, 13, 'negrito', f.situacao.ok ? [0.05, 0.5, 0.25] : [0.7, 0.45, 0.05]);
   const eventos: string[] = [];
-  if (f.chegadaEm) eventos.push(`Chegou em ${dataHora(f.chegadaEm)}`);
+  if (f.chegadaEm) eventos.push(`Entrada registrada em ${dataHora(f.chegadaEm)}`);
   if (f.carretaLiberadaEm) {
-    const quem = f.carretaLiberadaPor ? ` por ${f.carretaLiberadaPor}` : '';
-    eventos.push(`Liberada em ${dataHora(f.carretaLiberadaEm)}${quem}`);
+    const quem = f.carretaLiberadaPor ? ` (${f.carretaLiberadaPor})` : '';
+    eventos.push(`Liberação do Pátio em ${dataHora(f.carretaLiberadaEm)}${quem}`);
   }
-  if (f.saidaEm) eventos.push(`Saiu em ${dataHora(f.saidaEm)}${f.saidaPor ? ` (${f.saidaPor})` : ''}`);
+  if (f.saidaEm) eventos.push(`Saída registrada em ${dataHora(f.saidaEm)}${f.saidaPor ? ` (${f.saidaPor})` : ''}`);
   for (const linha of eventos) {
     p.texto(linha, m, y - 16, 10, 'normal', CINZA);
     y -= 14;
@@ -71,12 +71,12 @@ export function gerarFichaPortariaPdf(f: FichaPortaria, emitidoEm: Date = new Da
   const coluna = largura / 2 - 8;
   const todos: Array<[string, string | null, boolean?]> = [
     ['Placa da carreta', f.placaCarreta, true],
-    ['Placa do cavalo', f.placaCavalo, true],
-    ['Empresa (transportadora)', f.transportadora],
+    ['Placa do cavalo mecânico', f.placaCavalo, true],
+    ['Transportadora', f.transportadora],
     ['Motorista', f.motoristaNome],
     ['Telefone do motorista', f.motoristaTelefone ? formatarTelefone(f.motoristaTelefone) : null],
     ['Capacidade de carga', f.capacidadeCarga != null ? `${f.capacidadeCarga.toLocaleString('pt-BR')} t` : null],
-    ['Material', f.materialPrevisto],
+    ['Material previsto', f.materialPrevisto],
     ['Origem', f.origem ? normalizarLocal(f.origem) : null],
     ...(f.modulo === 'REMETIDO'
       ? ([
@@ -114,7 +114,7 @@ export function gerarFichaPortariaPdf(f: FichaPortaria, emitidoEm: Date = new Da
     );
   }
 
-  p.texto(`Emitido em ${dataHora(emitidoEm)}`, m, 34, 9, 'normal', CINZA);
+  p.texto(`Documento emitido em ${dataHora(emitidoEm)}`, m, 34, 9, 'normal', CINZA);
   return montarPdf(p, 'Ficha da Portaria');
 }
 

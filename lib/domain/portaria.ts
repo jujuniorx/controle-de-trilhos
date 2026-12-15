@@ -27,6 +27,14 @@ export const ROTULO_ESTADO: Record<EstadoPortaria, string> = {
   SAIU: 'Saiu',
 };
 
+/** Situação escrita na ficha (texto formal; as telas usam o curto acima). */
+export const ROTULO_ESTADO_FICHA: Record<EstadoPortaria, string> = {
+  AGUARDANDO_CARRETA: 'Aguardando a chegada do veículo',
+  CHEGOU: 'No local — aguardando liberação do Pátio',
+  LIBERADA: 'Liberado pelo Pátio — saída autorizada',
+  SAIU: 'Saída registrada',
+};
+
 /** Portaria: por que NÃO dá para registrar a chegada da carreta (null = pode). */
 export function motivoNaoPodeRegistrarChegada(
   m: MovimentacaoPortariaBasica,
@@ -95,6 +103,15 @@ export const ROTULO_ESTADO_CHEGADA: Record<EstadoChegada, string> = {
   RECEBIDA: 'Descarregado — pode sair',
   SAIU: 'Saiu',
   CANCELADA: 'Cancelada',
+};
+
+/** Situação escrita na ficha da chegada (texto formal; as telas usam o curto acima). */
+export const ROTULO_ESTADO_CHEGADA_FICHA: Record<EstadoChegada, string> = {
+  AGUARDANDO_LIBERACAO: 'Aguardando o registro de entrada',
+  LIBERADA: 'No local — aguardando liberação do Pátio',
+  RECEBIDA: 'Descarga concluída — saída autorizada',
+  SAIU: 'Saída registrada',
+  CANCELADA: 'Registro cancelado',
 };
 
 /** Mensagem de por que NÃO dá para registrar a chegada, ou null se pode. */

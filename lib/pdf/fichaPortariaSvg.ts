@@ -19,8 +19,9 @@ const TIPO: Record<string, string> = { VENDA: 'Venda', TRANS: 'Transferência', 
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** "15/12/2026 às 08:39". */
 function dataHora(d: Date): string {
-  return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
+  return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).replace(', ', ' às ');
 }
 
 /** Quebra por palavras pela largura aproximada da Arial (0,55 da fonte por letra). */
@@ -49,21 +50,24 @@ export function gerarFichaPortariaSvg(f: FichaPortaria, emitidoEm: Date = new Da
 
   // Cabeçalho
   partes.push(`<rect x="0" y="0" width="${LARGURA}" height="170" fill="${AZUL}"/>`);
-  texto(M, 70, `CONTROLE DE TRILHOS  •  ${f.modulo === 'REMETIDO' ? 'CARGA (SAI CARREGADO)' : 'DESCARGA (CHEGA CARREGADO)'}`, 24, '#bfd1f2', 700, ' letter-spacing="1"');
-  texto(M, 128, 'Ficha da Portaria', 52, '#ffffff', 700);
+  texto(M, 70, `CONTROLE DE TRILHOS  ·  ${f.modulo === 'REMETIDO' ? 'CARREGAMENTO DE MATERIAL' : 'RECEBIMENTO DE MATERIAL'}`, 24, '#bfd1f2', 700, ' letter-spacing="1"');
+  texto(M, 128, 'Registro de Portaria', 52, '#ffffff', 700);
 
   let y = 170 + 44;
   // Situação
   const corSituacao = f.situacao.ok ? '#0d7f40' : '#b3730d';
   const fundoSituacao = f.situacao.ok ? '#e3f5ea' : '#fbf0dc';
   partes.push(`<rect x="${M}" y="${y}" width="${AREA}" height="76" rx="16" fill="${fundoSituacao}"/>`);
-  texto(M + 28, y + 49, f.situacao.rotulo.toUpperCase(), 30, corSituacao, 700);
+  // Situação longa diminui a letra para caber na faixa.
+  const rotuloSituacao = f.situacao.rotulo.toUpperCase();
+  const tamSituacao = Math.min(30, Math.floor((AREA - 56) / (rotuloSituacao.length * 0.64)));
+  texto(M + 28, y + 38 + tamSituacao * 0.37, rotuloSituacao, tamSituacao, corSituacao, 700);
   y += 76 + 22;
 
   const eventos: string[] = [];
-  if (f.chegadaEm) eventos.push(`Chegou em ${dataHora(f.chegadaEm)}`);
-  if (f.carretaLiberadaEm) eventos.push(`Liberada em ${dataHora(f.carretaLiberadaEm)}${f.carretaLiberadaPor ? ` por ${f.carretaLiberadaPor}` : ''}`);
-  if (f.saidaEm) eventos.push(`Saiu em ${dataHora(f.saidaEm)}${f.saidaPor ? ` (${f.saidaPor})` : ''}`);
+  if (f.chegadaEm) eventos.push(`Entrada registrada em ${dataHora(f.chegadaEm)}`);
+  if (f.carretaLiberadaEm) eventos.push(`Liberação do Pátio em ${dataHora(f.carretaLiberadaEm)}${f.carretaLiberadaPor ? ` (${f.carretaLiberadaPor})` : ''}`);
+  if (f.saidaEm) eventos.push(`Saída registrada em ${dataHora(f.saidaEm)}${f.saidaPor ? ` (${f.saidaPor})` : ''}`);
   for (const ev of eventos) {
     texto(M, y + 24, ev, 26, SUAVE);
     y += 38;
@@ -73,7 +77,7 @@ export function gerarFichaPortariaSvg(f: FichaPortaria, emitidoEm: Date = new Da
   // Placas em destaque
   const placas = [
     ['Placa da carreta', f.placaCarreta],
-    ['Placa do cavalo', f.placaCavalo],
+    ['Placa do cavalo mecânico', f.placaCavalo],
   ].filter((p): p is [string, string] => !!p[1]);
   if (placas.length > 0) {
     const larg = (AREA - 24) / 2;
@@ -90,22 +94,22 @@ export function gerarFichaPortariaSvg(f: FichaPortaria, emitidoEm: Date = new Da
   const origem = f.origem ? normalizarLocal(f.origem) : null;
   const destino = f.modulo === 'REMETIDO' && f.destino ? normalizarLocal(f.destino) : null;
   if (origem) {
-    texto(M, y + 40, `Vem de ${origem}`.toUpperCase(), 36, TEXTO, 700);
+    texto(M, y + 40, `Origem: ${origem}`.toUpperCase(), 36, TEXTO, 700);
     y += 56;
   }
   if (destino) {
-    texto(M, y + 40, `Vai para ${destino}`.toUpperCase(), 36, TEXTO, 700);
+    texto(M, y + 40, `Destino: ${destino}`.toUpperCase(), 36, TEXTO, 700);
     y += 56;
   }
   if (origem || destino) y += 18;
 
   // Demais dados: só o que foi preenchido, um por linha (lê bem no celular).
   const campos: Array<[string, string | null]> = [
-    ['Empresa', f.transportadora],
+    ['Transportadora', f.transportadora],
     ['Motorista', f.motoristaNome],
     ['Telefone', f.motoristaTelefone ? formatarTelefone(f.motoristaTelefone) : null],
-    ['Limite de carga', f.capacidadeCarga != null ? `${f.capacidadeCarga.toLocaleString('pt-BR')} t` : null],
-    ['Material', f.materialPrevisto],
+    ['Capacidade de carga', f.capacidadeCarga != null ? `${f.capacidadeCarga.toLocaleString('pt-BR')} t` : null],
+    ['Material previsto', f.materialPrevisto],
     ...(f.modulo === 'REMETIDO'
       ? ([
           ['Reserva / pedido', f.reservaPedido],
@@ -123,7 +127,7 @@ export function gerarFichaPortariaSvg(f: FichaPortaria, emitidoEm: Date = new Da
       const yl = y + 12 + i * alturaLinha;
       if (i > 0) partes.push(`<line x1="${M + 28}" x2="${M + AREA - 28}" y1="${yl}" y2="${yl}" stroke="${LINHA}" stroke-width="2"/>`);
       texto(M + 28, yl + 42, `${rotulo}:`, 28, TEXTO, 700);
-      texto(M + 290, yl + 42, valor.length > 34 ? `${valor.slice(0, 33)}…` : valor, 28, SUAVE);
+      texto(M + 370, yl + 42, valor.length > 32 ? `${valor.slice(0, 31)}…` : valor, 28, SUAVE);
     });
     y += altura + 28;
   }
@@ -139,7 +143,7 @@ export function gerarFichaPortariaSvg(f: FichaPortaria, emitidoEm: Date = new Da
   }
 
   y += 12;
-  texto(M, y + 20, `Emitido em ${dataHora(emitidoEm)}`, 22, SUAVE);
+  texto(M, y + 20, `Documento emitido em ${dataHora(emitidoEm)}`, 22, SUAVE);
   const altura = y + 56;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${LARGURA}" height="${altura}" viewBox="0 0 ${LARGURA} ${altura}" font-family="${FONTE}"><rect x="0" y="0" width="${LARGURA}" height="${altura}" fill="#ffffff"/>${partes.join('')}</svg>`;

@@ -4,7 +4,7 @@ import { ErroRegraNegocio } from '@/lib/services/errors';
 import { enviarAvisoPush } from '@/lib/services/push';
 import { motivoNaoPodeConfirmarSaidaChegada } from '@/lib/domain/portaria';
 import { normalizarLocal } from '@/lib/domain/local';
-import { estadoChegada, motivoNaoPodeLiberarChegada, motivoNaoPodeMarcarCarregada, ROTULO_ESTADO_CHEGADA } from '@/lib/domain/portaria';
+import { estadoChegada, motivoNaoPodeLiberarChegada, motivoNaoPodeMarcarCarregada, ROTULO_ESTADO_CHEGADA_FICHA } from '@/lib/domain/portaria';
 import type { DadosChegada } from '@/lib/validation/chegada';
 
 /**
@@ -214,7 +214,7 @@ export async function buscarFichaChegada(id: string) {
   const estado = estadoChegada(c);
   return {
     modulo: 'RECEBIMENTO' as const,
-    situacao: { rotulo: ROTULO_ESTADO_CHEGADA[estado], ok: estado === 'RECEBIDA' || estado === 'SAIU' },
+    situacao: { rotulo: ROTULO_ESTADO_CHEGADA_FICHA[estado], ok: estado === 'RECEBIDA' || estado === 'SAIU' },
     destino: null,
     origem: c.origem,
     reservaPedido: null,

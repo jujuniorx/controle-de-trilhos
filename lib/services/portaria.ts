@@ -10,7 +10,7 @@ import {
   motivoNaoPodeConfirmarSaida,
   motivoNaoPodeLiberar,
   motivoNaoPodeRegistrarChegada,
-  ROTULO_ESTADO,
+  ROTULO_ESTADO_FICHA,
 } from '@/lib/domain/portaria';
 import type { DadosPortaria } from '@/lib/validation/portaria';
 
@@ -265,7 +265,7 @@ export async function buscarFichaPortaria(id: string) {
   const estado = estadoPortaria(m);
   return {
     modulo: 'REMETIDO' as const,
-    situacao: { rotulo: ROTULO_ESTADO[estado], ok: estado === 'LIBERADA' || estado === 'SAIU' },
+    situacao: { rotulo: ROTULO_ESTADO_FICHA[estado], ok: estado === 'LIBERADA' || estado === 'SAIU' },
     destino: m.destino,
     origem: m.origem,
     reservaPedido: m.reservaPedido,

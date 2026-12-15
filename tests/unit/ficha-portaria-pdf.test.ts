@@ -32,7 +32,7 @@ describe('ficha da Portaria em PDF', () => {
   });
   it('traz os dados preenchidos, formatados, e nenhuma medição', () => {
     const texto = gerarFichaPortariaPdf(ficha).toString('latin1');
-    for (const trecho of ['FVB2B28', 'EHJ8H61', '\\(14\\) 99876-5432', 'PINDORAMA', 'Jos\xe9 da Concei\xe7\xe3o', '32,5 t', 'Liberada em 15/10/2026, 11:30', 'Motorista chega \xe0s 14h']) {
+    for (const trecho of ['FVB2B28', 'EHJ8H61', '\\(14\\) 99876-5432', 'PINDORAMA', 'Jos\xe9 da Concei\xe7\xe3o', '32,5 t', 'Libera\xe7\xe3o do P\xe1tio em 15/10/2026 \xe0s 11:30', 'Registro de Portaria', 'Motorista chega \xe0s 14h']) {
       expect(texto.includes(trecho)).toBe(true);
     }
     expect(texto.toLowerCase().includes('metros')).toBe(false);
