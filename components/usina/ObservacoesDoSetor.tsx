@@ -1,3 +1,5 @@
+import { CampoObservacaoPadrao } from '@/components/usina/CampoObservacaoPadrao';
+
 // Observação do dia de um setor: fica dentro do próprio cartão do setor e é salva com o formulário dele.
 export function ObservacoesDoSetor({
   setor,
@@ -23,16 +25,20 @@ export function ObservacoesDoSetor({
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {dias.map((d) => (
-          <label key={d.data} className="field" data-dia={d.data}>
+          <div key={d.data} className="field" data-dia={d.data}>
             <span className="text-sm text-ink-muted">{d.rotulo}</span>
-            <input
-              name={`obsdia_${setor}_${d.data}`}
-              defaultValue={obs[`${d.data}|${setor}`] ?? ''}
-              maxLength={500}
-              className="h-11"
-              aria-label={`Observação ${setor} ${d.rotulo}`}
-            />
-          </label>
+            {setor === 'estaleiro' && !antigas ? (
+              <CampoObservacaoPadrao setor="estaleiro" name={`obsdia_${setor}_${d.data}`} valorInicial={obs[`${d.data}|${setor}`]} rotulo={`Observação ${setor} ${d.rotulo}`} largura="w-full" />
+            ) : (
+              <input
+                name={`obsdia_${setor}_${d.data}`}
+                defaultValue={obs[`${d.data}|${setor}`] ?? ''}
+                maxLength={500}
+                className="h-11"
+                aria-label={`Observação ${setor} ${d.rotulo}`}
+              />
+            )}
+          </div>
         ))}
       </div>
     </div>

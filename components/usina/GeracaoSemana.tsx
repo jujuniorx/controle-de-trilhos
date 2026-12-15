@@ -3,6 +3,7 @@
 // Geração da semana: escolhe a equipe, depois o dia, e lança as carretas daquele dia em linhas curtas.
 // Cada carreta tem perfis (vários), barras e metragens. Local, corte e observação são do dia.
 // Tudo vai para o servidor num único campo oculto "dados" (mesmo formato de antes), que o salvamento da semana lê.
+import { SeletorObservacao } from '@/components/usina/CampoObservacaoPadrao';
 import { rotuloPerfil } from '@/lib/domain/perfil';
 import { useMemo, useRef, useState } from 'react';
 import { IconeFechar, IconeMais } from '@/components/icones/Icones';
@@ -287,8 +288,15 @@ export function GeracaoSemana({
             <input id="ger-corte" inputMode="decimal" value={x.corte} onChange={(e) => alterarDia(diaAtual.data, liderAtual.valor, { corte: e.target.value })} className="h-11 w-full text-right" />
           </div>
           <div className="field ger-obs">
-            <label htmlFor="ger-obs">Observação do dia</label>
-            <input id="ger-obs" value={x.observacao} onChange={(e) => alterarDia(diaAtual.data, liderAtual.valor, { observacao: e.target.value })} className="h-11 w-full" maxLength={500} />
+            <span className="text-sm font-medium">Observação do dia</span>
+            <SeletorObservacao
+              key={`${diaAtual.data}|${liderAtual.valor}`}
+              setor="geracao"
+              valor={x.observacao}
+              aoMudar={(texto) => alterarDia(diaAtual.data, liderAtual.valor, { observacao: texto })}
+              rotulo="Observação do dia"
+              largura="w-full"
+            />
           </div>
         </div>
 

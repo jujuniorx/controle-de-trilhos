@@ -25,6 +25,7 @@ import { FocoDia } from '@/components/usina/FocoDia';
 import { fmtMetros, fmtPeso } from '@/lib/format';
 import { ehIsoValido, faixaSemanaSegSex, intervaloDoPeriodo, type Periodo } from '@/lib/usina/periodo';
 import { FormularioUsina } from '@/components/usina/FormularioUsina';
+import { CampoObservacaoPadrao } from '@/components/usina/CampoObservacaoPadrao';
 import { GirosDoBo } from '@/components/usina/GirosDoBo';
 import { girosDoRelatorio } from '@/lib/services/relatorioTrilheiros';
 import { observacoesDoPeriodo } from '@/lib/services/observacaoSetor';
@@ -292,7 +293,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                             <input name={`jacares_${a}_${d.data}`} inputMode="numeric" defaultValue={d.ativos[a].jacares ?? ''} className="h-11 w-24 text-right" aria-label={`Jacarés ${a} ${br(d.data)}`} />
                           </td>
                           <td className="py-2">
-                            <input name={`obs_${a}_${d.data}`} defaultValue={d.ativos[a].observacao ?? ''} className="h-11 w-64" aria-label={`Observação ${a} ${br(d.data)}`} />
+                            <CampoObservacaoPadrao setor="recolhimento" name={`obs_${a}_${d.data}`} valorInicial={d.ativos[a].observacao} rotulo={`Observação ${a} ${br(d.data)}`} />
                           </td>
                         </Fragment>
                       ))}
@@ -352,7 +353,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                             <input inputMode="numeric" maxLength={5} name={`termino_${c}_${d.data}`} defaultValue={d.caminhoes[c].terminoMacro9 ?? ''} className="h-11 w-24" placeholder="17:00" aria-label={`Término ${c} ${br(d.data)}`} />
                           </td>
                           <td className="py-2">
-                            <input name={`obs_${c}_${d.data}`} defaultValue={d.caminhoes[c].observacao ?? ''} className="h-11 w-64" aria-label={`Observação ${c} ${br(d.data)}`} />
+                            <CampoObservacaoPadrao setor="caminhao" name={`obs_${c}_${d.data}`} valorInicial={d.caminhoes[c].observacao} rotulo={`Observação ${c} ${br(d.data)}`} />
                           </td>
                         </tr>
                       ))}
@@ -422,7 +423,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                             <input name={`desc_${t}_${d.data}`} inputMode="numeric" defaultValue={d.trilheiros[t].descarregadas ?? ''} className="h-11 w-24 text-right" aria-label={`Descarregadas ${t} ${br(d.data)}`} />
                           </td>
                           <td className="py-2 pl-3">
-                            <input name={`obs_${t}_${d.data}`} defaultValue={d.trilheiros[t].observacao ?? ''} className="h-11 w-full min-w-[12rem]" aria-label={`Observação ${t} ${br(d.data)}`} />
+                            <CampoObservacaoPadrao setor="trilheiro" name={`obs_${t}_${d.data}`} valorInicial={d.trilheiros[t].observacao} rotulo={`Observação ${t} ${br(d.data)}`} largura="w-full min-w-[14rem]" />
                           </td>
                         </tr>
                       ))}
