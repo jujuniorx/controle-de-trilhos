@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
 import { ajustarCiclo, acumularDescargas } from '@/lib/domain/cicloTrilheiro';
-import { salvarComposicao, salvarComposicoesDias, salvarCaminhao, trilheirosDaSemana, descargasAntesDaSemana, lancarDescargaDoDia, BARRAS_POR_TRILHEIRO, salvarTrilheirosDias, salvarManutencaoTrilheiro, apagarGiroTrilheiro, apagarManutencaoTrilheiro, zerarTrilheiro, LIDERES, COMPOSICOES, CAMINHOES_ATIVOS, salvarNomeEquipe, TRILHEIROS, type LiderValor, type CarretaGeracaoValor } from '@/lib/services/usina';
+import { salvarComposicao, salvarComposicoesDias, salvarCaminhao, salvarTrilheiroDoDia, trilheirosDaSemana, descargasAntesDaSemana, lancarDescargaDoDia, BARRAS_POR_TRILHEIRO, salvarTrilheirosDias, salvarManutencaoTrilheiro, apagarGiroTrilheiro, apagarManutencaoTrilheiro, zerarTrilheiro, LIDERES, COMPOSICOES, CAMINHOES_ATIVOS, salvarNomeEquipe, TRILHEIROS, type LiderValor, type CarretaGeracaoValor } from '@/lib/services/usina';
 import { PERFIS } from '@/lib/validation/recebimento';
 import { ehIsoValido } from '@/lib/usina/periodo';
 import { salvarObservacaoSetor } from '@/lib/services/observacaoSetor';
@@ -424,5 +424,100 @@ export async function salvarNomesEquipesAction(_: ResultadoUsina | undefined, fo
     await salvarNomeEquipe(l.valor, nome);
   }
   revalidatePath('/admin/usina');
+  return { ok: true };
+}
+
+// ─── Lançamento do dia (cartões) ────────────────────────────────────────────────
+// Cada cartão salva só o seu item no dia, com os mesmos campos da tabela da semana.
+
+/** Caminhão de solda no dia. */
+export async function salvarCaminhaoDoDiaAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
+  await requireAdmin();
+  const data = dataDoForm(formData.get('data'));
+  const caminhao = String(formData.get('item') ?? '') as (typeof CAMINHOES_ATIVOS)[number];
+  if (!data) return { ok: false, erro: 'Data inválida.' };
+  if (!CAMINHOES_ATIVOS.includes(caminhao)) return { ok: false, erro: 'Caminhão inválido.' };
+  const producaoDiaria = inteiro(formData.get('producao'));
+  const perdaDiaria = inteiro(formData.get('perda'));
+  if (producaoDiaria === 'invalido' || perdaDiaria === 'invalido') return { ok: false, erro: 'Use só números inteiros em soldas.' };
+  await salvarCaminhao(data, caminhao, {
+    local: texto(formData.get('local'), 120),
+    sub: texto(formData.get('sub'), 20),
+    producaoDiaria,
+    perdaDiaria,
+    inicioMacro1: texto(formData.get('inicio'), 10),
+    terminoMacro9: texto(formData.get('termino'), 10),
+    observacao: texto(formData.get('obs'), 500),
+  });
+  atualizar();
+  return { ok: true };
+}
+
+/** Recolhimento (W61 ou W62) no dia. */
+export async function salvarSerraDoDiaAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
+  await requireAdmin();
+  const data = dataDoForm(formData.get('data'));
+  const ativo = String(formData.get('item') ?? '') as (typeof COMPOSICOES)[number];
+  if (!data) return { ok: false, erro: 'Data inválida.' };
+  if (!COMPOSICOES.includes(ativo)) return { ok: false, erro: 'Composição inválida.' };
+  const barras = inteiro(formData.get('barras'));
+  const jacares = inteiro(formData.get('jacares'));
+  if (barras === 'invalido' || jacares === 'invalido') return { ok: false, erro: 'Use só números inteiros em barras e jacarés.' };
+  await salvarComposicao(data, ativo, barras, jacares, texto(formData.get('obs'), 500));
+  atualizar();
+  return { ok: true };
+}
+
+/** Estaleiro de solda no dia: soldas, cortes e a observação do setor. */
+export async function salvarEstaleiroDoDiaAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
+  await requireAdmin();
+  const data = dataDoForm(formData.get('data'));
+  if (!data) return { ok: false, erro: 'Data inválida.' };
+  const soldas = inteiro(formData.get('soldas'));
+  const cortes = inteiro(formData.get('cortes'));
+  if (soldas === 'invalido' || cortes === 'invalido') return { ok: false, erro: 'Use só números inteiros em soldas e cortes.' };
+  await salvarEstaleiroDia(data, soldas, cortes);
+  await salvarObservacaoSetor(data, 'estaleiro', texto(formData.get('obs'), 500));
+  atualizar();
+  return { ok: true };
+}
+
+/** Trilheiro no dia (cartão): ciclo, carregado, local, observação e as barras de cada dia do giro. */
+export async function salvarTrilheiroDoDiaAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
+  await requireAdmin();
+  const data = dataDoForm(formData.get('data'));
+  const trilheiro = String(formData.get('item') ?? '') as (typeof TRILHEIROS)[number];
+  if (!data) return { ok: false, erro: 'Data inválida.' };
+  if (!TRILHEIROS.includes(trilheiro)) return { ok: false, erro: 'Trilheiro inválido.' };
+  const datas: Record<string, string | null> = {};
+  for (const [campo, nome] of [['chegada', 'de chegada'], ['bo', 'do B.O.'], ['partida', 'de partida']] as const) {
+    const v = String(formData.get(campo) ?? '').trim();
+    if (v !== '' && !ehIsoValido(v)) return { ok: false, erro: `Data ${nome} inválida.` };
+    datas[campo] = v === '' ? null : v;
+  }
+  const carregado = inteiro(formData.get('carregado'));
+  if (carregado === 'invalido' || (carregado !== null && (carregado < 1 || carregado > 100))) return { ok: false, erro: 'Barras carregadas deve ser um número de 1 a 100.' };
+  // Barras de cada dia do giro: campos "d_AAAA-MM-DD".
+  const descargas: Record<string, number | null> = {};
+  for (const [k, v] of formData.entries()) {
+    if (!k.startsWith('d_')) continue;
+    const dia = k.slice(2);
+    if (!ehIsoValido(dia)) continue;
+    const n = inteiro(v);
+    if (n === 'invalido') return { ok: false, erro: 'Use só números inteiros nas barras.' };
+    descargas[dia] = n;
+  }
+  const r = await salvarTrilheiroDoDia(trilheiro, data, {
+    chegada: datas.chegada,
+    bo: datas.bo,
+    partida: datas.partida,
+    local: texto(formData.get('local'), 60),
+    carregado,
+    observacao: texto(formData.get('obs'), 500),
+    descargas,
+  });
+  if (!r.ok) return { ok: false, erro: r.erro };
+  atualizar();
+  revalidatePath('/admin/estoque');
   return { ok: true };
 }

@@ -1198,3 +1198,42 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .trp-detalhe { margin: 0; font-size: .78rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .trp-concluido { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; font-weight: 600; color: var(--ok); }
 .trp-lancar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* Lançamento do dia (Usina): navegação, faixa da semana e cartões por item. */
+.lan-dia { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lan-dia-nav { display: flex; align-items: center; gap: 8px; }
+.lan-dia-atual { font-size: 1.15rem; font-weight: 800; }
+.lan-dia-atual small { display: block; font-size: .75rem; font-weight: 600; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .04em; }
+.lan-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.lan-semana a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-size: .78rem; color: var(--ink-muted); text-decoration: none; }
+.lan-semana a b { font-size: .9rem; color: var(--ink); }
+.lan-semana a.atual { outline: 2px solid var(--primary); }
+.lan-semana a .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-3); }
+.lan-semana a.feito .ponto { background: var(--ok); }
+.lan-semana a.parcial .ponto { background: var(--warn); }
+.lan-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.lan-cartao { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.lan-cartao.sujo, .trp-cartao.sujo { border-color: var(--warn); }
+.lan-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.lan-titulo { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.lan-detalhe { margin: 0; font-size: .78rem; color: var(--ink-muted); }
+.lan-status { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-muted); white-space: nowrap; }
+.lan-status.ok { background: var(--ok-bg); color: var(--ok); }
+.lan-situacoes { display: flex; gap: 6px; flex-wrap: wrap; }
+.lan-chip { height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); font-size: .85rem; font-weight: 600; color: var(--ink); cursor: pointer; }
+.lan-chip.ativo { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.lan-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lan-campo { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; color: var(--ink-muted); min-width: 0; }
+.lan-campo > span { display: inline-flex; align-items: center; gap: 4px; }
+.lan-obs { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; color: var(--ink-muted); }
+.lan-totais { margin: 0; display: flex; gap: 12px; flex-wrap: wrap; font-size: .78rem; color: var(--ink-muted); }
+.lan-totais b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.lan-acoes { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.lan-aviso { margin: 0; font-size: .78rem; color: var(--warn); }
+.lan-semana-tabela > summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.trp-datas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.trp-aviso { margin: 0; font-size: .78rem; color: var(--warn); }
+.trp-descargas { display: flex; flex-direction: column; gap: 6px; }
+.trp-descargas-tit { margin: 0; font-size: .78rem; font-weight: 600; color: var(--ink-muted); }
+.trp-dia { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.trp-dia.hoje span { font-weight: 700; }

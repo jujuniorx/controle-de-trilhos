@@ -32,10 +32,16 @@ import { observacoesDoPeriodo } from '@/lib/services/observacaoSetor';
 import { ObservacoesDoSetor } from '@/components/usina/ObservacoesDoSetor';
 import { estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, trilheirosDaSemana, painelTrilheiros } from '@/lib/services/usina';
 import { PainelTrilheiros } from '@/components/usina/PainelTrilheiros';
+import { CartaoLancamento } from '@/components/usina/CartaoLancamento';
+import { lancamentoDoDia } from '@/lib/services/lancamentoDia';
+import { ROTULO_CAMINHAO } from '@/lib/services/onePageUsina';
 import {
   salvarManutencaoAction,
   salvarTrilheirosSemanaAction,
-  lancarDescargaAction,
+  salvarTrilheiroDoDiaAction,
+  salvarCaminhaoDoDiaAction,
+  salvarSerraDoDiaAction,
+  salvarEstaleiroDoDiaAction,
   salvarManutencaoTrilheiroAction,
   salvarEstaleiroSemanaAction,
   salvarSerraSemanaAction,
@@ -67,12 +73,54 @@ function Cartao({ rotulo, valor }: { rotulo: string; valor: string | number }) {
 }
 
 const NOME_DIA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
-export default async function UsinaPage({ searchParams }: { searchParams: Promise<{ periodo?: string; data?: string; setor?: string }> }) {
+const NOME_DIA_DOMINGO_PRIMEIRO = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+type StatusDia = 'feito' | 'parcial' | '';
+
+/** Dia que está sendo lançado: setas para o dia anterior e o próximo e a semana com o que já foi lançado. */
+function DiaUsina({ setor, data, semana, hoje }: { setor: string; data: string; semana: { data: string; status: StatusDia }[]; hoje: string }) {
+  const href = (d: string) => `/admin/usina?setor=${setor}&data=${d}`;
+  const nome = NOME_DIA_DOMINGO_PRIMEIRO[new Date(`${data}T12:00:00Z`).getUTCDay()];
+  const ontem = somarDiasPagina(hoje, -1);
+  const pendentes = semana.filter((d) => d.data < data && d.status !== 'feito').length;
+  return (
+    <div className="card space-y-3">
+      <div className="lan-dia">
+        <div className="lan-dia-atual">
+          <small>{data === ontem ? 'Lançando ontem' : data === hoje ? 'Lançando hoje' : 'Lançando'}</small>
+          {nome}, {br(data)}
+        </div>
+        <div className="lan-dia-nav">
+          <a className="btn btn-ghost h-11" href={href(somarDiasPagina(data, -1))} aria-label="Dia anterior">‹ Anterior</a>
+          {data !== ontem && <a className="btn btn-secondary h-11" href={href(ontem)}>Ontem</a>}
+          <a className="btn btn-ghost h-11" href={href(somarDiasPagina(data, 1))} aria-label="Próximo dia">Próximo ›</a>
+        </div>
+      </div>
+      <nav className="lan-semana" aria-label="Dias da semana">
+        {semana.map((d, i) => (
+          <a key={d.data} href={href(d.data)} className={`${d.data === data ? 'atual' : ''} ${d.status}`} aria-current={d.data === data ? 'date' : undefined}>
+            {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'][i]}
+            <b>{d.data.slice(8, 10)}</b>
+            <span className="ponto" aria-hidden="true" />
+            <span className="sr-only">{d.status === 'feito' ? 'lançado' : d.status === 'parcial' ? 'lançado em parte' : 'não lançado'}</span>
+          </a>
+        ))}
+      </nav>
+      {pendentes > 0 && (
+        <p className="text-sm text-ink-muted">
+          {pendentes === 1 ? 'Um dia antes deste ainda não foi lançado por completo' : `${pendentes} dias antes deste ainda não foram lançados por completo`} (ponto cinza ou amarelo).
+        </p>
+      )}
+    </div>
+  );
+}
+export default async function UsinaPage({ searchParams }: { searchParams: Promise<{ periodo?: string; data?: string; setor?: string; lider?: string }> }) {
   const params = await searchParams;
   // Um setor por vez: o da aba escolhida (Estaleiro quando não vem nenhum).
   const setor = SETORES.some(([id]) => id === params.setor) ? (params.setor as string) : 'estaleiro';
   const periodo = periodoValido(params.periodo);
-  const data = ehIsoValido(params.data) ? params.data : hojeIso();
+  // Os lançamentos (e o relatório) são sempre do dia anterior: a tela abre nele.
+  const data = ehIsoValido(params.data) ? params.data : somarDiasPagina(hojeIso(), -1);
 
 
   const faixaTela = intervaloDoPeriodo(periodo, data);
@@ -97,6 +145,23 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
     observacoesDoPeriodo(est.semana, somarDiasPagina(est.semana, 6)),
     setor === 'trilheiros' ? painelTrilheiros(data) : Promise.resolve([]),
   ]);
+  const doDia = await lancamentoDoDia(data);
+  // Situação de cada dia da semana no setor da aba: tudo lançado, parte ou nada.
+  const situacao = (feitos: number, total: number): StatusDia => (feitos === 0 ? '' : feitos >= total ? 'feito' : 'parcial');
+  const temValor = (o: Record<string, unknown>) => Object.values(o).some((v) => v !== null && v !== '' && !(Array.isArray(v) && v.length === 0));
+  const statusSemana = diasSemana.map((d, i) => {
+    let st: StatusDia = '';
+    if (setor === 'estaleiro') st = situacao(d.soldas != null || d.cortes != null || !!observacoesSemana[`${d.data}|estaleiro`] ? 1 : 0, 1);
+    if (setor === 'composicoes') st = situacao(COMPOSICOES.filter((a) => temValor(serraSemana[i].ativos[a])).length, COMPOSICOES.length);
+    if (setor === 'caminhao') st = situacao(CAMINHOES_ATIVOS.filter((c) => temValor(caminhoesSemana[i].caminhoes[c])).length, CAMINHOES_ATIVOS.length);
+    if (setor === 'geracao') {
+      const ls = geracaoSemana[i].lideres as Record<string, { local: string | null; corteM: number | null; observacao: string | null; carretas: unknown[] }>;
+      st = situacao(LIDERES.filter((l) => { const x = ls[l.valor]; return !!(x?.local || x?.corteM != null || x?.observacao || x?.carretas.length); }).length, LIDERES.length);
+    }
+    if (setor === 'trilheiros') st = situacao(TRILHEIROS.filter((t) => trilheirosSemana[i].trilheiros[t].observacao || trilheirosSemana[i].trilheiros[t].noDia != null).length, TRILHEIROS.length);
+    return { data: d.data, status: st };
+  });
+  const geracaoDoDia = geracaoSemana.find((d) => d.data === data);
   // Padrão das observações: uma por item em cada dia (W61/W62, cada caminhão, cada líder, cada trilheiro).
   // Só o Estaleiro, que não tem itens, usa a observação do dia do setor. Texto antigo de setor continua visível até ser passado para o item.
   const temObservacaoAntiga = (chave: string) => Object.entries(observacoesSemana).some(([k, v]) => k.endsWith(`|${chave}`) && v.trim() !== '');
@@ -149,7 +214,9 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
         hoje={hojeIso()}
       />
 
-      <FocoDia dias={diasSemana.map((d, i) => ({ data: d.data, nome: NOME_DIA[i].slice(0, 3), numero: d.data.slice(8) }))} inicial={data} hoje={hojeIso()} mostrarBarra={setor !== 'geracao'}>
+      <DiaUsina setor={setor} data={data} semana={statusSemana} hoje={hojeIso()} />
+
+      <FocoDia dias={diasSemana.map((d, i) => ({ data: d.data, nome: NOME_DIA[i].slice(0, 3), numero: d.data.slice(8) }))} inicial={data} hoje={hojeIso()} mostrarBarra={false}>
       <div className="space-y-8">
       {/* ── Estaleiro de solda ─────────────────────────────────────── */}
       {setor === 'estaleiro' && (
@@ -163,7 +230,25 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
           <Cartao rotulo="Sucata saída (t)" valor={fmtPeso(est.carreta.sucataT)} />
         </div>
 
-        <div className="card space-y-3">
+        <div className="lan-grade">
+          <CartaoLancamento
+            titulo="Estaleiro de solda"
+            ocultos={{ data }}
+            campos={[
+              { nome: 'soldas', rotulo: 'Soldas (und)', tipo: 'inteiro', valor: doDia.estaleiro.hoje.soldas, ontem: doDia.estaleiro.ontem.soldas, producao: true, naoRepetir: true },
+              { nome: 'cortes', rotulo: 'Cortes (und)', tipo: 'inteiro', valor: doDia.estaleiro.hoje.cortes, ontem: doDia.estaleiro.ontem.cortes, producao: true, naoRepetir: true },
+            ]}
+            observacao={{ setor: 'estaleiro', valor: doDia.estaleiro.hoje.observacao, ontem: doDia.estaleiro.ontem.observacao }}
+            situacoes={[{ rotulo: 'Produção normal', observacao: 'Produção normal' }, { rotulo: 'Folga', observacao: 'Folga', semProducao: true }, { rotulo: 'Manutenção', observacao: 'Parada para manutenção programada', semProducao: true }]}
+            totais={[{ rotulo: 'Soldas no mês', valor: String(doDia.estaleiro.mes.soldas) }, { rotulo: 'Cortes no mês', valor: String(doDia.estaleiro.mes.cortes) }]}
+            lancado={doDia.estaleiro.lancado}
+            acao={salvarEstaleiroDoDiaAction}
+          />
+        </div>
+
+        <details className="card lan-semana-tabela">
+          <summary>Ver a semana (tabela)</summary>
+          <div className="space-y-3 pt-2">
           <CabecalhoSemana semana={est.semana} ajuda="Lance cada dia e salve tudo de uma vez." />
           <FormularioUsina acao={salvarEstaleiroSemanaAction} rotuloBotao="Salvar a semana">
             <input type="hidden" name="semana" value={est.semana} />
@@ -198,7 +283,8 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
             </div>
                       <ObservacoesDoSetor setor="estaleiro" dias={diasObservacao} obs={observacoesSemana} />
           </FormularioUsina>
-        </div>
+          </div>
+        </details>
 
         <div className="card space-y-3">
           <p className="font-semibold">Manutenção da semana</p>
@@ -249,8 +335,38 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
             </div>
           </FormularioUsina>
         </div>
-        <div className="card space-y-3">
-          <CabecalhoSemana semana={est.semana} ajuda="Lance as carretas de cada dia com os perfis, e salve a semana de uma vez." />
+        <div className="lan-grade">
+          {LIDERES.map((l) => {
+            const x = geracaoDoDia?.lideres[l.valor] as { local: string | null; corteM: number | null; observacao: string | null; carretas: unknown[]; carregamentoM: number; quantidade: number } | undefined;
+            const lancado = !!(x && (x.local || x.corteM != null || x.observacao || x.carretas.length));
+            const ativa = (params.lider ?? LIDERES[0].valor) === l.valor;
+            return (
+              <div key={l.valor} className={`lan-cartao${ativa ? ' sujo' : ''}`} style={ativa ? { borderColor: 'var(--primary)' } : undefined}>
+                <div className="lan-topo">
+                  <div>
+                    <p className="lan-titulo">{l.rotulo}</p>
+                    {nomesEquipes[l.valor] && <p className="lan-detalhe">{nomesEquipes[l.valor]}</p>}
+                  </div>
+                  <span className={`lan-status${lancado ? ' ok' : ''}`}>{lancado ? 'Lançado' : 'Não lançado'}</span>
+                </div>
+                <p className="lan-totais">
+                  <span>Local: <b>{x?.local || '—'}</b></span>
+                  <span>Carretas: <b>{x?.carretas.length ?? 0}</b></span>
+                  <span>Barras: <b>{x?.quantidade ?? 0}</b></span>
+                  <span>Carregado: <b>{fmtMetros(x?.carregamentoM ?? 0)} m</b></span>
+                </p>
+                {x?.observacao && <p className="lan-detalhe">{x.observacao}</p>}
+                <div className="lan-acoes">
+                  <a className={`btn h-11 ${ativa ? 'btn-primary' : 'btn-secondary'}`} href={`/admin/usina?setor=geracao&data=${data}&lider=${l.valor}#editor-geracao`}>
+                    {ativa ? 'Editando abaixo' : lancado ? 'Editar' : 'Lançar'}
+                  </a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="card space-y-3" id="editor-geracao">
+          <CabecalhoSemana semana={est.semana} ajuda="Escolha a equipe e o dia, lance as carretas com os perfis e salve." />
           <FormularioUsina acao={salvarGeracaoSemanaAction} rotuloBotao="Salvar a semana">
             <input type="hidden" name="semana" value={est.semana} />
             <GeracaoSemana
@@ -258,6 +374,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
               lideres={LIDERES.map((l) => ({ ...l, rotulo: nomesEquipes[l.valor] ? `${l.rotulo} · ${nomesEquipes[l.valor]}` : l.rotulo }))}
               opcoesPerfis={PERFIS_ESCOLHA}
               diaInicial={data}
+              liderInicial={params.lider}
             />
           </FormularioUsina>
         </div>
@@ -269,7 +386,27 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
       {setor === 'composicoes' && (
       <section className="space-y-4" aria-labelledby="composicoes">
         <h2 id="composicoes" className="section-title scroll-mt-24">Recolhimento serra</h2>
-        <div className="card space-y-3">
+        <div className="lan-grade">
+          {doDia.serra.map((w) => (
+            <CartaoLancamento
+              key={`${w.ativo}|${data}`}
+              titulo={w.ativo}
+              ocultos={{ data, item: w.ativo }}
+              campos={[
+                { nome: 'barras', rotulo: 'Barras', tipo: 'inteiro', valor: w.hoje.barras, ontem: w.ontem.barras, producao: true, naoRepetir: true },
+                { nome: 'jacares', rotulo: 'Jacarés', tipo: 'inteiro', valor: w.hoje.jacares, ontem: w.ontem.jacares, producao: true, naoRepetir: true },
+              ]}
+              observacao={{ setor: 'recolhimento', valor: w.hoje.observacao, ontem: w.ontem.observacao }}
+              situacoes={[{ rotulo: 'Recolhimento', observacao: 'Recolhimento realizado' }, { rotulo: 'Sem recolhimento', observacao: 'Sem recolhimento', semProducao: true }, { rotulo: 'Folga', observacao: 'Folga', semProducao: true }, { rotulo: 'Deslocamento', observacao: 'Deslocamento', semProducao: true }]}
+              totais={[{ rotulo: 'Barras no mês', valor: String(w.mes.barras) }]}
+              lancado={w.lancado}
+              acao={salvarSerraDoDiaAction}
+            />
+          ))}
+        </div>
+        <details className="card lan-semana-tabela">
+          <summary>Ver a semana (tabela)</summary>
+          <div className="space-y-3 pt-2">
           <CabecalhoSemana semana={est.semana} ajuda="Lance cada dia e salve tudo de uma vez." />
           <FormularioUsina acao={salvarSerraSemanaAction} rotuloBotao="Salvar a semana">
             <input type="hidden" name="semana" value={est.semana} />
@@ -310,7 +447,8 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
             </div>
                       {temObservacaoAntiga('serra') && <ObservacoesDoSetor setor="serra" dias={diasObservacao} obs={observacoesSemana} antigas />}
           </FormularioUsina>
-        </div>
+          </div>
+        </details>
       </section>
 
       )}
@@ -319,7 +457,31 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
       {setor === 'caminhao' && (
       <section className="space-y-4" aria-labelledby="caminhao">
         <h2 id="caminhao" className="section-title scroll-mt-24">Caminhão de solda</h2>
-        <div className="card space-y-3">
+        <div className="lan-grade">
+          {doDia.caminhoes.map((c) => (
+            <CartaoLancamento
+              key={`${c.caminhao}|${data}`}
+              titulo={ROTULO_CAMINHAO[c.caminhao] ?? c.caminhao}
+              ocultos={{ data, item: c.caminhao }}
+              campos={[
+                { nome: 'producao', rotulo: 'Soldas', tipo: 'inteiro', valor: c.hoje.producao, ontem: c.ontem.producao, producao: true, naoRepetir: true },
+                { nome: 'perda', rotulo: 'Soldas reprovadas', tipo: 'inteiro', valor: c.hoje.perda, ontem: c.ontem.perda, producao: true, naoRepetir: true },
+                { nome: 'local', rotulo: 'Local', tipo: 'texto', valor: c.hoje.local, ontem: c.ontem.local, placeholder: 'ZRX' },
+                { nome: 'sub', rotulo: 'Sub', tipo: 'texto', valor: c.hoje.sub, ontem: c.ontem.sub, placeholder: '170' },
+                { nome: 'inicio', rotulo: 'Início (macro 1)', tipo: 'hora', valor: c.hoje.inicio, ontem: c.ontem.inicio, placeholder: '07:00', producao: true },
+                { nome: 'termino', rotulo: 'Término (macro 9)', tipo: 'hora', valor: c.hoje.termino, ontem: c.ontem.termino, placeholder: '17:00', producao: true },
+            ]}
+              observacao={{ setor: 'caminhao', valor: c.hoje.observacao, ontem: c.ontem.observacao }}
+              situacoes={[{ rotulo: 'Operação', observacao: 'Operação Rumo' }, { rotulo: 'Folga', observacao: 'Folga', semProducao: true }, { rotulo: 'Deslocamento', observacao: 'Deslocamento', semProducao: true }, { rotulo: 'Faixa negada', observacao: 'Faixa negada', semProducao: true }]}
+              totais={[{ rotulo: 'Soldas no mês', valor: String(c.mes.soldas) }, { rotulo: 'Reprovadas no mês', valor: String(c.mes.reprovadas) }]}
+              lancado={c.lancado}
+              acao={salvarCaminhaoDoDiaAction}
+            />
+          ))}
+        </div>
+        <details className="card lan-semana-tabela">
+          <summary>Ver a semana (tabela)</summary>
+          <div className="space-y-3 pt-2">
           <CabecalhoSemana semana={est.semana} ajuda="Lance cada dia e salve tudo de uma vez." />
           <FormularioUsina acao={salvarCaminhoesSemanaAction} rotuloBotao="Salvar a semana">
             <input type="hidden" name="semana" value={est.semana} />
@@ -374,7 +536,8 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
             ))}
                       {temObservacaoAntiga('caminhao') && <ObservacoesDoSetor setor="caminhao" dias={diasObservacao} obs={observacoesSemana} antigas />}
           </FormularioUsina>
-        </div>
+          </div>
+        </details>
       </section>
 
       )}
@@ -389,11 +552,13 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
           <Cartao rotulo="Manutenções no período" valor={tril.manutencoes.length} />
         </div>
 
-        <PainelTrilheiros trilheiros={painel} data={data} acao={lancarDescargaAction} />
+        <PainelTrilheiros trilheiros={painel} data={data} acao={salvarTrilheiroDoDiaAction} />
 
         <GirosDoBo giros={girosTela} />
 
-        <div className="card space-y-3">
+        <details className="card lan-semana-tabela">
+          <summary>Ver a semana (tabela)</summary>
+          <div className="space-y-3 pt-2">
           <CabecalhoSemana semana={est.semana} ajuda="Para cada trilheiro: a chegada na usina abre um giro novo; depois o B.O. e a partida. Em cada dia, lance só as barras descarregadas naquele dia: o sistema soma no giro." />
           <FormularioUsina acao={salvarTrilheirosSemanaAction} rotuloBotao="Salvar a semana">
             <input type="hidden" name="semana" value={est.semana} />
@@ -455,7 +620,8 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
               </div>
             ))}
           </FormularioUsina>
-        </div>
+          </div>
+        </details>
 
         <details className="card">
           <summary className="cursor-pointer font-semibold">Registrar manutenção do trilheiro</summary>

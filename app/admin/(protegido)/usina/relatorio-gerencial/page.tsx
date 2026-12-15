@@ -28,7 +28,9 @@ export default async function RelatorioGerencialUsina({ searchParams }: { search
   const modo = 'diario' as ModoRelatorio;
   const colunas: Coluna[] = ['dia', 'mes'];
   const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
-  const data = ehIsoValido(params.data) ? params.data : hoje;
+  // O relatório que vai para a gerência é sempre o do dia anterior: abre nele quando não vem data.
+  const ontem = new Date(Date.parse(`${hoje}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
+  const data = ehIsoValido(params.data) ? params.data : ontem;
   // Vários dias (ex.: na segunda, sexta a domingo) só no formato diário.
   const desde = modo === 'diario' ? desdeValido(params.desde, data) : data;
   const varios = desde < data;
