@@ -70,6 +70,14 @@ export function ehFeriadoNacional(iso: string): boolean {
   return moveis.includes(iso);
 }
 
+// Treinamento de uma pessoa só ("Weslley treinamento NR35", "integração do Cristian") não para a equipe: sai do texto.
+const NAO_NOME = new Set(['em', 'de', 'do', 'da', 'no', 'na', 'para', 'equipe', 'e', 'com', 'o', 'a', 'sem', 'realizando', 'fazendo', 'teve', 'houve', 'ter', 'apenas', 'so', 'hoje', 'dia']);
+function semTreinamentoIndividual(f: string): string {
+  return f
+    .replace(/\b([a-z]{3,})\s+(?:treinamento|curso)\b(?:\s+(?:de\s+)?(?:nr\s?\d+|[a-z0-9]+))?/g, (trecho, antes: string) => (NAO_NOME.has(antes) ? trecho : ' '))
+    .replace(/integracao d[oa] [a-z]+(?:\s+com\s+(?:o\s+|a\s+)?[a-z]+(?:\s+[a-z]+)?)?/g, ' ');
+}
+
 const ehFimDeSemana = (iso: string) => [0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay());
 
 /** Lê o texto da observação e o campo de barras do dia. */
@@ -82,6 +90,8 @@ export function lerMotivo(texto: string, { data, barrasDoDia }: { data: string; 
         .replace(/[^,]*\b[ds]\s*\+\s*\d[^,]*/g, ' ')
         .replace(/(?:previs|programad\w* (?:descarga|para)|reprogramad)[^,]*/g, ' ')
         .trim(),
+    )
+    .map((f) => semTreinamentoIndividual(f).trim(),
     )
     .filter(Boolean);
   const s = frases.join(' ; ');

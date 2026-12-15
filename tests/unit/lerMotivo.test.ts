@@ -55,6 +55,15 @@ describe('lerMotivo: o que a equipe escreve vira motivo', () => {
     expect(ler('manutenção na comporta').motivo).toBe('MANUTENCAO_TRILHEIRO');
   });
 
+  it('curso de uma pessoa só não para a equipe: não é treinamento', () => {
+    expect(ler('Equipe E40 Alan e Wilian substituição corrente / deslocamento p hotel / Weslley treinamento NR35').motivo).toBe('DESLOCAMENTO_EQUIPE');
+    expect(ler('alysson treinamento NR35 e deslocamento p Hotel').motivo).toBe('DESLOCAMENTO_EQUIPE');
+    expect(ler('DDS na usina, integração do Cristian com TST Rumo').motivo).toBeNull();
+    expect(ler('Curso NR20 e deslocamento para Hotel').motivo).toBe('EQUIPE_TREINAMENTO');
+    expect(ler('treinamento de emissão de PT, deslocamento para Embu das Artes').motivo).toBe('EQUIPE_TREINAMENTO');
+    expect(ler('Sem equipe (em treinamento no E42)').motivo).toBe('EQUIPE_TREINAMENTO');
+  });
+
   it('sem programação: dia útil é o PCM; fim de semana e feriado não', () => {
     expect(ler('E42 sem programação apenas checklist').motivo).toBe('SEM_PROGRAMACAO');
     expect(ler('sem programação', SABADO).motivo).toBe('SEM_INTERVALO_FIM_SEMANA');
