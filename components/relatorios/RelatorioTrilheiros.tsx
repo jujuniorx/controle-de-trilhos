@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import type { RelatorioTrilheiros } from '@/lib/domain/relatorioTrilheiros';
 import { GRUPOS_MOTIVO, type Justificativas } from '@/lib/domain/motivosTrilheiro';
 import { CSS_FONTE_INTER_RELATORIO, FAMILIA_INTER_RELATORIO } from '@/components/relatorios/fonteInterRelatorio';
@@ -56,12 +55,8 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
   ];
   const cw = (W - 120 - 3 * 20) / 4;
 
-  // Resumo do período: frases curtas antes dos gráficos.
-  const temIndisp = !!justificativas && justificativas.linhas.some((l) => l.grupo !== 'GIRO' && l.grupo !== 'LIBERADO' && l.dias > 0);
-  const nResumo = 1 + (m.intervaloMedio === null ? 0 : 1) + (m.esperaMedia === null ? 0 : 1) + (m.carregamentoMedio == null ? 0 : 1) + (temIndisp ? 1 : 0);
-  const yResumo = 460;
-  const hResumo = 62 + nResumo * 34;
-  const DY = hResumo + 30;
+  // Deslocamento vertical das seções (o resumo do período em frases saiu do relatório).
+  const DY = 0;
 
   // Linha do tempo.
   const y0 = 500 + DY;
@@ -224,67 +219,6 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
           </g>
         );
       })}
-
-      {/* Resumo do período */}
-      <Cartao x={60} y={yResumo} w={W - 120} h={hResumo} />
-      <rect x={60} y={yResumo} width={6} height={hResumo} rx={3} fill={AZUL} />
-      <text x={100} y={yResumo + 40} fontSize={15} fontWeight={800} letterSpacing={1.5} fill={APAGADO}>RESUMO DO PERÍODO</text>
-      {(() => {
-        const frases: ReactNode[] = [];
-        const desc = m.barras === 0 ? 0 : m.descarregadas / m.barras;
-        frases.push(
-          m.barras === 0 ? <>Nenhum giro registrado no período.</> : (
-            <>
-              <tspan fontWeight={900}>{`${num(m.barras)} barras`}</tspan>{' enviadas em '}
-              <tspan fontWeight={900}>{`${num(m.giros)} ${m.giros === 1 ? 'giro' : 'giros'}`}</tspan>
-              {desc >= 1 ? ', todas descarregadas.' : `, ${pct(desc)} descarregadas.`}
-            </>
-          ),
-        );
-        if (m.intervaloMedio !== null) {
-          frases.push(
-            <>
-              {'Cada trilheiro realizou, em média, um giro a cada '}
-              <tspan fontWeight={900}>{`${num(m.intervaloMedio)} dias`}</tspan>.
-            </>,
-          );
-        }
-        if (m.carregamentoMedio != null) {
-          frases.push(
-            <>
-              {'Da chegada na usina até o B.O., o carregamento levou, em média, '}
-              <tspan fontWeight={900}>{`${num(m.carregamentoMedio)} ${m.carregamentoMedio === 1 ? 'dia' : 'dias'}`}</tspan>
-              {m.girosComChegada < m.giros ? ` (${m.girosComChegada} de ${m.giros} giros com a chegada lançada).` : '.'}
-            </>,
-          );
-        }
-        if (m.esperaMedia !== null) {
-          frases.push(
-            <>
-              {'Após a liberação no B.O., a saída da usina ocorreu, em média, '}
-              <tspan fontWeight={900}>{`${num(m.esperaMedia)} ${m.esperaMedia === 1 ? 'dia' : 'dias'} depois`}</tspan>
-              {m.maiorEspera && m.maiorEspera.dias > m.esperaMedia ? ` (maior espera: ${m.maiorEspera.trilheiro}, B.O. de ${m.maiorEspera.bo}, ${num(m.maiorEspera.dias)} dias).` : '.'}
-            </>,
-          );
-        }
-        if (temIndisp && grupoPrincipal && diasTotal > 0) {
-          frases.push(
-            <>
-              {'Houve indisponibilidade em '}
-              <tspan fontWeight={900} fill="#d9644a">{`${pct(diasProblema / diasTotal)} dos dias`}</tspan>
-              {', e a '}
-              <tspan fontWeight={900} fill={grupoPrincipal.cor}>{grupoPrincipal.rotulo.toLowerCase()}</tspan>
-              {` concentrou ${pct(grupoPrincipal.dias / Math.max(1, diasProblema))} dela.`}
-            </>,
-          );
-        }
-        return frases.map((f, i) => (
-          <g key={i}>
-            <circle cx={106} cy={yResumo + 70 + i * 34} r={4} fill={AZUL} />
-            <text x={122} y={yResumo + 76 + i * 34} fontSize={18} fontWeight={500} fill={TINTA}>{f}</text>
-          </g>
-        ));
-      })()}
 
       {/* Linha do tempo */}
       <Secao y={y0} titulo="Cronograma de giros" />

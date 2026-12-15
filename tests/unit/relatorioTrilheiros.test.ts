@@ -34,7 +34,7 @@ describe('relatório dos trilheiros', () => {
     expect(m.toneladas).toBeCloseTo(10514.4, 1);
     expect(m.km).toBeCloseTo(158.2, 1);
     expect(m.intervaloMedio).toBe(67);
-    expect(m.subtitulo).toBe('Período de 01/01/2026 a 25/11/2026 · por data do B.O.');
+    expect(m.subtitulo).toBe('Período de 01/01/2026 a 14/12/2026 · por data do B.O.');
   });
 
   it('separa o que foi levado por perfil e novo/reemprego', () => {

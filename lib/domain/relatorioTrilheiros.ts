@@ -222,7 +222,7 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
   const inicioTxt = br(p.inicio);
   const subtitulo = p.mes
     ? `Período de ${MESES_LONGOS[p.mes - 1]} de ${p.ano} · por data do B.O.`
-    : `Período de ${inicioTxt} a ${br(ultimo ?? p.fim)} · por data do B.O.`;
+    : `Período de ${inicioTxt} a ${br(p.fim)} · por data do B.O.`;
 
   return {
     titulo: 'Trilheiros',
