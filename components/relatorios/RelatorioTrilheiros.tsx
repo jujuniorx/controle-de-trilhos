@@ -159,7 +159,9 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
   const hCartaoT = comCausaNoCartao ? 156 : 96;
 
   // Resumo por trilheiro.
-  const y3 = y2 + 50 + alturaJ + 40;
+  // Sem motivos lançados no período, a seção de indisponibilidade não aparece (e os cartões sobem).
+  const semJustificativas = !js || diasTotal === 0;
+  const y3 = semJustificativas ? y2 : y2 + 50 + alturaJ + 40;
   const H = y3 + hCartaoT + 70;
   const rw = (W - 120 - 2 * 20) / 3;
 
@@ -379,12 +381,10 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
       })}
 
       {/* Por que não houve descarga */}
-      <Secao y={y2} titulo="Indisponibilidade para descarga" />
-      <Cartao x={60} y={y2 + 50} w={W - 120} h={alturaJ} />
-      {!js || diasTotal === 0 ? (
-        <text x={W / 2} y={y2 + 50 + alturaJ / 2 + 6} textAnchor="middle" fontSize={18} fontWeight={600} fill={APAGADO}>Nenhuma justificativa lançada no período</text>
-      ) : (
+      {!semJustificativas && (
         <>
+          <Secao y={y2} titulo="Indisponibilidade para descarga" />
+          <Cartao x={60} y={y2 + 50} w={W - 120} h={alturaJ} />
           {/* A: como os dias foram usados */}
           <text x={100} y={y2 + 94} fontSize={18} fontWeight={800} fill={TINTA}>Distribuição dos dias no período</text>
           <text x={W - 100} y={y2 + 94} textAnchor="end" fontSize={14} fontWeight={600} fill={APAGADO}>Total consolidado E40, E42 e E46</text>
