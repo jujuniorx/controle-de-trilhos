@@ -1,17 +1,12 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { IconeCheck } from '@/components/icones/Icones';
+import { useRef } from 'react';
 
 type Coluna = 'dia' | 'semana' | 'mes';
 
-const NOME_COLUNA: Record<Coluna, string> = { dia: 'Dia', semana: 'Semana', mes: 'No mês' };
-const ORDEM: Coluna[] = ['dia', 'semana', 'mes'];
-
 /**
- * Opções do relatório gerencial num formulário só: colunas, dia e (no diário) o dia inicial.
- * Mudou algo, o relatório já é gerado, sem botão de aplicar.
- * As colunas só aparecem quando valem (no mensal o relatório é um acumulado só).
+ * Opções do relatório gerencial: o dia e, se quiser, o dia inicial (vários dias somados).
+ * O relatório é sempre diário, com as colunas Dia e No mês. Mudou algo, o relatório já é gerado.
  */
 export function OpcoesRelatorio({
   modo,
@@ -27,19 +22,11 @@ export function OpcoesRelatorio({
   colunas: Coluna[];
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const [marcadas, setMarcadas] = useState<Coluna[]>(colunas);
+  const marcadas = colunas;
 
   function aplicar() {
     // Espera o React atualizar os campos antes de enviar.
     setTimeout(() => formRef.current?.requestSubmit(), 0);
-  }
-
-  function alternar(c: Coluna) {
-    const ligada = marcadas.includes(c);
-    // Sempre sobra pelo menos uma coluna.
-    if (ligada && marcadas.length === 1) return;
-    setMarcadas(ORDEM.filter((x) => (x === c ? !ligada : marcadas.includes(x))));
-    aplicar();
   }
 
   const rotuloDia = modo === 'diario' ? 'Até o dia' : modo === 'semanal' ? 'Semana do dia' : 'Mês do dia';
@@ -48,30 +35,8 @@ export function OpcoesRelatorio({
     <form ref={formRef} method="get" className="flex flex-wrap items-end gap-4" aria-label="Opções do relatório">
       <input type="hidden" name="modo" value={modo} />
 
-      {modo !== 'mensal' && (
-        <fieldset className="space-y-1">
-          <legend className="kv-label">Mostrar</legend>
-          <div className="flex flex-wrap gap-2">
-            {ORDEM.map((c) => {
-              const ligada = marcadas.includes(c);
-              return (
-                <label key={c} className={`btn h-11 cursor-pointer gap-2 ${ligada ? 'btn-secondary' : 'btn-ghost'}`}>
-                  <input
-                    type="checkbox"
-                    name="col"
-                    value={c}
-                    checked={ligada}
-                    onChange={() => alternar(c)}
-                    className="sr-only"
-                  />
-                  {ligada && <IconeCheck size={14} />}
-                  {NOME_COLUNA[c]}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
+      {/* Colunas fixas (dia e mês): a escolha fica escondida, mas o formulário continua mandando. */}
+      {marcadas.map((c) => <input key={c} type="hidden" name="col" value={c} />)}
 
       {modo === 'diario' && (
         <div className="space-y-1">

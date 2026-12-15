@@ -3,7 +3,7 @@ import { totaisDoAnoAte } from '@/lib/services/usina';
 import { fmtMetros } from '@/lib/format';
 import { Setor, Resumo, TrilheirosBloco, CaminhoesBloco } from '@/components/usina/RelatorioSetores';
 import { CampoObservacao, CHAVE_SETOR } from '@/components/usina/ObservacoesSetorRelatorio';
-import { ehIsoValido, modoValido, linksModo, rotuloPeriodo, colunasValidas, desdeValido, ultimoFimDeSemana, rotuloFaixaCurta, TODAS_COLUNAS, type Coluna } from '@/lib/usina/periodo';
+import { ehIsoValido, rotuloPeriodo, desdeValido, ultimoFimDeSemana, rotuloFaixaCurta, type Coluna, type ModoRelatorio } from '@/lib/usina/periodo';
 import { BotaoCompartilharPdf } from '@/components/usina/BotaoCompartilharPdf';
 import { OpcoesRelatorio } from './OpcoesRelatorio';
 
@@ -24,8 +24,9 @@ function legendaColunas(colunas: Coluna[], modo: string): string {
 
 export default async function RelatorioGerencialUsina({ searchParams }: { searchParams: Promise<{ data?: string; modo?: string; col?: string | string[]; desde?: string }> }) {
   const params = await searchParams;
-  const modo = modoValido(params.modo);
-  const colunas = colunasValidas(params.col);
+  // O relatório gerencial é sempre diário, com o dia e o acumulado do mês.
+  const modo = 'diario' as ModoRelatorio;
+  const colunas: Coluna[] = ['dia', 'mes'];
   const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const data = ehIsoValido(params.data) ? params.data : hoje;
   // Vários dias (ex.: na segunda, sexta a domingo) só no formato diário.
@@ -57,23 +58,14 @@ export default async function RelatorioGerencialUsina({ searchParams }: { search
 
       <section className="card space-y-4" aria-label="Opções do relatório">
         <div className="flex flex-wrap items-end gap-4">
-          <div className="space-y-1">
-            <p className="kv-label">Formato</p>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Formato do relatório">
-              {linksModo('/admin/usina/relatorio-gerencial', modo, { data, ...(colunas.length < TODAS_COLUNAS.length ? { col: colunas.join(',') } : {}) }, true).map((l) => (
-                <a key={l.modo} href={l.href} aria-current={l.ativo ? 'true' : undefined} className={`btn h-11 ${l.ativo ? 'btn-secondary' : 'btn-ghost'}`}>{l.rotulo}</a>
-              ))}
-            </div>
-          </div>
-
           <OpcoesRelatorio modo={modo} data={data} desde={desde} varios={varios} colunas={colunas} />
 
-          {modo === 'diario' && (
+          {(
             <div className="space-y-1">
               <p className="kv-label">Atalho</p>
               <a
                 className={`btn h-11 ${varios && desde === fds.desde && data === fds.data ? 'btn-secondary' : 'btn-ghost'}`}
-                href={`/admin/usina/relatorio-gerencial?modo=diario&desde=${fds.desde}&data=${fds.data}${colunas.length < TODAS_COLUNAS.length ? colunas.map((c) => `&col=${c}`).join('') : ''}`}
+                href={`/admin/usina/relatorio-gerencial?modo=diario&desde=${fds.desde}&data=${fds.data}`}
               >
                 Fim de semana ({rotuloFaixaCurta(fds.desde, fds.data)})
               </a>
