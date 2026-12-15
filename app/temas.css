@@ -1059,7 +1059,11 @@ html[data-intro]:not([data-cena="recua"]) .home-linha-dica { animation: none !im
   display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
   border-radius: 6px; font-size: .75rem; font-weight: 800;
 }
-.escala-rolagem { overflow-x: auto; border: 1px solid var(--ln2); border-radius: 14px; background: var(--surface); }
+.escala-rolagem { overflow: auto; border: 1px solid var(--ln2); border-radius: 14px; background: var(--surface); }
+/* A grade rola dentro dela mesma (até a altura da tela, sem a barra de baixo), para a linha das datas ficar presa em cima. */
+.escala-rolagem { max-height: calc(100dvh - 150px); }
+.escala-tabela thead tr:first-child th { position: sticky; top: 0; z-index: 3; background: var(--surface); box-shadow: 0 1px 0 var(--ln2); }
+.escala-tabela thead tr:first-child th.escala-nome { left: 0; z-index: 4; }
 .escala-tabela { border-collapse: separate; border-spacing: 0; font-size: .85rem; }
 .escala-cab, .escala-celula, .escala-total { width: 34px; min-width: 34px; max-width: 34px; }
 .escala-tabela th, .escala-tabela td { padding: 0; }
@@ -1071,7 +1075,7 @@ html[data-intro]:not([data-cena="recua"]) .home-linha-dica { animation: none !im
 .escala-detalhe { display: block; font-size: .7rem; color: var(--t3); line-height: 1.1; }
 .escala-rotulo-linha { font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--t2); }
 .escala-cab { min-width: 34px; padding: .35rem 0 .2rem !important; text-align: center; border-bottom: 1px solid var(--ln2); }
-.escala-cab[data-fds="true"] { background: var(--g2); }
+.escala-tabela thead tr:first-child .escala-cab[data-fds="true"], .escala-cab[data-fds="true"] { background: var(--g2); }
 .escala-cab[data-hoje="true"] .escala-numero { background: var(--t1); color: var(--surface); }
 .escala-sigla { display: block; font-size: .65rem; font-weight: 600; color: var(--t3); text-transform: lowercase; }
 .escala-numero {
