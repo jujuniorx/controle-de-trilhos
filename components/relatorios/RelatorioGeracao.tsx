@@ -90,7 +90,7 @@ export function RelatorioGeracaoSvg({ r, id, geradoEm, perdas }: { r: RelatorioG
 
   // Total acumulado: recebido x plano, mês a mês.
   const yA = pd ? yP + 60 + hP + 40 : y2;
-  const hA = 440;
+  const hA = 460;
   const acReal = r.meses.reduce<number[]>((a, m) => [...a, (a.at(-1) ?? 0) + m.real], []);
   const acPlano = r.meses.reduce<number[]>((a, m) => [...a, (a.at(-1) ?? 0) + m.plano], []);
   const maxA = Math.max(1, ...acReal, ...acPlano);
@@ -102,6 +102,11 @@ export function RelatorioGeracaoSvg({ r, id, geradoEm, perdas }: { r: RelatorioG
   const ayTopo = yA + 50 + 120;
   const ay = (v: number) => ayBase - ((ayBase - ayTopo) * v) / maxA;
   const axp = (i: number) => ax0 + ((ax1 - ax0) * i) / Math.max(1, r.meses.length);
+  // Barras do volume de cada mês, atrás da linha, com escala própria (eixo à direita) na parte de baixo do gráfico.
+  const maxBarraMes = Math.max(1, ...r.meses.map((m) => m.real));
+  // Barras do volume de cada mês: dentro do gráfico, atrás das linhas, ocupando até 45% da altura.
+  const ayMes = (v: number) => ayBase - ((ayBase - ayTopo) * 0.45 * v) / maxBarraMes;
+  const largBarra = Math.min(44, ((ax1 - ax0) / Math.max(1, r.meses.length)) * 0.5);
   const H = yA + 50 + hA + 80;
 
   const legenda = [...r.equipes.map((e) => ({ rotulo: e.nome, cor: e.cor, traco: false })), { rotulo: 'Meta', cor: TINTA, traco: true }];
@@ -342,6 +347,8 @@ export function RelatorioGeracaoSvg({ r, id, geradoEm, perdas }: { r: RelatorioG
       {/* Acumulado no ano */}
       <Secao y={yA} titulo="Evolução acumulada × meta" />
       <g>
+        <rect x={W - 640} y={yA - 1} width={16} height={16} rx={3} fill="#c9d9f3" />
+        <text x={W - 616} y={yA + 12} fontSize={16} fontWeight={600} fill={APAGADO}>Volume do mês (mil m)</text>
         <line x1={W - 380} x2={W - 362} y1={yA + 7} y2={yA + 7} stroke={AZUL} strokeWidth={4} />
         <text x={W - 354} y={yA + 12} fontSize={16} fontWeight={600} fill={APAGADO}>Realizado</text>
         <line x1={W - 240} x2={W - 222} y1={yA + 7} y2={yA + 7} stroke={TINTA} strokeWidth={3} strokeDasharray="5 4" />
@@ -355,6 +362,16 @@ export function RelatorioGeracaoSvg({ r, id, geradoEm, perdas }: { r: RelatorioG
         </g>
       ))}
       <path d={`M ${axp(0)} ${ay(0)} ${acReal.map((v, i) => `L ${axp(i + 1)} ${ay(v)}`).join(' ')} L ${axp(acReal.length)} ${ay(0)} Z`} fill="url(#ge-area)" />
+      {r.meses.map((m, i) => {
+        const h = Math.max(3, ayBase - ayMes(m.real));
+        const dentro = h >= 30;
+        return (
+          <g key={`b${i}`}>
+            <rect x={axp(i + 1) - largBarra / 2} y={ayBase - h} width={largBarra} height={h} rx={5} fill="#c9d9f3" />
+            <text x={axp(i + 1)} y={dentro ? ayBase - 10 : ayBase - h - 6} textAnchor="middle" fontSize={12} fontWeight={800} fill="#2b5aa6">{(m.real / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</text>
+          </g>
+        );
+      })}
       <path d={`M ${axp(0)} ${ay(0)} ${acPlano.map((v, i) => `L ${axp(i + 1)} ${ay(v)}`).join(' ')}`} fill="none" stroke={TINTA} strokeWidth={3} strokeDasharray="6 5" />
       <path d={`M ${axp(0)} ${ay(0)} ${acReal.map((v, i) => `L ${axp(i + 1)} ${ay(v)}`).join(' ')}`} fill="none" stroke={AZUL} strokeWidth={4} strokeLinejoin="round" />
       {acReal.map((v, i) => (

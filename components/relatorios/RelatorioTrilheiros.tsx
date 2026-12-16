@@ -94,6 +94,15 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
   const maxRanking = Math.max(1, ...linhasRanking.map((l) => l.total));
   const diasDescarga = js?.diasComDescarga ?? 0;
   const diasRotina = rotina.reduce((a, l) => a + l.dias, 0);
+  // Cartões da rotina: folga da equipe não aparece; manutenção e carregamento viram um só (os dois acontecem na usina).
+  const NA_USINA = ['MANUTENCAO_TRILHEIRO', 'CARREGAMENTO_USINA'];
+  const rotinaVis = (() => {
+    const base = rotina.filter((l) => l.codigo !== 'FOLGA_EQUIPE' && !NA_USINA.includes(l.codigo));
+    const usina = rotina.filter((l) => NA_USINA.includes(l.codigo));
+    if (usina.length) base.push({ ...usina[0], rotulo: 'Trilheiro na usina', dias: usina.reduce((a, l) => a + l.dias, 0), porTrilheiro: usina[0].porTrilheiro.map((t, k) => ({ ...t, dias: usina.reduce((a, l) => a + (l.porTrilheiro[k]?.dias ?? 0), 0) })) });
+    return base.sort((a, b) => b.dias - a.dias);
+  })();
+  const diasRotinaVis = rotinaVis.reduce((a, l) => a + l.dias, 0);
   const diasProblema = problemas.reduce((a, l) => a + l.dias, 0);
   const diasTotal = diasDescarga + diasRotina + diasProblema;
   // Grupos de causa (só os que tiram dia de descarga), do maior para o menor.
@@ -109,7 +118,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
   {
     let px = 100;
     let linha = 0;
-    rotina.forEach((l, i) => {
+    rotinaVis.forEach((l, i) => {
       const texto = `${l.rotulo} · ${num(l.dias)} dias`;
       const w = 26 + texto.length * 7.6;
       if (px + w > W - 100) { px = 100; linha += 1; }
@@ -144,8 +153,8 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
   const extraResto = linhasNota.length ? linhasNota.length * 20 + 12 : 0;
   const yFimRanking = yRanking + linhasRanking.length * alturaLinhaR + extraResto;
   const yRotina = yFimRanking + 34;
-  const colsRotina = rotina.length > 5 ? 3 : Math.max(1, rotina.length);
-  const linhasRotina = Math.ceil(rotina.length / colsRotina);
+  const colsRotina = Math.min(3, Math.max(1, rotinaVis.length));
+  const linhasRotina = Math.ceil(rotinaVis.length / colsRotina);
   const alturaRotina = emQuadros ? 16 + linhasRotina * 84 + (linhasRotina - 1) * 14 + 18 : 70 + linhasLegenda * 26 + 12;
   const alturaJ = !js || diasTotal === 0 ? 120 : yRotina + alturaRotina - (y2 + 50);
   // Ranking: rótulo | barra | dias | (E40 E42 E46) | %
@@ -453,13 +462,13 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
           {(() => {
             let bx = 100;
             const larg = W - 200;
-            return rotina.map((l, i) => {
-              const w = (l.dias / Math.max(1, diasRotina)) * larg;
+            return rotinaVis.map((l, i) => {
+              const w = (l.dias / Math.max(1, diasRotinaVis)) * larg;
               const el = (
                 <g key={l.codigo}>
                   <rect x={bx} y={yRotina + 16} width={Math.max(0, w - 3)} height={26} rx={6} fill={CINZAS[Math.min(i, CINZAS.length - 1)]} />
                   {w > 44 && (
-                    <text x={bx + (w - 3) / 2} y={yRotina + 34} textAnchor="middle" fontSize={13} fontWeight={800} fill={i < 2 ? '#ffffff' : TINTA}>{pct(l.dias / Math.max(1, diasRotina))}</text>
+                    <text x={bx + (w - 3) / 2} y={yRotina + 34} textAnchor="middle" fontSize={13} fontWeight={800} fill={i < 2 ? '#ffffff' : TINTA}>{pct(l.dias / Math.max(1, diasRotinaVis))}</text>
                   )}
                 </g>
               );
@@ -479,8 +488,8 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
             const n = colsRotina;
             const gap = 14;
             const wq = (W - 200 - gap * (n - 1)) / n;
-            const maxR = Math.max(1, ...rotina.map((l) => l.dias));
-            return rotina.map((l, i) => {
+            const maxR = Math.max(1, ...rotinaVis.map((l) => l.dias));
+            return rotinaVis.map((l, i) => {
               const x = 100 + (i % n) * (wq + gap);
               const y = yRotina + 16 + Math.floor(i / n) * (84 + 14);
               return (
@@ -490,7 +499,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
                     {num(l.dias)}
                     <tspan fontSize={14} fontWeight={600} fill={APAGADO} dx={5}>dias</tspan>
                   </text>
-                  <text x={x + wq - 16} y={y + 32} textAnchor="end" fontSize={13} fontWeight={800} fill={APAGADO}>{pct(l.dias / Math.max(1, diasRotina))}</text>
+                  <text x={x + wq - 16} y={y + 32} textAnchor="end" fontSize={13} fontWeight={800} fill={APAGADO}>{pct(l.dias / Math.max(1, diasRotinaVis))}</text>
                   <text x={x + 16} y={y + 56} fontSize={n <= 3 ? 14 : l.rotulo.length > 24 ? 12 : 13} fontWeight={700} fill={TINTA}>{l.rotulo}</text>
                   <rect x={x + 16} y={y + 66} width={wq - 32} height={6} rx={3} fill="#e3e8ef" />
                   <rect x={x + 16} y={y + 66} width={Math.max(6, ((wq - 32) * l.dias) / maxR)} height={6} rx={3} fill="#8a96a6" />
