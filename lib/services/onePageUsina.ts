@@ -19,6 +19,17 @@ import { observacaoComCarregamento, textoCarregamento } from '@/lib/domain/carre
 import { somarDias } from '@/lib/usina/diasUteis';
 import { METROS_POR_BARRA } from '@/lib/domain/informativo';
 import { fmtMetros, fmtPeso } from '@/lib/format';
+import { cadastros, parametros } from '@/lib/services/configuracao';
+
+/** Rótulo, cor e fatores do momento (tela Configurações), no formato que o relatório já usava. */
+async function configDoRelatorio() {
+  const [cad, fat] = await Promise.all([cadastros(), parametros()]);
+  return {
+    rotulos: Object.fromEntries(cad.caminhoes.map((c) => [c.codigo, c.apelido])) as Record<string, string>,
+    cores: Object.fromEntries(cad.caminhoes.map((c) => [c.codigo, c.cor])) as Record<string, string>,
+    fat,
+  };
+}
 
 const soma = <T,>(lista: T[], f: (x: T) => number) => lista.reduce((a, x) => a + f(x), 0);
 const metros = (v: number) => fmtMetros(v);
@@ -107,6 +118,10 @@ export const COR_CAMINHAO: Record<string, string> = { CW01: '#ea580c', CW02: '#8
 
 /** Mesmos números do relatório gerencial da usina, em forma simples para a tela e para o PDF. */
 export async function montarDadosRelatorio(data: string, desdePedido?: string | null): Promise<DadosRelatorio> {
+  const cfg = await configDoRelatorio();
+  const ROTULO_CAMINHAO = cfg.rotulos;
+  const COR_CAMINHAO = cfg.cores;
+  const METROS_POR_BARRA = cfg.fat.metrosPorBarra;
   const serie = await seriesDaSemana(data);
   // Relatório de vários dias (ex.: na segunda, sexta a domingo): a coluna do dia soma a faixa toda.
   const desde = desdeValido(desdePedido, data);
@@ -528,6 +543,7 @@ async function descarregadasNoMes(data: string): Promise<number> {
 
 /** Situacao de cada trilheiro no dia: ultimo lancamento da tabela diaria ate a data do relatorio. */
 export async function montarTrilheirosRelatorio(data: string, desdePedido?: string | null): Promise<TrilheirosRelatorio> {
+  const BARRAS_POR_TRILHEIRO = (await parametros()).barrasPorTrilheiro;
   const desde = desdeValido(desdePedido, data);
   const varios = desde < data;
   const diasFaixa = diasDaFaixa(desde, data);

@@ -28,6 +28,8 @@ export interface RelatorioSerra {
   totalBarras: { w61: number; w62: number };
   metros: { w61: number; w62: number; total: number };
   metaM: number;
+  /** Metros por barra usados na conta (tela Configurações > Avançado). */
+  metrosPorBarra: number;
   pendenteM: number;
   percentualMeta: number; // 0..100
   periodo: { w61: string; w62: string }; // ex.: "AGO A NOV", "OUT E NOV"
@@ -50,7 +52,14 @@ export function periodoDosMeses(meses: string[]): string {
   return `${r(meses[0])} A ${r(meses[meses.length - 1])}`;
 }
 
-export function montarRelatorioSerra(linhas: LinhaComposicao[], ate: string, base = BASE_RELATORIO_ANTERIOR): RelatorioSerra {
+export function montarRelatorioSerra(
+  linhas: LinhaComposicao[],
+  ate: string,
+  base = BASE_RELATORIO_ANTERIOR,
+  opcoes: { metaM?: number; metrosPorBarra?: number } = {},
+): RelatorioSerra {
+  const META = opcoes.metaM ?? META_RECOLHIMENTO_M;
+  const M_BARRA = opcoes.metrosPorBarra ?? METROS_POR_BARRA;
   const ano = Number(ate.slice(0, 4));
   const mesAte = ate.slice(0, 7);
   // soma por mês e composição, só até a data de corte; `tem` marca onde houve algum lançamento com barras
@@ -78,7 +87,7 @@ export function montarRelatorioSerra(linhas: LinhaComposicao[], ate: string, bas
   const meses = lista.map((mes) => ({ mes, rotulo: MESES_CURTOS[Number(mes.slice(5, 7)) - 1], w61: valor(mes, 'W61'), w62: valor(mes, 'W62') }));
 
   const totalBarras = { w61: meses.reduce((t, m) => t + m.w61, 0), w62: meses.reduce((t, m) => t + m.w62, 0) };
-  const metros = { w61: totalBarras.w61 * METROS_POR_BARRA, w62: totalBarras.w62 * METROS_POR_BARRA, total: 0 };
+  const metros = { w61: totalBarras.w61 * M_BARRA, w62: totalBarras.w62 * M_BARRA, total: 0 };
   metros.total = metros.w61 + metros.w62;
   const mes0 = Number(mesAte.slice(5, 7)) - 1;
   const fechou = Number(ate.slice(8, 10)) >= ultimoDiaDoMes(ano, mes0);
@@ -88,9 +97,10 @@ export function montarRelatorioSerra(linhas: LinhaComposicao[], ate: string, bas
     meses,
     totalBarras,
     metros,
-    metaM: META_RECOLHIMENTO_M,
-    pendenteM: Math.max(META_RECOLHIMENTO_M - metros.total, 0),
-    percentualMeta: (metros.total / META_RECOLHIMENTO_M) * 100,
+    metaM: META,
+    metrosPorBarra: M_BARRA,
+    pendenteM: Math.max(META - metros.total, 0),
+    percentualMeta: META > 0 ? (metros.total / META) * 100 : 0,
     periodo: {
       w61: periodoDosMeses(meses.filter((m) => m.w61 > 0).map((m) => m.mes)),
       w62: periodoDosMeses(meses.filter((m) => m.w62 > 0).map((m) => m.mes)),

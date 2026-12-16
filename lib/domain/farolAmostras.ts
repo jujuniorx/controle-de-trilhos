@@ -11,16 +11,24 @@ export const CICLO = 1000;
 export const LIMITE_AMARELO = 200;
 export const LIMITE_VERMELHO = 50;
 
-export function faixaDoFarol(faltam: number): FaixaFarol {
+/** Ciclo e limites do farol (tela Configurações > Avançado). */
+export interface RegrasFarol {
+  ciclo: number;
+  amarelo: number;
+  vermelho: number;
+}
+export const REGRAS_PADRAO: RegrasFarol = { ciclo: CICLO, amarelo: LIMITE_AMARELO, vermelho: LIMITE_VERMELHO };
+
+export function faixaDoFarol(faltam: number, r: RegrasFarol = REGRAS_PADRAO): FaixaFarol {
   if (faltam < 0) return 'atrasada';
   if (faltam === 0) return 'agora';
-  if (faltam <= LIMITE_VERMELHO) return 'vermelho';
-  if (faltam <= LIMITE_AMARELO) return 'amarelo';
+  if (faltam <= r.vermelho) return 'vermelho';
+  if (faltam <= r.amarelo) return 'amarelo';
   return 'verde';
 }
 
-export function proximoAlvo(ultimoAlvo: number): number {
-  return ultimoAlvo + CICLO;
+export function proximoAlvo(ultimoAlvo: number, ciclo: number = CICLO): number {
+  return ultimoAlvo + ciclo;
 }
 
 export interface EstadoSerie {
@@ -33,13 +41,14 @@ export interface EstadoSerie {
   diasEstimados: number | null;
 }
 
-export function estadoSerie(p: { serie: SerieAmostra; alvo: number; contador: number; mediaDia: number | null }): EstadoSerie {
+export function estadoSerie(p: { serie: SerieAmostra; alvo: number; contador: number; mediaDia: number | null; regras?: RegrasFarol }): EstadoSerie {
+  const r = p.regras ?? REGRAS_PADRAO;
   const faltam = p.alvo - p.contador;
-  const progresso = Math.min(1, Math.max(0, (p.contador - (p.alvo - CICLO)) / CICLO));
+  const progresso = Math.min(1, Math.max(0, (p.contador - (p.alvo - r.ciclo)) / r.ciclo));
   let diasEstimados: number | null = null;
   if (faltam <= 0) diasEstimados = 0;
   else if (p.mediaDia && p.mediaDia > 0) diasEstimados = Math.ceil(faltam / p.mediaDia);
-  return { serie: p.serie, alvo: p.alvo, faltam, faixa: faixaDoFarol(faltam), progresso, diasEstimados };
+  return { serie: p.serie, alvo: p.alvo, faltam, faixa: faixaDoFarol(faltam, r), progresso, diasEstimados };
 }
 
 /** Média de soldas + cortes por dia trabalhado, nos últimos `n` dias com produção. */
@@ -64,6 +73,7 @@ export interface FarolServidor {
   hojeSalvo: number;
   series: EstadoSerie[];
   mediaDia: number | null;
+  regras: RegrasFarol;
 }
 
 /** Junta os números do farol. Pura, para poder testar sem banco. */
@@ -73,7 +83,9 @@ export function montarFarol(p: {
   hojeSalvo: number;
   alvosAbertos: Record<SerieAmostra, number>;
   diasRecentes: { total: number }[];
+  regras?: RegrasFarol;
 }): FarolServidor {
+  const regras = p.regras ?? REGRAS_PADRAO;
   const contadorAteOntem = p.contadorInicial + p.somaAteOntem;
   const contador = contadorAteOntem + p.hojeSalvo;
   const mediaDia = mediaDiaria(p.diasRecentes);
@@ -81,7 +93,8 @@ export function montarFarol(p: {
     contadorAteOntem,
     hojeSalvo: p.hojeSalvo,
     mediaDia,
-    series: SERIES.map((serie) => estadoSerie({ serie, alvo: p.alvosAbertos[serie], contador, mediaDia })),
+    regras,
+    series: SERIES.map((serie) => estadoSerie({ serie, alvo: p.alvosAbertos[serie], contador, mediaDia, regras })),
   };
 }
 

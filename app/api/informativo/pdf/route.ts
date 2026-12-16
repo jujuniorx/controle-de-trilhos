@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/services/requireAdmin';
-import { informativoDoAno, META_RECOLHIMENTO_M, METROS_POR_BARRA } from '@/lib/services/informativo';
+import { informativoDoAno } from '@/lib/services/informativo';
 import { cartoesDoFiltro, montarGrafico, parseSeries, rotuloFiltro, UNIDADES, type Unidade } from '@/lib/services/informativoGrafico';
 import { gerarInformativoPdf, type TemaPdf } from '@/lib/pdf/informativo';
 import { fmtMetros } from '@/lib/format';
@@ -29,6 +29,8 @@ export async function GET(request: NextRequest) {
   const cor = '#111827'; // texto escuro, para o papel
   const ano = Number(dia.slice(0, 4));
   const r = await informativoDoAno(ano, dia);
+  const META_RECOLHIMENTO_M = r.metaM;
+  const METROS_POR_BARRA = r.metrosPorBarra;
   const barras = (m: number) => Math.round(m / METROS_POR_BARRA).toLocaleString('pt-BR');
   const pendente = Math.max(META_RECOLHIMENTO_M - r.acumAno.w61 - r.acumAno.w62, 0);
 

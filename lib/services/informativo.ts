@@ -8,7 +8,7 @@ import { chaveLocal } from '@/lib/domain/local';
  */
 
 export { METROS_POR_UNIDADE, METROS_POR_BARRA, META_RECOLHIMENTO_M } from '@/lib/domain/informativo';
-import { METROS_POR_UNIDADE, METROS_POR_BARRA, META_RECOLHIMENTO_M } from '@/lib/domain/informativo';
+import { metasDoAno, parametros } from '@/lib/services/configuracao';
 /** Cidade da serra a partir da origem gravada (aceita variações como "EVANGELISTA DE SOUZA"). */
 export function cidadeDaOrigem(origem: string | null | undefined): 'EVANGELISTA' | 'PARATINGA' | null {
   const o = chaveLocal(origem);
@@ -23,6 +23,9 @@ export interface Quadro { geracao: number; w61: number; w62: number; recebido: n
 const vazio = (): Quadro => ({ geracao: 0, w61: 0, w62: 0, recebido: 0, recolhido: 0, naoChegou: 0 });
 
 export async function informativoDoAno(ano: number, dia: string) {
+  const [metas, fatores] = await Promise.all([metasDoAno(ano), parametros()]);
+  const META_RECOLHIMENTO_M = metas.serra.metaAnoM;
+  const { metrosPorBarra: METROS_POR_BARRA, metrosPorUnidade: METROS_POR_UNIDADE } = fatores;
   const inicio = new Date(Date.UTC(ano, 0, 1));
   const fim = new Date(Date.UTC(ano + 1, 0, 1));
   const [geracoes, composicoes, recolhidos, recebidosSistema, historico, movs] = await Promise.all([
@@ -111,6 +114,7 @@ export async function informativoDoAno(ano: number, dia: string) {
     acumMes,
     acumAno,
     metaM: META_RECOLHIMENTO_M,
+    metrosPorBarra: METROS_POR_BARRA,
     saldoM: META_RECOLHIMENTO_M - acumAno.recolhido,
   };
 }

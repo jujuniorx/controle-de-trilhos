@@ -5,6 +5,7 @@ import { ehMotivoTrilheiro } from '@/lib/domain/motivosTrilheiro';
 import { CARGAS_GIRO, TRILHEIROS_GIRO, salvarCargaGiro, type TrilheiroGiroCod } from '@/lib/services/relatorioTrilheiros';
 
 import { revalidatePath } from 'next/cache';
+import { parametros } from '@/lib/services/configuracao';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
 import { ajustarCiclo, acumularDescargas } from '@/lib/domain/cicloTrilheiro';
@@ -256,6 +257,8 @@ export async function salvarCaminhoesSemanaAction(_: ResultadoUsina | undefined,
   const dias = await caminhoesDaSemana(semana);
   for (const d of dias) {
     for (const c of CAMINHOES_ATIVOS) {
+      // Caminhão desligado em Configurações não aparece na tela: sem os campos, o que já está gravado fica como está.
+      if (!formData.has(`producao_${c}_${d.data}`)) continue;
       const producaoDiaria = inteiro(formData.get(`producao_${c}_${d.data}`));
       const perdaDiaria = inteiro(formData.get(`perda_${c}_${d.data}`));
       if (producaoDiaria === 'invalido' || perdaDiaria === 'invalido') return { ok: false, erro: 'Use só números inteiros no caminhão.' };
@@ -340,7 +343,7 @@ export async function salvarTrilheirosSemanaAction(_: ResultadoUsina | undefined
       let descarregadas: number | null = null;
       if (lida !== null) {
         if (!ciclo.bo) return { ok: false, erro: `${t}: lance o B.O. antes das barras descarregadas.` };
-        const r = acumularDescargas(acumulado, [lida], ciclo.total ?? BARRAS_POR_TRILHEIRO);
+        const r = acumularDescargas(acumulado, [lida], ciclo.total ?? (await parametros()).barrasPorTrilheiro);
         if (!r.ok) return { ok: false, erro: `${t} em ${d.data.split('-').reverse().join('/')}: só faltavam ${r.faltavam} barras.` };
         acumulado = r.total;
         descarregadas = r.total;

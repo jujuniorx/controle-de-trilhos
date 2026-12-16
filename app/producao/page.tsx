@@ -6,9 +6,10 @@ import { RascunhoAutomatico } from '@/components/producao/RascunhoAutomatico';
 import { MotivosParada } from '@/components/producao/MotivosParada';
 import { REUNIAO_DDS } from '@/components/producao/motivos';
 import { PerguntaTls } from '@/components/producao/PerguntaTls';
-import { FABRICANTES_PRODUCAO, MAX_PARADAS_HORA, PERFIS_PRODUCAO, FABRICANTE_REEMPREGO, SOLDAS_POR_TLS, buscarDia, horasDoDia, paradasDaLinha, respostaTlsDaLinha, sobraAntesDe } from '@/lib/services/producao';
+import { MAX_PARADAS_HORA, PERFIS_PRODUCAO, FABRICANTE_REEMPREGO, SOLDAS_POR_TLS, buscarDia, horasDoDia, paradasDaLinha, respostaTlsDaLinha, sobraAntesDe } from '@/lib/services/producao';
 import { TrocaTopo } from '@/components/producao/TrocaTopo';
 import { salvarProducaoAction } from './actions';
+import { cadastros } from '@/lib/services/configuracao';
 import { AlternarTema } from '@/components/ui/AlternarTema';
 import { NavegacaoTopo } from '@/components/ui/NavegacaoTopo';
 import { BotaoEnviar } from '@/components/ui/BotaoEnviar';
@@ -31,6 +32,9 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
   const hoje = hojeSP();
   const [dia, sobraEntrada, farol] = await Promise.all([buscarDia(data), sobraAntesDe(data), carregarFarol(hoje)]);
   const horas = horasDoDia(data);
+  // Marcas da tela Configurações > Cadastros; uma marca já gravada no dia continua aparecendo mesmo se saiu da lista.
+  const marcasDoDia = [dia?.fabricante, ...(dia?.linhas ?? []).map((l) => l.fabricante)].filter((f): f is string => !!f);
+  const FABRICANTES_PRODUCAO = [...new Set([...(await cadastros()).fabricantes, ...marcasDoDia])];
   const porHora = new Map((dia?.linhas ?? []).map((l) => [l.hora, l]));
   const tlsForm = {
     ajusteTls: dia?.ajusteTls ?? 0,

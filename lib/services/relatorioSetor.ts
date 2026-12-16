@@ -1,10 +1,11 @@
 import { prisma } from '@/lib/db';
 import { dataQueVale, filtroDataQueVale } from '@/lib/domain/dataQueVale';
-import { METROS_POR_BARRA } from '@/lib/domain/informativo';
 import { buscarMovimentacoesRelatorio, pesoMovimentacao } from '@/lib/services/relatorio';
 import { pesosPorChave } from '@/lib/services/graficosRelatorio';
 import { CAMINHOES_ATIVOS, TRILHEIROS } from '@/lib/services/usina';
 import { TURMAS_GERACAO } from '@/lib/domain/geracaoTurmas';
+import { metasDoAno, parametros, cadastros } from '@/lib/services/configuracao';
+import type { Cadastros, MetasAno, Parametros } from '@/lib/config/padroes';
 
 /** Relatórios por setor: cada um sai como imagem (PNG) por ano inteiro ou por mês. */
 export const SETORES = [
@@ -75,6 +76,10 @@ export interface RelatorioSetor {
   empilhar: number[];
   /** Data (AAAA-MM-DD) do último lançamento com valor dentro do período, ou null se não houve nenhum. */
   ultimoLancamento: string | null;
+  /** Metas, fatores e cadastros do ano do relatório (tela Configurações). Sem eles, valem os padrões. */
+  metas?: MetasAno;
+  parametros?: Parametros;
+  cadastros?: Cadastros;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -179,9 +184,10 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
         where: { data: faixa(inicio, fim) },
         select: { data: true, barras: true, ativo: true },
       });
+      const { metrosPorBarra } = await parametros();
       return linhas.map((l) => {
         const barras = l.barras ?? 0;
-        return { data: l.data, valores: [barras, barras * METROS_POR_BARRA, l.ativo === 'W61' ? barras : 0, l.ativo === 'W62' ? barras : 0] };
+        return { data: l.data, valores: [barras, barras * metrosPorBarra, l.ativo === 'W61' ? barras : 0, l.ativo === 'W62' ? barras : 0] };
       });
     },
   },
@@ -356,7 +362,12 @@ function arredondar(valor: number, casas: number): number {
 
 export async function montarRelatorioSetor(slug: SetorSlug, periodo: PeriodoRelatorio): Promise<RelatorioSetor> {
   const def = DEFINICOES[slug];
-  const registros = periodo.fim < periodo.inicio ? [] : await def.coletar(periodo.inicio, periodo.fim);
+  const [registros, metas, fatores, cad] = await Promise.all([
+    periodo.fim < periodo.inicio ? Promise.resolve([] as Registro[]) : def.coletar(periodo.inicio, periodo.fim),
+    metasDoAno(periodo.ano),
+    parametros(),
+    cadastros(),
+  ]);
   const baldes = listarBaldes(periodo);
   const linhas: LinhaRelatorio[] = baldes.map((b) => ({ chave: b.chave, rotulo: b.rotulo, valores: def.colunas.map(() => 0) }));
   const indice = new Map(linhas.map((l, i) => [l.chave, i]));
@@ -384,6 +395,9 @@ export async function montarRelatorioSetor(slug: SetorSlug, periodo: PeriodoRela
     periodo,
     ultimoLancamento,
     colunas: def.colunas,
+    metas,
+    parametros: fatores,
+    cadastros: cad,
     totais: totais.map((v, c) => arredondar(v, def.colunas[c].casas)),
     linhas: linhas.map((l) => ({ ...l, valores: l.valores.map((v, c) => arredondar(v, def.colunas[c].casas)) })),
   };

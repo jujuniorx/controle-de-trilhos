@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { informativoDoAno, META_RECOLHIMENTO_M, METROS_POR_BARRA } from '@/lib/services/informativo';
+import { informativoDoAno } from '@/lib/services/informativo';
 import { cartoesDoFiltro, montarGrafico, niceEixo, parseSeries, rotuloFiltro, CHAVES_SERIE, ROTULO_CURTO, UNIDADES, type ChaveSerie, type Unidade } from '@/lib/services/informativoGrafico';
 import { fmtInteiro, fmtMetros } from '@/lib/format';
 import { BotaoBaixarPdf } from './BotaoBaixarPdf';
@@ -68,6 +68,8 @@ export default async function InformativoPage({ searchParams }: { searchParams: 
   const unidade: Unidade = (UNIDADES as readonly string[]).includes(primeiro(p.unidade) ?? '') ? (primeiro(p.unidade) as Unidade) : 'barras';
   const ano = Number(dia.slice(0, 4));
   const r = await informativoDoAno(ano, dia);
+  const META_RECOLHIMENTO_M = r.metaM;
+  const METROS_POR_BARRA = r.metrosPorBarra;
 
   const { indices, series } = montarGrafico(r.meses, chaves, unidade);
   const topo = Math.max(1, ...series.flatMap((s) => s.valores));

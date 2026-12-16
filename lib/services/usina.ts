@@ -1,5 +1,6 @@
 // Relatório da usina — leitura e gravação dos lançamentos. Datas sempre como 'AAAA-MM-DD'.
 import { acumularDescargas, ajustarCiclo, descargasDoDia, situacaoTrilheiro, type Situacao } from '@/lib/domain/cicloTrilheiro';
+import { metasDoAno, parametros } from '@/lib/services/configuracao';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { intervaloDoPeriodo, inicioDaSemana, type Periodo, type Faixa } from '@/lib/usina/periodo';
@@ -203,11 +204,14 @@ export async function salvarNomeEquipe(codigo: LiderValor, nome: string) {
   });
 }
 
+/** Meta mensal da geração (padrão). A que vale é a da tela Configurações > Metas. */
 export const META_GERACAO_MENSAL_M = 5000;
 
 export async function geracaoDoPeriodo(periodo: Periodo | Faixa, data: string) {
   const { inicio, fim } = intervaloDoPeriodo(periodo, data);
   const mes = intervaloDoPeriodo('mes', data);
+  const metas = await metasDoAno(Number(data.slice(0, 4)));
+  const metaMes = metas.geracao.meses[Number(data.slice(5, 7)) - 1] ?? META_GERACAO_MENSAL_M;
   const [dias, doMes] = await Promise.all([
     prisma.geracaoDia.findMany({ where: { data: { gte: dataBanco(inicio), lte: dataBanco(fim) } }, include: { carretas: { orderBy: { ordem: 'asc' } } } }),
     prisma.geracaoDia.findMany({ where: { data: { gte: dataBanco(mes.inicio), lte: dataBanco(mes.fim) } }, include: { carretas: { orderBy: { ordem: 'asc' } } } }),
@@ -235,7 +239,7 @@ export async function geracaoDoPeriodo(periodo: Periodo | Faixa, data: string) {
       return {
         ...l,
         periodo: periodoL,
-        mes: { ...mesL, totalM: round2(totalMesM), metaAlcancada: totalMesM >= META_GERACAO_MENSAL_M },
+        mes: { ...mesL, totalM: round2(totalMesM), metaAlcancada: totalMesM >= metaMes, metaM: metaMes },
         lancamentoDia: dias.find((x) => x.lider === l.valor && iso(x.data) === data) ?? null,
       };
     }),
@@ -685,7 +689,7 @@ export async function salvarTrilheiroDoDia(
   v: { chegada: string | null; bo: string | null; partida: string | null; local: string | null; carregado: number | null; observacao: string | null; descargas: Record<string, number | null>; motivo?: { motivo: string | null; fatores: string[]; auto: boolean | null } },
 ): Promise<{ ok: true } | { ok: false; erro: string }> {
   const ciclo = ajustarCiclo({ chegada: v.chegada, bo: v.bo, partida: v.partida });
-  const carregado = v.carregado ?? BARRAS_POR_TRILHEIRO;
+  const carregado = v.carregado ?? (await parametros()).barrasPorTrilheiro;
   const temBarras = Object.values(v.descargas).some((n) => n !== null);
   if (temBarras && !ciclo.bo) return { ok: false, erro: `${trilheiro}: lance o B.O. antes das barras descarregadas.` };
 

@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db';
 import { chaveLocal } from '@/lib/domain/local';
+import { metasDoAno, parametros } from '@/lib/services/configuracao';
 
 /**
  * Serra: trilho recolhido nas cidades da serra (Evangelista e Paratinga) e o que já chegou à usina.
@@ -18,8 +19,6 @@ export function cidadeDaOrigem(origem: string | null | undefined): 'EVANGELISTA'
 
 export const CIDADES_SERRA = ['EVANGELISTA', 'PARATINGA'] as const;
 export const ROTULO_CIDADE: Record<(typeof CIDADES_SERRA)[number], string> = { EVANGELISTA: 'Evangelista', PARATINGA: 'Paratinga' };
-export const METROS_POR_UNIDADE = 10;
-export const META_SERRA_M = 47625;
 
 export interface ResumoCidadeSerra {
   cidade: (typeof CIDADES_SERRA)[number];
@@ -30,6 +29,8 @@ export interface ResumoCidadeSerra {
 }
 
 export async function resumoSerra(): Promise<{ cidades: ResumoCidadeSerra[]; recolhidoM: number; naUsinaM: number; aChegarM: number; metaM: number }> {
+  const ano = Number(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).slice(0, 4));
+  const [metas, { metrosPorUnidade: METROS_POR_UNIDADE }] = await Promise.all([metasDoAno(ano), parametros()]);
   const [recolhidos, recebidos, historico, movs] = await Promise.all([
     prisma.recolhimentoSerra.groupBy({ by: ['cidade'], _sum: { unidades: true } }),
     prisma.grupo.findMany({
@@ -64,5 +65,5 @@ export async function resumoSerra(): Promise<{ cidades: ResumoCidadeSerra[]; rec
   });
 
   const soma = (campo: 'recolhidoM' | 'naUsinaM' | 'aChegarM') => cidades.reduce((t, c) => t + c[campo], 0);
-  return { cidades, recolhidoM: soma('recolhidoM'), naUsinaM: soma('naUsinaM'), aChegarM: soma('aChegarM'), metaM: META_SERRA_M };
+  return { cidades, recolhidoM: soma('recolhidoM'), naUsinaM: soma('naUsinaM'), aChegarM: soma('aChegarM'), metaM: metas.serra.metaAnoM };
 }

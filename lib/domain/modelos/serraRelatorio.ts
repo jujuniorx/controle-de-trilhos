@@ -6,7 +6,6 @@ import type { RelatorioSerra } from '@/lib/domain/relatorioSerra';
 import { MESES_LONGOS_CAP } from '@/lib/domain/tokensRelatorio';
 import { dataBr, diaDoAno, diasDoAno, fimDoMes, formatarNumero, type ModeloRelatorio, type PontoCurva } from '@/lib/domain/modeloRelatorio';
 import { LEGENDA_SO_AZUL, eixoDaCurva, calorDeVolumeGenerico, type ContextoModelo } from '@/lib/domain/modelos/comum';
-import { METROS_POR_BARRA } from '@/lib/domain/informativo';
 
 export function modeloRelatorioSerra(r: RelatorioSerra, id: string, ctx: ContextoModelo): ModeloRelatorio {
   const barrasTexto = (v: number) => v.toLocaleString('pt-BR');
@@ -22,7 +21,7 @@ export function modeloRelatorioSerra(r: RelatorioSerra, id: string, ctx: Context
   let acum = 0;
   r.meses.forEach((m) => {
     const mes = Number(m.mes.slice(5, 7));
-    acum += (m.w61 + m.w62) * METROS_POR_BARRA;
+    acum += (m.w61 + m.w62) * r.metrosPorBarra;
     real.push({ dia: mes === mesAte && anoAte === r.ano ? diaDoAno(r.ano, mes, diaAte) : fimDoMes(r.ano, mes), valor: acum });
   });
   const { topo, passo } = eixoDaCurva(Math.max(r.metaM, r.metros.total), 10000);

@@ -1,4 +1,10 @@
 import { prisma } from '@/lib/db';
+import { parametros } from '@/lib/services/configuracao';
+
+async function regrasDoFarol() {
+  const p = await parametros();
+  return { ciclo: p.farolCiclo, amarelo: p.farolAmarelo, vermelho: p.farolVermelho };
+}
 import { codigoAmostra, montarFarol, proximoAlvo, validarEtapa, validarRetirada, type AmostraEtapas, type EtapaAmostra, type FarolServidor, type SerieAmostra } from '@/lib/domain/farolAmostras';
 
 export type { FarolServidor };
@@ -14,7 +20,7 @@ async function alvoAberto(serie: SerieAmostra): Promise<number | null> {
   });
   if (aberta) return aberta.alvo;
   const ultima = await prisma.amostraSolda.findFirst({ where: { serie }, orderBy: { alvo: 'desc' }, select: { alvo: true } });
-  return ultima ? proximoAlvo(ultima.alvo) : null;
+  return ultima ? proximoAlvo(ultima.alvo, (await regrasDoFarol()).ciclo) : null;
 }
 
 /** null quando o farol ainda não foi configurado. */
@@ -48,6 +54,7 @@ export async function carregarFarol(hojeIso: string): Promise<FarolServidor | nu
     hojeSalvo: deHoje ? total(deHoje) : 0,
     alvosAbertos: { S020: alvo020, S150: alvo150 },
     diasRecentes: recentes.reverse().map((d) => ({ total: total(d) })),
+    regras: await regrasDoFarol(),
   });
 }
 
@@ -76,11 +83,12 @@ export async function registrarRetirada(p: {
     soldaDoDia: p.soldaDoDia,
     codigo: codigoAmostra(p.soldaDoDia, p.data),
   };
+  const seguinte = proximoAlvo(alvo, (await regrasDoFarol()).ciclo);
   await prisma.$transaction([
     prisma.amostraSolda.upsert({ where: { serie_alvo: { serie: p.serie, alvo } }, create: { serie: p.serie, alvo, ...dados }, update: dados }),
     prisma.amostraSolda.upsert({
-      where: { serie_alvo: { serie: p.serie, alvo: proximoAlvo(alvo) } },
-      create: { serie: p.serie, alvo: proximoAlvo(alvo) },
+      where: { serie_alvo: { serie: p.serie, alvo: seguinte } },
+      create: { serie: p.serie, alvo: seguinte },
       update: {},
     }),
   ]);
@@ -96,7 +104,8 @@ export async function desfazerRetirada(id: string): Promise<void> {
       where: { id },
       data: { retiradaEm: null, soldaRetirada: null, perfil: null, baixoRelevo: null, soldaDoDia: null, codigo: null },
     }),
-    prisma.amostraSolda.deleteMany({ where: { serie: a.serie, alvo: proximoAlvo(a.alvo), retiradaEm: null, enviadaEm: null } }),
+    // A seguinte ainda vazia (o ciclo pode ter mudado desde a retirada: vale qualquer ponto depois deste).
+    prisma.amostraSolda.deleteMany({ where: { serie: a.serie, alvo: { gt: a.alvo }, retiradaEm: null, enviadaEm: null } }),
   ]);
 }
 

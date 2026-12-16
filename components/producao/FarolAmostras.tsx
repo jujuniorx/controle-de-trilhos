@@ -57,7 +57,7 @@ export function FarolAmostras(p: {
   const contador = p.farol.contadorAteOntem + (p.formId ? hojeDigitado : p.farol.hojeSalvo);
   const series = SERIES.map((serie) => {
     const base = p.farol.series.find((s) => s.serie === serie);
-    return base ? estadoSerie({ serie, alvo: base.alvo, contador, mediaDia: p.farol.mediaDia }) : null;
+    return base ? estadoSerie({ serie, alvo: base.alvo, contador, mediaDia: p.farol.mediaDia, regras: p.farol.regras }) : null;
   }).filter((s): s is NonNullable<typeof s> => s !== null);
 
   return (

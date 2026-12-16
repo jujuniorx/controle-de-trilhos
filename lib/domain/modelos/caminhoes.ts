@@ -2,31 +2,26 @@ import type { RelatorioSetor } from '@/lib/services/relatorioSetor';
 import { diaDoPontoNoMes, escalaDoEixo } from '@/lib/domain/curvaAno';
 import { diaDoAno, fimDoMes, formatarNumero, type Calor, type Curva, type Destaque, type ModeloRelatorio, type Parada, type PontoCurva } from '@/lib/domain/modeloRelatorio';
 import { COR_BARRA, COR_PERDA } from '@/lib/domain/tokensRelatorio';
+import { metaCaminhaoAte, metaDoAno, metasPadrao, type PeriodoFora } from '@/lib/config/padroes';
 import { geradoEmDe, nomeCompletoDaLinha, nomeCurtoDaLinha, porMesDe, subtituloDoPeriodo, type ContextoModelo } from '@/lib/domain/modelos/comum';
 
 /**
  * Caminhões de solda. Colunas (ver lib/services/relatorioSetor.ts): 0 produção total, 1-3 produção por CW,
- * 4-6 perdas por CW, 7 perdas total. Os destaques e a curva somam só CW01 e CW02; o CW03 fica numa nota.
+ * 4-6 perdas por CW, 7 perdas total. Os destaques e a curva somam só os caminhões que contam para a meta
+ * (tela Configurações; hoje CW01 e CW02); os outros ficam numa nota.
  */
 const CAMINHOES = ['CW01', 'CW02', 'CW03'];
 
-// Meta do ano (CW01 + CW02), informada pela diretoria.
-export const META_FIM_ANO = 518;
-// Peso de cada mês na meta, vindo da coluna Meta das planilhas (520 por caminhão no ano). Só define o formato da curva.
-export const META_PESO_MES = [48, 40, 42, 44, 44, 40, 44, 42, 42, 47, 42, 45];
-// Período em que o CW02 ficou em FMT (sem produção), só em 2026. Fica em cinza na curva e nas barras do CW02.
-export const FMT_ANO = 2026;
-const FMT_INICIO = [3, 26] as const;
-const FMT_FIM = [8, 17] as const;
-
 const taxa = (producao: number, perda: number): number | null => (producao > 0 ? perda / producao : null);
 
-/** Meta acumulada (CW01 + CW02) até um dia, com o peso de cada mês. */
-export function metaAte(ano: number, mes: number, dia: number): number {
-  const pesoAnual = META_PESO_MES.reduce((t, v) => t + v, 0);
-  const antes = META_PESO_MES.slice(0, mes - 1).reduce((t, v) => t + v, 0);
-  const fracao = dia / new Date(Date.UTC(ano, mes, 0)).getUTCDate();
-  return (META_FIM_ANO * (antes + META_PESO_MES[mes - 1] * fracao)) / pesoAnual;
+/** Trecho fora da meta, cortado para dentro do ano, no formato que o desenho usa. */
+function paradaNoAno(f: PeriodoFora, ano: number): Parada | null {
+  const ini = f.inicio < `${ano}-01-01` ? `${ano}-01-01` : f.inicio;
+  const fim = f.fim > `${ano}-12-31` ? `${ano}-12-31` : f.fim;
+  if (ini > fim) return null;
+  const [, dm, dd] = ini.split('-').map(Number);
+  const [, am, ad] = fim.split('-').map(Number);
+  return { ano, deMes: dm, deDia: dd, ateMes: am, ateDia: ad, rotulo: f.rotulo };
 }
 
 export function modeloCaminhoes(r: RelatorioSetor, id: string, ctx: ContextoModelo): ModeloRelatorio {
@@ -36,15 +31,22 @@ export function modeloCaminhoes(r: RelatorioSetor, id: string, ctx: ContextoMode
   const ano = r.periodo.ano;
   const producaoDe = (i: number, k: number) => linhas[i].valores[1 + k] ?? 0;
   const perdaDe = (i: number, k: number) => linhas[i].valores[4 + k] ?? 0;
-  const producaoTotal = (i: number) => (linhas[i].valores[1] ?? 0) + (linhas[i].valores[2] ?? 0);
+  const metas = r.metas ?? metasPadrao(ano);
+  const META_FIM_ANO = metaDoAno(metas);
+  const nome = (cw: string) => r.cadastros?.caminhoes.find((c) => c.codigo === cw)?.apelido ?? cw;
+  const contam = CAMINHOES.map((cw, k) => (metas.caminhao.contam.includes(cw) ? k : -1)).filter((k) => k >= 0);
+  const fora = CAMINHOES.map((_, k) => k).filter((k) => !contam.includes(k));
+  const somaK = (ks: number[], col: (k: number) => number) => ks.reduce((t, k) => t + col(k), 0);
+  const producaoTotal = (i: number) => somaK(contam, (k) => linhas[i].valores[1 + k] ?? 0);
+  const metaAte = (_ano: number, mes: number, dia: number) => metaCaminhaoAte(metas, mes, dia);
 
   // Destaques
-  const totalProducao = (r.totais[1] ?? 0) + (r.totais[2] ?? 0);
+  const totalProducao = somaK(contam, (k) => r.totais[1 + k] ?? 0);
   const media = meses ? totalProducao / meses : 0;
   const maiorMes = Math.max(0, ...linhas.map((_, i) => producaoTotal(i)));
   const iMelhor = linhas.findIndex((_, i) => producaoTotal(i) === maiorMes);
   const nomeMelhor = iMelhor >= 0 ? nomeCompletoDaLinha(linhas[iMelhor], porMes) : '—';
-  const totalPerda = (r.totais[4] ?? 0) + (r.totais[5] ?? 0);
+  const totalPerda = somaK(contam, (k) => r.totais[4 + k] ?? 0);
   const pctPerda = totalProducao > 0 ? (totalPerda / totalProducao) * 100 : 0;
 
   // Data de corte: o fim do período escolhido (hoje, ou o último dia do mês em "até").
@@ -74,13 +76,17 @@ export function modeloCaminhoes(r: RelatorioSetor, id: string, ctx: ContextoMode
     { rotulo: 'Perdas no período', valor: formatarNumero(totalPerda, 0), unidade: 'und', detalhe: `${formatarNumero(pctPerda, 1)}% da produção` },
   ];
 
-  const paradaCw02: Parada = { ano, deMes: FMT_INICIO[0], deDia: FMT_INICIO[1], ateMes: FMT_FIM[0], ateDia: FMT_FIM[1], rotulo: 'FMT' };
+  const paradaDe = (cw: string): Parada | undefined => {
+    const f = metas.caminhao.foraDaMeta.find((p) => p.caminhao === cw);
+    return (f && paradaNoAno(f, ano)) || undefined;
+  };
+  const paradaCurva = contam.map((k) => ({ cw: CAMINHOES[k], p: paradaDe(CAMINHOES[k]) })).find((x) => x.p);
 
   const calor: Calor = {
     titulo: porMes ? 'Taxa de perda por mês' : 'Taxa de perda por dia',
     colunas: linhas.map((l) => nomeCurtoDaLinha(l, porMes)),
     linhas: CAMINHOES.map((cw, k) => ({
-      nome: cw,
+      nome: nome(cw),
       celulas: linhas.map((_, i) => {
         const t = taxa(producaoDe(i, k), perdaDe(i, k));
         if (t === null) return null;
@@ -104,11 +110,10 @@ export function modeloCaminhoes(r: RelatorioSetor, id: string, ctx: ContextoMode
       acumReal += producaoTotal(i);
       real.push({ dia: diaDoAno(ano, mes, dia), valor: acumReal });
     });
-    const pesoTotal = META_PESO_MES.reduce((t, v) => t + v, 0);
-    let acumPeso = 0;
-    const meta: PontoCurva[] = [{ dia: 0, valor: 0 }, ...META_PESO_MES.map((peso, i) => {
-      acumPeso += peso;
-      return { dia: fimDoMes(ano, i + 1), valor: (META_FIM_ANO * acumPeso) / pesoTotal };
+    let acumMeta = 0;
+    const meta: PontoCurva[] = [{ dia: 0, valor: 0 }, ...metas.caminhao.meses.map((m, i) => {
+      acumMeta += m;
+      return { dia: fimDoMes(ano, i + 1), valor: acumMeta };
     })];
     const { topo, passo } = escalaDoEixo(META_FIM_ANO, totalProducao);
     curva = {
@@ -121,7 +126,7 @@ export function modeloCaminhoes(r: RelatorioSetor, id: string, ctx: ContextoMode
       casas: 0,
       legendaMeta: `Meta até ${dd}/${mm}: ${formatarNumero(metaCorte, 0)}`,
       rotuloMeta: `Meta ${formatarNumero(META_FIM_ANO, 0)}`,
-      parada: ano === FMT_ANO ? { ...paradaCw02, rotulo: 'CW02 em FMT' } : undefined,
+      parada: paradaCurva?.p ? { ...paradaCurva.p, rotulo: `${paradaCurva.cw} em ${paradaCurva.p.rotulo}` } : undefined,
     };
   }
 
@@ -130,16 +135,18 @@ export function modeloCaminhoes(r: RelatorioSetor, id: string, ctx: ContextoMode
     titulo: r.titulo,
     subtitulo: subtituloDoPeriodo(r),
     destaques,
-    notaDestaques: `(CW03 fora do total acima: ${formatarNumero(r.totais[3] ?? 0, 0)} und no período)`,
+    notaDestaques: fora.length
+      ? `(${fora.map((k) => `${CAMINHOES[k]} fora do total acima: ${formatarNumero(r.totais[1 + k] ?? 0, 0)} und no período`).join('; ')})`
+      : undefined,
     secao: {
       titulo: 'Soldas e perdas por caminhão',
       legenda: [{ rotulo: 'Soldas', cor: COR_BARRA }, { rotulo: 'Perdas', cor: COR_PERDA }],
       unidades: CAMINHOES.map((cw, k) => ({
-        nome: cw,
+        nome: nome(cw),
         resumo: `${formatarNumero(r.totais[1 + k] ?? 0, 0)} und · perdas ${formatarNumero(r.totais[4 + k] ?? 0, 0)}`,
         barras: linhas.map((l, i) => ({ rotulo: nomeCompletoDaLinha(l, porMes), curto: nomeCurtoDaLinha(l, porMes), bom: producaoDe(i, k), ruim: perdaDe(i, k) })),
-        // CW02 parado em FMT: o trecho fica em cinza nas barras também, para o buraco ter motivo.
-        parada: k === 1 && porMes && ano === FMT_ANO ? paradaCw02 : undefined,
+        // Caminhão fora da meta (ex.: CW02 em FMT): o trecho fica em cinza nas barras também.
+        parada: porMes ? paradaDe(cw) : undefined,
       })),
       notaEscala: 'Cada caminhão tem sua escala.',
       casas: 0,

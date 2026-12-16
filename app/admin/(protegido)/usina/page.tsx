@@ -37,7 +37,7 @@ import { AmostrasLaboratorio } from '@/components/usina/AmostrasLaboratorio';
 import { PainelTrilheiros } from '@/components/usina/PainelTrilheiros';
 import { CartaoLancamento } from '@/components/usina/CartaoLancamento';
 import { lancamentoDoDia } from '@/lib/services/lancamentoDia';
-import { ROTULO_CAMINHAO } from '@/lib/services/onePageUsina';
+import { cadastros } from '@/lib/services/configuracao';
 import {
   salvarManutencaoAction,
   salvarTrilheirosSemanaAction,
@@ -127,6 +127,9 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
 
 
   const faixaTela = intervaloDoPeriodo(periodo, data);
+  const cad = await cadastros();
+  const ROTULO_CAMINHAO: Record<string, string> = Object.fromEntries(cad.caminhoes.map((c) => [c.codigo, c.apelido]));
+  const CAMINHOES_NA_TELA = CAMINHOES_ATIVOS.filter((c) => cad.caminhoes.find((x) => x.codigo === c)?.ativo !== false);
   const [farol, amostras] = setor === 'estaleiro' ? await Promise.all([carregarFarol(hojeIso()), listarAmostras()]) : [null, []];
   const [est, ger, tril, girosAno] = await Promise.all([
     estaleiroDoPeriodo(periodo, data),
@@ -157,7 +160,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
     let st: StatusDia = '';
     if (setor === 'estaleiro') st = situacao(d.soldas != null || d.cortes != null || !!observacoesSemana[`${d.data}|estaleiro`] ? 1 : 0, 1);
     if (setor === 'composicoes') st = situacao(COMPOSICOES.filter((a) => temValor(serraSemana[i].ativos[a])).length, COMPOSICOES.length);
-    if (setor === 'caminhao') st = situacao(CAMINHOES_ATIVOS.filter((c) => temValor(caminhoesSemana[i].caminhoes[c])).length, CAMINHOES_ATIVOS.length);
+    if (setor === 'caminhao') st = situacao(CAMINHOES_NA_TELA.filter((c) => temValor(caminhoesSemana[i].caminhoes[c])).length, CAMINHOES_NA_TELA.length);
     if (setor === 'geracao') {
       const ls = geracaoSemana[i].lideres as Record<string, { local: string | null; corteM: number | null; observacao: string | null; carretas: unknown[] }>;
       st = situacao(LIDERES.filter((l) => { const x = ls[l.valor]; return !!(x?.local || x?.corteM != null || x?.observacao || x?.carretas.length); }).length, LIDERES.length);
@@ -327,8 +330,11 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
               <p className="text-sm">Corte: {fmtMetros(l.periodo.corteM)} m · Carregamento: {fmtMetros(l.periodo.carregamentoM)} m</p>
               <p className="text-sm">Barras: {l.periodo.quantidade} · Deixadas na via: {fmtMetros(l.periodo.deixadaViaM)} m</p>
               <p className="text-xs text-ink-muted">
-                Mês: {fmtMetros(l.mes.totalM)} m (carregado + deixado)
+                Mês: {fmtMetros(l.mes.totalM)} m de {fmtMetros(l.mes.metaM)} m da meta (carregado + deixado)
               </p>
+              <div className="meta-mes-barra" role="progressbar" aria-label={`${l.rotulo}: meta do mês`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, (l.mes.totalM / Math.max(1, l.mes.metaM)) * 100))}>
+                <span className={l.mes.metaAlcancada ? 'meta-mes-ok' : ''} style={{ width: `${Math.min(100, (l.mes.totalM / Math.max(1, l.mes.metaM)) * 100)}%` }} />
+              </div>
             </div>
           ))}
         </div>
@@ -469,7 +475,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
       <section className="space-y-4" aria-labelledby="caminhao">
         <h2 id="caminhao" className="section-title scroll-mt-24">Caminhão de solda</h2>
         <div className="lan-grade">
-          {doDia.caminhoes.map((c) => (
+          {doDia.caminhoes.filter((c) => (CAMINHOES_NA_TELA as readonly string[]).includes(c.caminhao)).map((c) => (
             <CartaoLancamento
               key={`${c.caminhao}|${data}`}
               titulo={ROTULO_CAMINHAO[c.caminhao] ?? c.caminhao}
@@ -496,7 +502,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
           <CabecalhoSemana semana={est.semana} ajuda="Lance cada dia e salve tudo de uma vez." />
           <FormularioUsina acao={salvarCaminhoesSemanaAction} rotuloBotao="Salvar a semana">
             <input type="hidden" name="semana" value={est.semana} />
-            {CAMINHOES_ATIVOS.map((c) => (
+            {CAMINHOES_NA_TELA.map((c) => (
               <div key={c} className="space-y-2">
                 <p className="text-sm font-semibold">{c}</p>
                 <div className="tbl-wrap">

@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { cadastros } from '@/lib/services/configuracao';
 import { podeLancarProducao } from '@/lib/services/producaoAcessoServidor';
 import { FABRICANTES_PRODUCAO, MAX_PARADAS_HORA, PERFIS_PRODUCAO, PERFIS_PRODUCAO_ACEITOS, buscarDia, horasDoDia, minutosDaParada, salvarDiaProducao, type LinhaProducao } from '@/lib/services/producao';
 
@@ -29,7 +30,9 @@ async function gravarDia(formData: FormData): Promise<string | null> {
   const perfilTopo = texto(formData.get('perfil'), 10);
   const fabricanteTopo = texto(formData.get('fabricante'), 30);
   const perfil = PERFIS_PRODUCAO_ACEITOS.includes(perfilTopo) ? perfilTopo : PERFIS_PRODUCAO[0];
-  const fabricante = (FABRICANTES_PRODUCAO as readonly string[]).includes(fabricanteTopo) ? fabricanteTopo : FABRICANTES_PRODUCAO[0];
+  // Marcas da tela Configurações > Cadastros; a lista antiga continua aceita para dias já lançados.
+  const FABRICANTES = [...new Set([...(await cadastros()).fabricantes, ...FABRICANTES_PRODUCAO])];
+  const fabricante = FABRICANTES.includes(fabricanteTopo) ? fabricanteTopo : FABRICANTES[0];
 
   const horas = horasDoDia(dataDia);
   // Troca de trilho/fabricante feita no topo durante o dia: vale a partir da hora registrada.
@@ -51,7 +54,7 @@ async function gravarDia(formData: FormData): Promise<string | null> {
     const pTroca = texto(formData.get(`troca_perfil_${hora}`), 10);
     const fTroca = texto(formData.get(`troca_fabricante_${hora}`), 30);
     if (PERFIS_PRODUCAO_ACEITOS.includes(pTroca)) perfilTrocado = pTroca;
-    if ((FABRICANTES_PRODUCAO as readonly string[]).includes(fTroca)) fabricanteTrocado = fTroca;
+    if (FABRICANTES.includes(fTroca)) fabricanteTrocado = fTroca;
     const cortes = inteiro(formData.get(`cortes_${hora}`));
     const lidas = Array.from({ length: MAX_PARADAS_HORA }, (_, i) => i + 1)
       .map((n) => ({

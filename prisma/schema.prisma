@@ -1005,3 +1005,12 @@ model FarolConfig {
   contadorInicial Int
   dataReferencia  DateTime @db.Date
 }
+
+// Configurações editáveis pelo escritório (tela Configurações). Uma linha por chave:
+// "metas:AAAA" (metas do ano), "cadastros" e "parametros". O valor é lido com padrão (lib/config/padroes.ts).
+model Configuracao {
+  chave         String   @id
+  valor         Json
+  atualizadoEm  DateTime @updatedAt
+  atualizadoPor String?
+}

@@ -3,7 +3,7 @@
  * mudar nenhuma conta) e entregam o ModeloRelatorio. Colunas: ver DEFINICOES em lib/services/relatorioSetor.ts.
  */
 import type { RelatorioSetor } from '@/lib/services/relatorioSetor';
-import { META_RECOLHIMENTO_M } from '@/lib/domain/informativo';
+import { META_RECOLHIMENTO_M as META_PADRAO_SERRA } from '@/lib/domain/informativo';
 import { TURMAS_GERACAO } from '@/lib/domain/geracaoTurmas';
 import { diasDoAno, formatarNumero, type Calor, type Destaque, type ModeloRelatorio } from '@/lib/domain/modeloRelatorio';
 import {
@@ -85,6 +85,7 @@ export function modeloSerra(r: RelatorioSetor, id: string, ctx: ContextoModelo):
   const metros = (i: number) => r.linhas[i].valores[1] ?? 0;
   const totM = r.totais[1] ?? 0;
   const melhor = melhorDaSerie(r, metros);
+  const META_RECOLHIMENTO_M = r.metas?.serra.metaAnoM ?? META_PADRAO_SERRA;
   const falta = Math.max(META_RECOLHIMENTO_M - totM, 0);
   const destaques: Destaque[] = [
     {
@@ -95,7 +96,7 @@ export function modeloSerra(r: RelatorioSetor, id: string, ctx: ContextoModelo):
     },
     porMes
       ? { rotulo: 'Falta chegar', valor: formatarNumero(falta, 1), unidade: 'm', detalhe: 'meta menos recolhido' }
-      : { rotulo: 'Barras no período', valor: formatarNumero(r.totais[0] ?? 0, 0), unidade: 'und', detalhe: '1 barra = 10,5 m' },
+      : { rotulo: 'Barras no período', valor: formatarNumero(r.totais[0] ?? 0, 0), unidade: 'und', detalhe: `1 barra = ${formatarNumero(r.parametros?.metrosPorBarra ?? 10.5, 1)} m` },
     { rotulo: 'Melhor período', valor: nomeDoMelhor(r, melhor?.i), detalhe: melhor ? `${formatarNumero(melhor.v, 1)} m` : 'sem recolhimento' },
   ];
   const composicoes = [{ nome: 'W61', col: 2 }, { nome: 'W62', col: 3 }];
@@ -212,7 +213,21 @@ export function modeloGeracao(r: RelatorioSetor, id: string, ctx: ContextoModelo
 }
 
 // ─── Estaleiro de solda ──────────────────────────────────────────────────────────────────────────
-// Colunas: 0 soldas; 1 cortes. Não há retrabalho nem meta lançados: ficam de fora (não se inventa dado).
+// Colunas: 0 soldas; 1 cortes. Não há retrabalho lançado. A meta por dia vem da tela Configurações (0 = sem meta).
+function destaqueSoldasEstaleiro(r: RelatorioSetor, porMes: boolean, soldas: (i: number) => number): Destaque {
+  const total = r.totais[0] ?? 0;
+  const metaDia = r.metas?.estaleiro.soldasDia ?? 0;
+  const desafio = r.metas?.estaleiro.desafioDia ?? 0;
+  const base = { rotulo: 'Soldas no período', valor: formatarNumero(total, 0), unidade: 'und' };
+  if (!metaDia) return { ...base, detalhe: `média de ${formatarNumero(mediaPorPeriodo(r)(total), 0)} por ${porPeriodo(r)}` };
+  const textoMeta = `meta ${formatarNumero(metaDia, 0)}/dia${desafio ? ` · desafio ${formatarNumero(desafio, 0)}` : ''}`;
+  if (porMes) return { ...base, detalhe: textoMeta };
+  // No mês: média dos dias em que houve solda, comparada com a meta do dia.
+  const dias = r.linhas.filter((_, i) => soldas(i) > 0).length;
+  const media = dias ? total / dias : 0;
+  return { ...base, detalhe: `média ${formatarNumero(media, 0)} por dia trabalhado · ${textoMeta}`, tom: dias ? (media >= metaDia ? 'bom' : 'ruim') : 'neutro' };
+}
+
 export function modeloEstaleiro(r: RelatorioSetor, id: string, ctx: ContextoModelo): ModeloRelatorio {
   const porMes = porMesDe(r);
   const soldas = (i: number) => r.linhas[i].valores[0] ?? 0;
@@ -220,7 +235,7 @@ export function modeloEstaleiro(r: RelatorioSetor, id: string, ctx: ContextoMode
   const melhor = melhorDaSerie(r, soldas);
   const { topo, passo } = eixoDaCurva(r.totais[0] ?? 0);
   const destaques: Destaque[] = [
-    { rotulo: 'Soldas no período', valor: formatarNumero(r.totais[0] ?? 0, 0), unidade: 'und', detalhe: `média de ${formatarNumero(mediaPorPeriodo(r)(r.totais[0] ?? 0), 0)} por ${porPeriodo(r)}` },
+    destaqueSoldasEstaleiro(r, porMes, soldas),
     { rotulo: 'Melhor período', valor: nomeDoMelhor(r, melhor?.i), detalhe: melhor ? `${formatarNumero(melhor.v, 0)} soldas` : 'sem produção' },
     { rotulo: 'Cortes no período', valor: formatarNumero(r.totais[1] ?? 0, 0), unidade: 'und', detalhe: 'no período' },
   ];
