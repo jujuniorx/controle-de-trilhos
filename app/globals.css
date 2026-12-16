@@ -2769,3 +2769,61 @@ a.vg-tag:hover { border-color: var(--line-2); }
   .vgn-engate { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .vgn-longarina { transition: none; } }
+
+/* ---------- Farol de amostras (Produção e escritório) ---------- */
+.farol { --f-card: var(--v-card, #181818); --f-line: var(--v-card-line, #262626); --f-ink: var(--ink, #fafafa); --f-muted: var(--ink-muted, #a1a1aa); --f-dim: var(--ink-dim, #8e8e89); }
+.farol-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.farol-sobre { font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--f-muted); }
+.farol-titulo { font-size: 24px; font-weight: 800; letter-spacing: -.01em; color: var(--f-ink); margin-top: 2px; }
+.farol-contador { display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--f-line); background: var(--f-card); border-radius: 999px; padding: 7px 16px 7px 12px; font-size: 14px; color: var(--f-muted); }
+.farol-contador b { color: var(--f-ink); font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.farol-vivo { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 4px rgba(34, 197, 94, .18); }
+.farol-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.farol-cartao { --cor: #22c55e; --brilho: #22c55e; position: relative; overflow: hidden; display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 20px; padding: 20px 22px 18px; border-radius: 24px; border: 1px solid var(--f-line); background: var(--f-card); }
+.farol-cartao::before { content: ""; position: absolute; top: -45%; right: -12%; width: 340px; height: 340px; border-radius: 50%; background: radial-gradient(circle, var(--brilho) 0%, transparent 65%); opacity: .2; pointer-events: none; }
+.farol-cartao.faixa-amarelo { --cor: #d4930f; --brilho: #fbbf24; }
+.farol-cartao.faixa-vermelho, .farol-cartao.faixa-agora, .farol-cartao.faixa-atrasada { --cor: #e5484d; --brilho: #ef4444; }
+html[data-tema="escuro"] .farol-cartao.faixa-verde, html[data-tema="azul"] .farol-cartao.faixa-verde { --cor: #4ade80; }
+html[data-tema="escuro"] .farol-cartao.faixa-amarelo, html[data-tema="azul"] .farol-cartao.faixa-amarelo { --cor: #fbbf24; }
+html[data-tema="escuro"] .farol-cartao:is(.faixa-vermelho, .faixa-agora, .faixa-atrasada), html[data-tema="azul"] .farol-cartao:is(.faixa-vermelho, .faixa-agora, .faixa-atrasada) { --cor: #f87171; }
+.farol-urgente { border-color: color-mix(in srgb, var(--brilho) 55%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brilho) 25%, transparent), 0 20px 60px -24px color-mix(in srgb, var(--brilho) 60%, transparent); }
+.farol-poste { align-self: start; display: flex; flex-direction: column; gap: 9px; padding: 9px; border-radius: 40px; background: #0b0b0b; border: 1px solid #2a2a2a; box-shadow: inset 0 2px 10px rgba(0, 0, 0, .6); }
+.farol-luz { width: 50px; height: 50px; border-radius: 50%; background: #1d1d1d; box-shadow: inset 0 3px 8px rgba(0, 0, 0, .7); transition: background .3s, box-shadow .3s; }
+.farol-luz.luz-0.acesa { background: radial-gradient(circle at 35% 30%, #fecaca, #ef4444 45%, #991b1b); box-shadow: 0 0 26px 6px rgba(239, 68, 68, .6); }
+.farol-luz.luz-1.acesa { background: radial-gradient(circle at 35% 30%, #fef3c7, #fbbf24 45%, #b45309); box-shadow: 0 0 22px 4px rgba(251, 191, 36, .55); }
+.farol-luz.luz-2.acesa { background: radial-gradient(circle at 35% 30%, #bbf7d0, #22c55e 45%, #15803d); box-shadow: 0 0 22px 4px rgba(34, 197, 94, .55); }
+.farol-urgente .farol-luz.acesa { animation: farol-pulso 1.6s ease-in-out infinite; }
+@keyframes farol-pulso { 50% { box-shadow: 0 0 8px 1px rgba(239, 68, 68, .35); filter: brightness(.85); } }
+.farol-corpo { position: relative; min-width: 0; }
+.farol-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.farol-nome { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--f-muted); white-space: nowrap; }
+.farol-nome span { color: var(--f-ink); }
+.farol-chip { flex: none; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; color: var(--cor); background: color-mix(in srgb, var(--cor) 14%, transparent); border: 1px solid color-mix(in srgb, var(--cor) 35%, transparent); white-space: nowrap; }
+.farol-num { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; margin: 12px 0 4px; }
+.farol-num b { font-size: 72px; line-height: .92; font-weight: 800; letter-spacing: -.04em; color: var(--f-ink); font-variant-numeric: tabular-nums; }
+.farol-num span { font-size: 17px; font-weight: 600; color: var(--f-muted); }
+.farol-sub { font-size: 14px; color: var(--f-muted); }
+.farol-sub b { color: var(--f-ink); }
+.farol-trilha { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 16px 0 8px; }
+.farol-trilha i { height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--f-ink) 12%, transparent); }
+.farol-trilha i.f { background: var(--cor); }
+.farol-trilha i.p { background: var(--cor); animation: farol-pisca 1.4s ease-in-out infinite; }
+@keyframes farol-pisca { 50% { opacity: .3; } }
+.farol-rodape { display: flex; justify-content: space-between; font-size: 13px; color: var(--f-dim); font-variant-numeric: tabular-nums; }
+.farol-acoes { display: flex; justify-content: flex-end; margin-top: 14px; }
+.farol-botao { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 20px; border-radius: 999px; font-weight: 800; font-size: 15px; background: var(--v-btn, #fafafa); color: var(--v-btn-ink, #111); border: 1px solid transparent; }
+.farol-botao.secundario { background: transparent; color: var(--f-ink); border-color: var(--v-ghost-line, #3a3a3a); }
+.farol-botao:disabled { opacity: .6; }
+.farol-dialogo { width: min(560px, calc(100vw - 32px)); border-radius: 20px; padding: 22px; border: 1px solid var(--f-line); background: var(--surface, #181818); color: var(--ink, #fafafa); }
+.farol-dialogo::backdrop { background: rgba(0, 0, 0, .55); }
+@media (max-width: 640px) {
+  .farol-grade { grid-template-columns: 1fr; }
+  .farol-cartao { grid-template-columns: 54px minmax(0, 1fr); gap: 14px; padding: 16px; }
+  .farol-luz { width: 36px; height: 36px; }
+  .farol-num b { font-size: 58px; }
+  .farol-titulo { font-size: 21px; }
+  .farol-cab { flex-wrap: wrap; row-gap: 6px; }
+  .farol-nome { font-size: 12px; letter-spacing: .1em; }
+  .farol-chip { font-size: 11px; padding: 4px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .farol-urgente .farol-luz.acesa, .farol-trilha i.p { animation: none; } }

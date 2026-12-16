@@ -114,3 +114,26 @@ export async function sincronizarProducaoAction(formData: FormData): Promise<Res
     return { ok: false, motivo: 'erro' };
   }
 }
+
+/** Produção marca que a amostra do farol foi retirada. Devolve o erro para mostrar no próprio diálogo. */
+export async function registrarRetiradaAction(_prev: { erro?: string; ok?: boolean } | null, formData: FormData): Promise<{ erro?: string; ok?: boolean }> {
+  if (!(await podeLancarProducao())) return { erro: 'Entre de novo para registrar a amostra.' };
+  const { registrarRetirada } = await import('@/lib/services/farolAmostras');
+  const serie = texto(formData.get('serie'), 4);
+  if (serie !== 'S020' && serie !== 'S150') return { erro: 'Amostra inválida.' };
+  const data = texto(formData.get('data'), 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return { erro: 'Informe a data da retirada.' };
+  const soldaDoDia = inteiro(formData.get('soldaDoDia'));
+  const r = await registrarRetirada({
+    serie,
+    data,
+    soldaRetirada: inteiro(formData.get('soldaRetirada')),
+    perfil: texto(formData.get('perfil'), 40) || null,
+    baixoRelevo: texto(formData.get('baixoRelevo'), 40).toUpperCase() || null,
+    soldaDoDia: soldaDoDia || null,
+  });
+  if ('erro' in r) return { erro: r.erro };
+  revalidatePath('/producao');
+  revalidatePath('/admin/usina');
+  return { ok: true };
+}

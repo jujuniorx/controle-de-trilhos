@@ -14,6 +14,8 @@ import { NavegacaoTopo } from '@/components/ui/NavegacaoTopo';
 import { BotaoEnviar } from '@/components/ui/BotaoEnviar';
 import { CelulasParada } from '@/components/producao/CelulasParada';
 import { SaudacaoProducao } from '@/components/producao/SaudacaoProducao';
+import { FarolAmostras } from '@/components/producao/FarolAmostras';
+import { carregarFarol } from '@/lib/services/farolAmostras';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +28,8 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
   const params = await searchParams;
   const dataTexto = /^\d{4}-\d{2}-\d{2}$/.test(params.data ?? '') ? (params.data as string) : hojeSP();
   const data = new Date(`${dataTexto}T00:00:00Z`);
-  const [dia, sobraEntrada] = await Promise.all([buscarDia(data), sobraAntesDe(data)]);
+  const hoje = hojeSP();
+  const [dia, sobraEntrada, farol] = await Promise.all([buscarDia(data), sobraAntesDe(data), carregarFarol(hoje)]);
   const horas = horasDoDia(data);
   const porHora = new Map((dia?.linhas ?? []).map((l) => [l.hora, l]));
   const tlsForm = {
@@ -64,6 +67,15 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
       <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide">Produção do dia</h1>
       {params.ok === '1' && <p role="status" className="rounded-lg border border-ok/40 bg-ok/10 p-3 text-sm">Dia salvo. Soldas: {dia?.totalSoldas ?? 0}, TLS formados: {dia?.tlsFormados ?? 0}, {terminouEmReemprego ? `TLS de reemprego em aberto: ${dia?.sobraSaida ?? 0} soldas.` : `sobra para amanhã: ${dia?.sobraSaida ?? 0} de ${SOLDAS_POR_TLS}.`}</p>}
 
+      {farol && (
+        <FarolAmostras
+          farol={farol}
+          formId={dataTexto === hoje ? 'form-producao' : undefined}
+          hoje={hoje}
+          perfilPadrao={rotuloPerfil(dia?.perfil ?? PERFIS_PRODUCAO[0])}
+          opcoesPerfil={opcoesPerfil.map((v) => ({ valor: v, rotulo: rotuloPerfil(v) }))}
+        />
+      )}
       <form id="form-producao" action={salvarProducaoAction} className="space-y-6">
         <RascunhoAutomatico data={dataTexto} {...tlsForm} />
         {/* TLS em montagem ao vivo, preso no topo enquanto o soldador rola as horas. */}
