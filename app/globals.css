@@ -2827,3 +2827,15 @@ html[data-tema="escuro"] .farol-cartao:is(.faixa-vermelho, .faixa-agora, .faixa-
   .farol-chip { font-size: 11px; padding: 4px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .farol-urgente .farol-luz.acesa, .farol-trilha i.p { animation: none; } }
+.amostra-cartao { display: grid; gap: 14px; }
+.amostra-etapas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; list-style: none; padding: 0; }
+.amostra-etapas li { position: relative; display: grid; justify-items: center; text-align: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.amostra-etapas li small { display: block; font-weight: 500; color: var(--ink-dim); font-size: 11px; }
+.amostra-etapas li:not(:last-child)::after { content: ""; position: absolute; top: 11px; left: calc(50% + 14px); right: calc(-50% + 14px); height: 2px; background: var(--line-2, rgba(127, 127, 127, .3)); }
+.amostra-etapas li.feita:not(:last-child)::after { background: #22c55e; }
+.amostra-ponto { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line-2, rgba(127, 127, 127, .4)); background: var(--surface, transparent); color: #fff; }
+.amostra-etapas li.feita .amostra-ponto { background: #22c55e; border-color: #22c55e; }
+.amostra-etapas li.atual .amostra-ponto { border-color: #fbbf24; box-shadow: 0 0 0 4px rgba(251, 191, 36, .18); }
+.amostra-etapas li.atual { color: var(--ink); }
+.amostra-marcar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.amostra-marcar :is(input, select) { width: auto; min-width: 0; }

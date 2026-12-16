@@ -84,3 +84,41 @@ export function montarFarol(p: {
     series: SERIES.map((serie) => estadoSerie({ serie, alvo: p.alvosAbertos[serie], contador, mediaDia })),
   };
 }
+
+// ----- Etapas do laboratório (escritório) -----
+export type EtapaAmostra = 'enviada' | 'laudo' | 'validada' | 'armazenada';
+export const ETAPAS: { etapa: EtapaAmostra; rotulo: string }[] = [
+  { etapa: 'enviada', rotulo: 'Enviada ao laboratório' },
+  { etapa: 'laudo', rotulo: 'Laudo recebido' },
+  { etapa: 'validada', rotulo: 'Validação da engenharia' },
+  { etapa: 'armazenada', rotulo: 'Armazenada' },
+];
+
+export interface AmostraEtapas {
+  retiradaEm: string | null;
+  enviadaEm: string | null;
+  laudoEm: string | null;
+  validadaEm: string | null;
+  armazenadaEm: string | null;
+  laboratorio: string | null;
+  numeroLaudo: string | null;
+}
+
+export function validarEtapa(a: AmostraEtapas, etapa: EtapaAmostra, extra: { laboratorio?: string; numeroLaudo?: string }): string | null {
+  switch (etapa) {
+    case 'enviada':
+      if (!a.retiradaEm) return 'A amostra ainda não foi retirada.';
+      if (extra.laboratorio !== 'MIB' && extra.laboratorio !== 'IEME') return 'Escolha o laboratório (MIB ou IEME).';
+      return null;
+    case 'laudo':
+      if (!a.enviadaEm) return 'Marque antes que a amostra foi enviada ao laboratório.';
+      if (!extra.numeroLaudo?.trim()) return 'Informe o número do laudo.';
+      return null;
+    case 'validada':
+      if (!a.laudoEm) return 'Marque antes que o laudo foi recebido.';
+      return null;
+    case 'armazenada':
+      if (!a.validadaEm) return 'Marque antes a validação da engenharia.';
+      return null;
+  }
+}

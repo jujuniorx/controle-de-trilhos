@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { montarFarol, proximoAlvo, validarRetirada, type FarolServidor, type SerieAmostra } from '@/lib/domain/farolAmostras';
+import { montarFarol, proximoAlvo, validarEtapa, validarRetirada, type AmostraEtapas, type EtapaAmostra, type FarolServidor, type SerieAmostra } from '@/lib/domain/farolAmostras';
 
 export type { FarolServidor };
 
@@ -97,4 +97,65 @@ export async function desfazerRetirada(id: string): Promise<void> {
     }),
     prisma.amostraSolda.deleteMany({ where: { serie: a.serie, alvo: proximoAlvo(a.alvo), retiradaEm: null, enviadaEm: null } }),
   ]);
+}
+
+export interface AmostraLista extends AmostraEtapas {
+  id: string;
+  serie: SerieAmostra;
+  alvo: number;
+  soldaRetirada: number | null;
+  perfil: string | null;
+  baixoRelevo: string | null;
+  soldaDoDia: number | null;
+  naoRetirada: boolean;
+}
+
+const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
+/** Todas as amostras, das mais novas para as mais antigas (as abertas, sem retirada, ficam de fora). */
+export async function listarAmostras(): Promise<AmostraLista[]> {
+  const linhas = await prisma.amostraSolda.findMany({
+    where: { OR: [{ retiradaEm: { not: null } }, { naoRetirada: true }] },
+    orderBy: [{ alvo: 'desc' }, { serie: 'desc' }],
+  });
+  return linhas.map((a) => ({
+    id: a.id,
+    serie: a.serie as SerieAmostra,
+    alvo: a.alvo,
+    soldaRetirada: a.soldaRetirada,
+    perfil: a.perfil,
+    baixoRelevo: a.baixoRelevo,
+    soldaDoDia: a.soldaDoDia,
+    naoRetirada: a.naoRetirada,
+    laboratorio: a.laboratorio,
+    numeroLaudo: a.numeroLaudo,
+    retiradaEm: iso(a.retiradaEm),
+    enviadaEm: iso(a.enviadaEm),
+    laudoEm: iso(a.laudoEm),
+    validadaEm: iso(a.validadaEm),
+    armazenadaEm: iso(a.armazenadaEm),
+  }));
+}
+
+const CAMPO: Record<EtapaAmostra, 'enviadaEm' | 'laudoEm' | 'validadaEm' | 'armazenadaEm'> = {
+  enviada: 'enviadaEm', laudo: 'laudoEm', validada: 'validadaEm', armazenada: 'armazenadaEm',
+};
+
+export async function marcarEtapa(id: string, etapa: EtapaAmostra, data: string, extra: { laboratorio?: string; numeroLaudo?: string }): Promise<string | null> {
+  const a = await prisma.amostraSolda.findUnique({ where: { id } });
+  if (!a) return 'Amostra não encontrada.';
+  const erro = validarEtapa({
+    retiradaEm: iso(a.retiradaEm), enviadaEm: iso(a.enviadaEm), laudoEm: iso(a.laudoEm), validadaEm: iso(a.validadaEm),
+    armazenadaEm: iso(a.armazenadaEm), laboratorio: a.laboratorio, numeroLaudo: a.numeroLaudo,
+  }, etapa, extra);
+  if (erro) return erro;
+  await prisma.amostraSolda.update({
+    where: { id },
+    data: {
+      [CAMPO[etapa]]: dataUTC(data),
+      ...(etapa === 'enviada' ? { laboratorio: extra.laboratorio } : {}),
+      ...(etapa === 'laudo' ? { numeroLaudo: extra.numeroLaudo?.trim() } : {}),
+    },
+  });
+  return null;
 }

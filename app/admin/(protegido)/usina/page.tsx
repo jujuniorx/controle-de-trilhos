@@ -31,6 +31,9 @@ import { girosDoRelatorio } from '@/lib/services/relatorioTrilheiros';
 import { observacoesDoPeriodo } from '@/lib/services/observacaoSetor';
 import { ObservacoesDoSetor } from '@/components/usina/ObservacoesDoSetor';
 import { estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, trilheirosDaSemana, painelTrilheiros } from '@/lib/services/usina';
+import { carregarFarol, listarAmostras } from '@/lib/services/farolAmostras';
+import { FarolAmostras } from '@/components/producao/FarolAmostras';
+import { AmostrasLaboratorio } from '@/components/usina/AmostrasLaboratorio';
 import { PainelTrilheiros } from '@/components/usina/PainelTrilheiros';
 import { CartaoLancamento } from '@/components/usina/CartaoLancamento';
 import { lancamentoDoDia } from '@/lib/services/lancamentoDia';
@@ -124,6 +127,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
 
 
   const faixaTela = intervaloDoPeriodo(periodo, data);
+  const [farol, amostras] = setor === 'estaleiro' ? await Promise.all([carregarFarol(hojeIso()), listarAmostras()]) : [null, []];
   const [est, ger, tril, girosAno] = await Promise.all([
     estaleiroDoPeriodo(periodo, data),
     geracaoDoPeriodo(periodo, data),
@@ -245,6 +249,13 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
             acao={salvarEstaleiroDoDiaAction}
           />
         </div>
+
+        {farol && (
+          <div className="card space-y-5">
+            <FarolAmostras farol={farol} hoje={hojeIso()} perfilPadrao="" opcoesPerfil={[]} somenteLeitura />
+            <AmostrasLaboratorio amostras={amostras} hoje={hojeIso()} />
+          </div>
+        )}
 
         <details className="card lan-semana-tabela">
           <summary>Ver a semana (tabela)</summary>

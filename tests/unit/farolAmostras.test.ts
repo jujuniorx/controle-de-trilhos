@@ -35,3 +35,19 @@ describe('farol de amostras', () => {
     expect(validarRetirada({ soldaRetirada: 0, soldaAnterior: null })).toMatch(/número/);
   });
 });
+
+import { validarEtapa } from '@/lib/domain/farolAmostras';
+describe('etapas do laboratório', () => {
+  const retirada = { retiradaEm: '2026-11-13', enviadaEm: null, laudoEm: null, validadaEm: null, armazenadaEm: null, laboratorio: null, numeroLaudo: null };
+  it('segue a ordem', () => {
+    expect(validarEtapa({ ...retirada, retiradaEm: null }, 'enviada', { laboratorio: 'MIB' })).toMatch(/retirada/);
+    expect(validarEtapa(retirada, 'laudo', { numeroLaudo: '1200-26' })).toMatch(/enviada/);
+    expect(validarEtapa(retirada, 'enviada', {})).toMatch(/laboratório/);
+    expect(validarEtapa(retirada, 'enviada', { laboratorio: 'MIB' })).toBeNull();
+    const enviada = { ...retirada, enviadaEm: '2026-11-20', laboratorio: 'MIB' };
+    expect(validarEtapa(enviada, 'laudo', {})).toMatch(/laudo/);
+    expect(validarEtapa(enviada, 'laudo', { numeroLaudo: '1200-26' })).toBeNull();
+    expect(validarEtapa(enviada, 'validada', {})).toMatch(/laudo/);
+    expect(validarEtapa({ ...enviada, laudoEm: '2026-12-01', numeroLaudo: 'x' }, 'armazenada', {})).toMatch(/validação/);
+  });
+});

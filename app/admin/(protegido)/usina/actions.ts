@@ -532,3 +532,30 @@ export async function salvarTrilheiroDoDiaAction(_: ResultadoUsina | undefined, 
   revalidatePath('/admin/estoque');
   return { ok: true };
 }
+
+/** Escritório marca uma etapa do laboratório de uma amostra do farol. */
+export async function marcarEtapaAmostraAction(_: { erro?: string; ok?: boolean } | null, formData: FormData): Promise<{ erro?: string; ok?: boolean }> {
+  await requireAdmin();
+  const { marcarEtapa } = await import('@/lib/services/farolAmostras');
+  const id = String(formData.get('id') ?? '');
+  const etapa = String(formData.get('etapa') ?? '');
+  const data = String(formData.get('data') ?? '');
+  if (!['enviada', 'laudo', 'validada', 'armazenada'].includes(etapa)) return { erro: 'Etapa inválida.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return { erro: 'Informe a data.' };
+  const erro = await marcarEtapa(id, etapa as 'enviada' | 'laudo' | 'validada' | 'armazenada', data, {
+    laboratorio: String(formData.get('laboratorio') ?? '') || undefined,
+    numeroLaudo: String(formData.get('numeroLaudo') ?? '').slice(0, 40) || undefined,
+  });
+  if (erro) return { erro };
+  revalidatePath('/admin/usina');
+  return { ok: true };
+}
+
+/** Desfaz uma retirada lançada por engano na Produção. */
+export async function desfazerRetiradaAmostraAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const { desfazerRetirada } = await import('@/lib/services/farolAmostras');
+  await desfazerRetirada(String(formData.get('id') ?? ''));
+  revalidatePath('/admin/usina');
+  revalidatePath('/producao');
+}
