@@ -386,11 +386,7 @@ export function TrilheirosBloco({ t }: { t: TrilheirosRelatorio }) {
                 <tr key={e.trilheiro} className={`align-top ${i % 2 === 1 ? 'bg-slate-50' : ''}`}>
                   <td className="py-2.5 pl-2 font-bold text-slate-900">{e.trilheiro}</td>
                   <td className="py-2.5 text-center tabular-nums">
-                    {!e.bo && e.chegada ? (
-                      <span className="text-[12px] font-semibold leading-tight text-amber-700">Na usina desde {brData(e.chegada).slice(0, 5)}</span>
-                    ) : (
-                      brData(e.bo)
-                    )}
+                    {e.bo ? brData(e.bo) : '—'}
                   </td>
                   <td className="py-2.5 text-center font-semibold tabular-nums">{e.giroDias ?? '—'}</td>
                   <td className="py-2.5 text-center tabular-nums">{brData(e.partida)}</td>
