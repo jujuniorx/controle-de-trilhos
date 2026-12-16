@@ -56,3 +56,31 @@ export function validarRetirada(p: { soldaRetirada: number; soldaAnterior: numbe
   }
   return null;
 }
+
+export interface FarolServidor {
+  /** Soldas + cortes até o fim de ontem. */
+  contadorAteOntem: number;
+  /** O que já está salvo para hoje (a tela da Produção troca pelo que está no formulário). */
+  hojeSalvo: number;
+  series: EstadoSerie[];
+  mediaDia: number | null;
+}
+
+/** Junta os números do farol. Pura, para poder testar sem banco. */
+export function montarFarol(p: {
+  contadorInicial: number;
+  somaAteOntem: number;
+  hojeSalvo: number;
+  alvosAbertos: Record<SerieAmostra, number>;
+  diasRecentes: { total: number }[];
+}): FarolServidor {
+  const contadorAteOntem = p.contadorInicial + p.somaAteOntem;
+  const contador = contadorAteOntem + p.hojeSalvo;
+  const mediaDia = mediaDiaria(p.diasRecentes);
+  return {
+    contadorAteOntem,
+    hojeSalvo: p.hojeSalvo,
+    mediaDia,
+    series: SERIES.map((serie) => estadoSerie({ serie, alvo: p.alvosAbertos[serie], contador, mediaDia })),
+  };
+}

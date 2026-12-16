@@ -972,3 +972,34 @@ model Local {
   criadoPor String?
   criadoEm  DateTime @default(now())
 }
+
+// Farol de amostras do estaleiro: a cada 1.000 soldas (soldas + cortes) saem duas amostras,
+// 0,20 cm (série S020, grade ...707) e 1,50 cm (série S150, grade ...907).
+model AmostraSolda {
+  id            String    @id @default(cuid())
+  serie         String
+  alvo          Int
+  retiradaEm    DateTime? @db.Date
+  soldaRetirada Int?
+  perfil        String?
+  baixoRelevo   String?
+  soldaDoDia    Int?
+  laboratorio   String?
+  enviadaEm     DateTime? @db.Date
+  laudoEm       DateTime? @db.Date
+  numeroLaudo   String?
+  validadaEm    DateTime? @db.Date
+  armazenadaEm  DateTime? @db.Date
+  naoRetirada   Boolean   @default(false)
+  criadoEm      DateTime  @default(now())
+  atualizadoEm  DateTime  @updatedAt
+
+  @@unique([serie, alvo])
+}
+
+// Linha única: de onde o contador do farol parte (soldas + cortes acumulados até a data).
+model FarolConfig {
+  id              String   @id @default("farol")
+  contadorInicial Int
+  dataReferencia  DateTime @db.Date
+}
