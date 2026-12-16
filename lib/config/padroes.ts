@@ -106,7 +106,7 @@ export function metasPadrao(ano: number): MetasAno {
       contam: ['CW01', 'CW02'],
       foraDaMeta: ano === 2026 ? [{ caminhao: 'CW02', inicio: '2026-03-26', fim: '2026-08-17', rotulo: 'FMT' }] : [],
     },
-    geracao: { meses: Array(12).fill(5000) },
+    geracao: { meses: Array(12).fill(3500) },
     serra: { metaAnoM: 47625 },
     estaleiro: { soldasDia: 0, desafioDia: 0 },
   };

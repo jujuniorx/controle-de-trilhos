@@ -154,7 +154,7 @@ export function MetaCaminhoes({ ano, inicial, caminhoes }: { ano: number; inicia
 
 export function MetaGeracao({ ano, inicial }: { ano: number; inicial: number[] }) {
   const [meses, setMeses] = useState(inicial);
-  const [todos, setTodos] = useState(inicial[0] ?? 5000);
+  const [todos, setTodos] = useState(inicial[0] ?? 3500);
   const total = soma(meses);
   return (
     <FormConfig acao={salvarMetasAction} payload={{ meses }} extras={{ ano: String(ano), parte: 'geracao' }} aoDesfazer={() => setMeses(inicial)} rotuloSalvar="Salvar meta da geração">

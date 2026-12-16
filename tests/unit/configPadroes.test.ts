@@ -54,3 +54,9 @@ describe('configurações', () => {
     expect(metaDoAno(c)).toBe(542);
   });
 });
+
+describe('meta da geração', () => {
+  it('padrão é 3.500 m por equipe por mês (plano do RDG)', () => {
+    expect(metasPadrao(2027).geracao.meses).toEqual(Array(12).fill(3500));
+  });
+});

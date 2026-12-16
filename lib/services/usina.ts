@@ -205,7 +205,7 @@ export async function salvarNomeEquipe(codigo: LiderValor, nome: string) {
 }
 
 /** Meta mensal da geração (padrão). A que vale é a da tela Configurações > Metas. */
-export const META_GERACAO_MENSAL_M = 5000;
+export const META_GERACAO_MENSAL_M = 3500;
 
 export async function geracaoDoPeriodo(periodo: Periodo | Faixa, data: string) {
   const { inicio, fim } = intervaloDoPeriodo(periodo, data);
