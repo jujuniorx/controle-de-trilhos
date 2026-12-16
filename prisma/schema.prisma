@@ -979,6 +979,8 @@ model AmostraSolda {
   id            String    @id @default(cuid())
   serie         String
   alvo          Int
+  /// Código da amostra (planilha: solda do dia + mês + ano, ex.: 280226).
+  codigo        String?
   retiradaEm    DateTime? @db.Date
   soldaRetirada Int?
   perfil        String?

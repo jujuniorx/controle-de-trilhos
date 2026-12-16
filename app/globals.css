@@ -2839,3 +2839,58 @@ html[data-tema="escuro"] .farol-cartao:is(.faixa-vermelho, .faixa-agora, .faixa-
 .amostra-etapas li.atual { color: var(--ink); }
 .amostra-marcar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .amostra-marcar :is(input, select) { width: auto; min-width: 0; }
+/* Painel de amostras (escritório): mesmas colunas da planilha, no visual do sistema */
+.amostra-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; color: var(--ink-muted); }
+.amostra-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.amostra-tabela { border: 1px solid var(--v-card-line, var(--line)); border-radius: 18px; overflow: hidden; background: var(--v-card, var(--surface)); }
+.amostra-grupo { display: flex; align-items: center; gap: 8px; padding: 14px 18px; font-weight: 800; font-size: 15px; color: var(--ink); cursor: default; list-style: none; }
+.amostra-grupo b { font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink-muted); }
+.amostra-ano > summary { cursor: pointer; }
+.amostra-ano > summary::-webkit-details-marker, .amostra-linha > summary::-webkit-details-marker { display: none; }
+.amostra-cab, .amostra-linha > summary { display: grid; grid-template-columns: 1.05fr .6fr 1.5fr .75fr 1.25fr .95fr 1.5fr 24px; gap: 12px; align-items: center; padding: 10px 18px; }
+.amostra-cab { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); border-top: 1px solid var(--v-card-line, var(--line)); }
+.amostra-linha { border-top: 1px solid var(--v-card-line, var(--line)); }
+.amostra-linha > summary { cursor: pointer; list-style: none; padding-top: 12px; padding-bottom: 12px; transition: background .15s; }
+.amostra-linha > summary:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.amostra-linha[open] > summary { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.amostra-linha > summary > span { min-width: 0; }
+.amostra-linha small { display: block; font-size: 12px; color: var(--ink-dim); font-weight: 500; margin-top: 2px; }
+.amostra-col-cod b { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 14px; letter-spacing: .02em; color: var(--ink); }
+.amostra-col-solda b { font-size: 15px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.amostra-col-solda small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.amostra-col-lab, .amostra-col-laudo { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amostra-col-perfil > span { display: block; font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.amostra-col-perfil small { font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
+.amostra-serie { justify-self: start; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
+.amostra-serie.serie-S020 { color: #6d8cff; background: rgba(109, 140, 255, .14); border: 1px solid rgba(109, 140, 255, .3); }
+.amostra-serie.serie-S150 { color: #c084fc; background: rgba(192, 132, 252, .14); border: 1px solid rgba(192, 132, 252, .3); }
+html[data-tema="claro"] .amostra-serie.serie-S020 { color: #3550c8; }
+html[data-tema="claro"] .amostra-serie.serie-S150 { color: #8a3fd1; }
+.amostra-desvio { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.desvio-ok { color: #22a35a; background: rgba(34, 197, 94, .14); }
+.desvio-antes { color: #3b82f6; background: rgba(59, 130, 246, .14); }
+.desvio-depois { color: #d97706; background: rgba(245, 158, 11, .16); }
+.desvio-nao { color: var(--ink-muted); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.amostra-status { display: inline-flex; gap: 6px; align-items: center; }
+.amostra-bola { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none; color: #fff; }
+.amostra-legenda .amostra-bola { width: 10px; height: 10px; }
+.bola-feita { background: #22c55e; box-shadow: 0 0 10px rgba(34, 197, 94, .35); }
+.bola-andamento { background: #fbbf24; box-shadow: 0 0 0 3px rgba(251, 191, 36, .2); }
+.bola-pendente { background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.amostra-seta { color: var(--ink-dim); transition: transform .2s; display: inline-flex; transform: rotate(-90deg); }
+.amostra-linha[open] .amostra-seta { transform: rotate(0deg); }
+.amostra-detalhe { display: grid; gap: 16px; padding: 18px 18px 20px; background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.amostra-dados { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.amostra-dados label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.amostra-dados-acoes { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+@media (max-width: 900px) {
+  .amostra-cab { display: none; }
+  .amostra-linha > summary { grid-template-columns: auto 1fr auto; grid-template-areas: "cod solda seta" "serie status status" "lab laudo laudo" "perfil perfil perfil"; row-gap: 8px; }
+  .amostra-col-cod { grid-area: cod; } .amostra-serie { grid-area: serie; } .amostra-col-solda { grid-area: solda; }
+  .amostra-col-lab { grid-area: lab; } .amostra-status { grid-area: status; justify-self: end; } .amostra-col-laudo { grid-area: laudo; text-align: right; }
+  .amostra-col-perfil { grid-area: perfil; } .amostra-seta { grid-area: seta; }
+  .amostra-dados { grid-template-columns: 1fr 1fr; }
+  .amostra-etapas { grid-template-columns: 1fr; }
+  .amostra-etapas li { grid-template-columns: 24px 1fr; justify-items: start; text-align: left; }
+  .amostra-etapas li:not(:last-child)::after { display: none; }
+}

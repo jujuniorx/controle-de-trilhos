@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { montarFarol, proximoAlvo, validarEtapa, validarRetirada, type AmostraEtapas, type EtapaAmostra, type FarolServidor, type SerieAmostra } from '@/lib/domain/farolAmostras';
+import { codigoAmostra, montarFarol, proximoAlvo, validarEtapa, validarRetirada, type AmostraEtapas, type EtapaAmostra, type FarolServidor, type SerieAmostra } from '@/lib/domain/farolAmostras';
 
 export type { FarolServidor };
 
@@ -74,6 +74,7 @@ export async function registrarRetirada(p: {
     perfil: p.perfil,
     baixoRelevo: p.baixoRelevo,
     soldaDoDia: p.soldaDoDia,
+    codigo: codigoAmostra(p.soldaDoDia, p.data),
   };
   await prisma.$transaction([
     prisma.amostraSolda.upsert({ where: { serie_alvo: { serie: p.serie, alvo } }, create: { serie: p.serie, alvo, ...dados }, update: dados }),
@@ -93,7 +94,7 @@ export async function desfazerRetirada(id: string): Promise<void> {
   await prisma.$transaction([
     prisma.amostraSolda.update({
       where: { id },
-      data: { retiradaEm: null, soldaRetirada: null, perfil: null, baixoRelevo: null, soldaDoDia: null },
+      data: { retiradaEm: null, soldaRetirada: null, perfil: null, baixoRelevo: null, soldaDoDia: null, codigo: null },
     }),
     prisma.amostraSolda.deleteMany({ where: { serie: a.serie, alvo: proximoAlvo(a.alvo), retiradaEm: null, enviadaEm: null } }),
   ]);
@@ -103,6 +104,7 @@ export interface AmostraLista extends AmostraEtapas {
   id: string;
   serie: SerieAmostra;
   alvo: number;
+  codigo: string | null;
   soldaRetirada: number | null;
   perfil: string | null;
   baixoRelevo: string | null;
@@ -122,6 +124,7 @@ export async function listarAmostras(): Promise<AmostraLista[]> {
     id: a.id,
     serie: a.serie as SerieAmostra,
     alvo: a.alvo,
+    codigo: a.codigo,
     soldaRetirada: a.soldaRetirada,
     perfil: a.perfil,
     baixoRelevo: a.baixoRelevo,
@@ -158,4 +161,9 @@ export async function marcarEtapa(id: string, etapa: EtapaAmostra, data: string,
     },
   });
   return null;
+}
+
+/** Escritório corrige os dados da amostra (código, laudo, perfil, baixo relevo). */
+export async function salvarDadosAmostra(id: string, d: { codigo: string | null; numeroLaudo: string | null; perfil: string | null; baixoRelevo: string | null }): Promise<void> {
+  await prisma.amostraSolda.update({ where: { id }, data: d });
 }

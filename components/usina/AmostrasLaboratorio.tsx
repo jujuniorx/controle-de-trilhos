@@ -1,19 +1,37 @@
 'use client';
 
 import { useActionState } from 'react';
-import { IconeCheck } from '@/components/icones/Icones';
-import { ETAPAS, ROTULO_SERIE, type EtapaAmostra } from '@/lib/domain/farolAmostras';
+import { IconeCheck, IconeSeta } from '@/components/icones/Icones';
+import { ETAPAS, ROTULO_SERIE, desvioRetirada, estadoEtapas, type EtapaAmostra } from '@/lib/domain/farolAmostras';
 import type { AmostraLista } from '@/lib/services/farolAmostras';
-import { desfazerRetiradaAmostraAction, marcarEtapaAmostraAction } from '@/app/admin/(protegido)/usina/actions';
+import { desfazerRetiradaAmostraAction, marcarEtapaAmostraAction, salvarDadosAmostraAction } from '@/app/admin/(protegido)/usina/actions';
 
-// Escritório: andamento de cada amostra no laboratório (envio, laudo, validação, armazenamento) e o histórico.
+// Escritório: as mesmas informações da planilha "Farol de Amostras", no visual do sistema.
+// Cada linha é uma amostra; os cinco status da planilha viram bolinhas (verde feita, amarelo em andamento, cinza pendente).
+// Tocar na linha abre o detalhe para marcar a próxima etapa e corrigir os dados.
 
 const n = (v: number | null) => (v == null ? '—' : v.toLocaleString('pt-BR'));
 const br = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—');
-const CAMPO: Record<EtapaAmostra, keyof AmostraLista> = { enviada: 'enviadaEm', laudo: 'laudoEm', validada: 'validadaEm', armazenada: 'armazenadaEm' };
 
-function proximaEtapa(a: AmostraLista): EtapaAmostra | null {
-  return ETAPAS.find((e) => !a[CAMPO[e.etapa]])?.etapa ?? null;
+function Desvio({ a }: { a: AmostraLista }) {
+  const d = desvioRetirada(a.alvo, a.soldaRetirada);
+  if (a.naoRetirada) return <span className="amostra-desvio desvio-nao">não retirada</span>;
+  if (!d) return null;
+  if (d.quando === 'no ponto') return <span className="amostra-desvio desvio-ok">no ponto</span>;
+  return <span className={`amostra-desvio ${d.quando === 'depois' ? 'desvio-depois' : 'desvio-antes'}`}>{n(d.soldas)} {d.quando}</span>;
+}
+
+function Status({ a }: { a: AmostraLista }) {
+  const etapas = estadoEtapas(a);
+  return (
+    <span className="amostra-status" aria-label={etapas.map((e) => `${e.rotulo}: ${e.estado === 'feita' ? 'feito' : e.estado === 'andamento' ? 'em andamento' : 'pendente'}`).join(', ')}>
+      {etapas.map((e) => (
+        <span key={e.chave} className={`amostra-bola bola-${a.naoRetirada ? 'pendente' : e.estado}`} title={`${e.rotulo}${e.data ? ` · ${br(e.data)}` : ''}`}>
+          {e.estado === 'feita' && !a.naoRetirada ? <IconeCheck width={11} height={11} /> : null}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function MarcarEtapa({ a, etapa, hoje }: { a: AmostraLista; etapa: EtapaAmostra; hoje: string }) {
@@ -37,83 +55,110 @@ function MarcarEtapa({ a, etapa, hoje }: { a: AmostraLista; etapa: EtapaAmostra;
   );
 }
 
+function Dados({ a }: { a: AmostraLista }) {
+  const [estado, enviar, enviando] = useActionState(salvarDadosAmostraAction, null);
+  return (
+    <form action={enviar} className="amostra-dados">
+      <input type="hidden" name="id" value={a.id} />
+      <label>Código<input name="codigo" defaultValue={a.codigo ?? ''} className="h-10" maxLength={20} /></label>
+      <label>Nº do laudo<input name="numeroLaudo" defaultValue={a.numeroLaudo ?? ''} className="h-10" maxLength={40} /></label>
+      <label>Perfil<input name="perfil" defaultValue={a.perfil ?? ''} className="h-10" maxLength={40} /></label>
+      <label>Baixo relevo<input name="baixoRelevo" defaultValue={a.baixoRelevo ?? ''} className="h-10 uppercase" maxLength={40} /></label>
+      <div className="amostra-dados-acoes">
+        {estado?.ok && <span className="text-sm text-ink-muted">Salvo.</span>}
+        <button type="submit" className="farol-botao secundario" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar dados'}</button>
+      </div>
+    </form>
+  );
+}
+
+function Linha({ a, hoje, aberta }: { a: AmostraLista; hoje: string; aberta: boolean }) {
+  const etapas = estadoEtapas(a);
+  const prox = a.naoRetirada ? null : (etapas.find((e) => e.estado === 'andamento')?.chave ?? null);
+  return (
+    <details className="amostra-linha" open={aberta}>
+      <summary>
+        <span className="amostra-col-cod">
+          <b>{a.codigo ?? '—'}</b>
+          <small>{a.naoRetirada ? 'sem retirada' : br(a.retiradaEm)}</small>
+        </span>
+        <span className={`amostra-serie serie-${a.serie}`}>{ROTULO_SERIE[a.serie]}</span>
+        <span className="amostra-col-solda">
+          <b>{n(a.soldaRetirada)}</b>
+          <small>ponto {n(a.alvo)} <Desvio a={a} /></small>
+        </span>
+        <span className="amostra-col-lab">{a.laboratorio ?? '—'}</span>
+        <Status a={a} />
+        <span className="amostra-col-laudo">{a.numeroLaudo ?? '—'}</span>
+        <span className="amostra-col-perfil">
+          <span>{a.perfil ?? '—'}</span>
+          <small>{a.baixoRelevo ?? ''}</small>
+        </span>
+        <span className="amostra-seta" aria-hidden><IconeSeta width={16} height={16} /></span>
+      </summary>
+      <div className="amostra-detalhe">
+        <ol className="amostra-etapas">
+          {etapas.map((e) => (
+            <li key={e.chave} className={a.naoRetirada ? '' : e.estado === 'feita' ? 'feita' : e.estado === 'andamento' ? 'atual' : ''}>
+              <span className="amostra-ponto">{e.estado === 'feita' && !a.naoRetirada ? <IconeCheck width={14} height={14} /> : null}</span>
+              <span>{e.rotulo}<small>{e.data ? br(e.data) : e.estado === 'andamento' && !a.naoRetirada ? 'em andamento' : ''}</small></span>
+            </li>
+          ))}
+        </ol>
+        {prox && prox !== 'retirada' && <MarcarEtapa a={a} etapa={prox} hoje={hoje} />}
+        {prox === 'retirada' && <p className="text-sm text-ink-muted">A retirada é marcada pela equipe na tela de Produção.</p>}
+        <Dados a={a} />
+        {a.retiradaEm && !a.enviadaEm && (
+          <form action={desfazerRetiradaAmostraAction} className="flex justify-end">
+            <input type="hidden" name="id" value={a.id} />
+            <button type="submit" className="text-sm font-semibold text-ink-muted underline">Desfazer retirada</button>
+          </form>
+        )}
+      </div>
+    </details>
+  );
+}
+
 export function AmostrasLaboratorio({ amostras, hoje }: { amostras: AmostraLista[]; hoje: string }) {
-  const emAndamento = amostras.filter((a) => !a.naoRetirada && proximaEtapa(a) !== null);
-  const concluidas = amostras.filter((a) => a.naoRetirada || proximaEtapa(a) === null);
+  const emAndamento = amostras.filter((a) => !a.naoRetirada && !a.armazenadaEm);
+  const concluidas = amostras.filter((a) => a.naoRetirada || a.armazenadaEm);
   const porAno = new Map<string, AmostraLista[]>();
   for (const a of concluidas) {
     const ano = (a.retiradaEm ?? '—').slice(0, 4);
     porAno.set(ano, [...(porAno.get(ano) ?? []), a]);
   }
+  const cabecalho = (
+    <div className="amostra-cab" aria-hidden>
+      <span>Código · data</span><span>Amostra</span><span>Solda · ponto</span><span>Laboratório</span><span>Status</span><span>Laudo</span><span>Perfil · baixo relevo</span><span />
+    </div>
+  );
 
   return (
     <div className="space-y-4">
-      <h3 className="section-title">Amostras no laboratório</h3>
-      {emAndamento.length === 0 && <p className="text-sm text-ink-muted">Nenhuma amostra aguardando o laboratório.</p>}
-      <div className="grid gap-3 lg:grid-cols-2">
-        {emAndamento.map((a) => {
-          const prox = proximaEtapa(a);
-          return (
-            <article key={a.id} className="card amostra-cartao">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="farol-nome">Amostra <span>{ROTULO_SERIE[a.serie]}</span></p>
-                  <p className="mt-1 text-sm text-ink-muted">Solda <b className="text-ink">{n(a.soldaRetirada)}</b> · ponto {n(a.alvo)} · retirada em {br(a.retiradaEm)}</p>
-                  <p className="text-sm text-ink-muted">{[a.perfil, a.baixoRelevo, a.laboratorio, a.numeroLaudo && `laudo ${a.numeroLaudo}`].filter(Boolean).join(' · ')}</p>
-                </div>
-                {!a.enviadaEm && (
-                  <form action={desfazerRetiradaAmostraAction}>
-                    <input type="hidden" name="id" value={a.id} />
-                    <button type="submit" className="text-sm font-semibold text-ink-muted underline">Desfazer retirada</button>
-                  </form>
-                )}
-              </div>
-              <ol className="amostra-etapas">
-                <li className="feita"><span className="amostra-ponto"><IconeCheck width={14} height={14} /></span><span>Retirada<small>{br(a.retiradaEm)}</small></span></li>
-                {ETAPAS.map((e) => {
-                  const feita = a[CAMPO[e.etapa]] as string | null;
-                  return (
-                    <li key={e.etapa} className={feita ? 'feita' : e.etapa === prox ? 'atual' : ''}>
-                      <span className="amostra-ponto">{feita ? <IconeCheck width={14} height={14} /> : null}</span>
-                      <span>{e.rotulo}<small>{feita ? br(feita) : e.etapa === prox ? 'próxima' : ''}</small></span>
-                    </li>
-                  );
-                })}
-              </ol>
-              {prox && <MarcarEtapa a={a} etapa={prox} hoje={hoje} />}
-            </article>
-          );
-        })}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h3 className="section-title">Amostras</h3>
+        <p className="amostra-legenda">
+          <span><i className="amostra-bola bola-feita" />feito</span>
+          <span><i className="amostra-bola bola-andamento" />em andamento</span>
+          <span><i className="amostra-bola bola-pendente" />pendente</span>
+          <span className="text-ink-dim">retirada · envio · laudo · validação · armazenamento</span>
+        </p>
       </div>
-      {concluidas.length > 0 && (
-        <details className="card">
-          <summary className="cursor-pointer font-semibold">Histórico ({concluidas.length} amostras)</summary>
-          <div className="space-y-4 pt-3">
-            {[...porAno.entries()].map(([ano, lista]) => (
-              <div key={ano}>
-                <p className="mb-2 text-sm font-bold text-ink-muted">{ano === '—' ? 'Sem data' : ano}</p>
-                <div className="tbl-wrap">
-                  <table className="w-full text-sm">
-                    <thead><tr className="text-left text-ink-muted"><th className="py-1.5">Retirada</th><th>Amostra</th><th className="text-right">Solda</th><th>Laboratório</th><th>Laudo</th><th>Perfil</th></tr></thead>
-                    <tbody>
-                      {lista.map((a) => (
-                        <tr key={a.id} className="border-t border-line">
-                          <td className="py-1.5">{a.naoRetirada ? 'Não retirada' : br(a.retiradaEm)}</td>
-                          <td>{ROTULO_SERIE[a.serie]}</td>
-                          <td className="text-right tabular-nums">{n(a.soldaRetirada)}</td>
-                          <td>{a.laboratorio ?? '—'}</td>
-                          <td>{a.numeroLaudo ?? '—'}</td>
-                          <td>{a.perfil ?? '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ))}
-          </div>
+
+      <div className="amostra-tabela">
+        <p className="amostra-grupo">Em andamento <b>{emAndamento.length}</b></p>
+        {cabecalho}
+        {emAndamento.length === 0 && <p className="px-4 py-3 text-sm text-ink-muted">Nenhuma amostra em andamento.</p>}
+        {emAndamento.map((a, i) => <Linha key={a.id} a={a} hoje={hoje} aberta={i === 0} />)}
+      </div>
+
+      {[...porAno.entries()].map(([ano, lista]) => (
+        <details key={ano} className="amostra-tabela amostra-ano">
+          <summary className="amostra-grupo">{ano === '—' ? 'Sem data' : ano} <b>{lista.length}</b></summary>
+          {cabecalho}
+          {lista.map((a) => <Linha key={a.id} a={a} hoje={hoje} aberta={false} />)}
         </details>
-      )}
+      ))}
     </div>
   );
 }

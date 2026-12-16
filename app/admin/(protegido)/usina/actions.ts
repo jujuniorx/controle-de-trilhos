@@ -559,3 +559,18 @@ export async function desfazerRetiradaAmostraAction(formData: FormData): Promise
   revalidatePath('/admin/usina');
   revalidatePath('/producao');
 }
+
+/** Escritório corrige código, laudo, perfil e baixo relevo de uma amostra. */
+export async function salvarDadosAmostraAction(_: { erro?: string; ok?: boolean } | null, formData: FormData): Promise<{ erro?: string; ok?: boolean }> {
+  await requireAdmin();
+  const { salvarDadosAmostra } = await import('@/lib/services/farolAmostras');
+  const t = (k: string, max: number) => String(formData.get(k) ?? '').trim().slice(0, max) || null;
+  await salvarDadosAmostra(String(formData.get('id') ?? ''), {
+    codigo: t('codigo', 20),
+    numeroLaudo: t('numeroLaudo', 40),
+    perfil: t('perfil', 40),
+    baixoRelevo: t('baixoRelevo', 40)?.toUpperCase() ?? null,
+  });
+  revalidatePath('/admin/usina');
+  return { ok: true };
+}

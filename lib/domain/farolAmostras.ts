@@ -6,7 +6,7 @@ export type SerieAmostra = 'S020' | 'S150';
 export type FaixaFarol = 'verde' | 'amarelo' | 'vermelho' | 'agora' | 'atrasada';
 
 export const SERIES: SerieAmostra[] = ['S020', 'S150'];
-export const ROTULO_SERIE: Record<SerieAmostra, string> = { S020: '0,20 cm', S150: '1,50 cm' };
+export const ROTULO_SERIE: Record<SerieAmostra, string> = { S020: '0,20', S150: '1,50' };
 export const CICLO = 1000;
 export const LIMITE_AMARELO = 200;
 export const LIMITE_VERMELHO = 50;
@@ -121,4 +121,34 @@ export function validarEtapa(a: AmostraEtapas, etapa: EtapaAmostra, extra: { lab
       if (!a.validadaEm) return 'Marque antes a validação da engenharia.';
       return null;
   }
+}
+
+// ----- Painel de amostras (mesmas informações da planilha) -----
+
+/** Código da amostra como na planilha: número da solda no dia + mês + ano (ex.: solda 28 em 02/2026 = 280226). */
+export function codigoAmostra(soldaDoDia: number | null, dataIso: string): string | null {
+  if (!soldaDoDia || soldaDoDia <= 0) return null;
+  return `${soldaDoDia}${dataIso.slice(5, 7)}${dataIso.slice(2, 4)}`;
+}
+
+/** Quanto a amostra saiu antes ou depois do ponto (a coluna "Soldas restantes" da planilha). */
+export function desvioRetirada(alvo: number, soldaRetirada: number | null): { soldas: number; quando: 'antes' | 'depois' | 'no ponto' } | null {
+  if (soldaRetirada == null) return null;
+  const d = soldaRetirada - alvo;
+  return { soldas: Math.abs(d), quando: d === 0 ? 'no ponto' : d > 0 ? 'depois' : 'antes' };
+}
+
+export type EstadoEtapa = 'feita' | 'andamento' | 'pendente';
+
+/** As cinco colunas de status da planilha: Aguardando amostra, Enviada, Laudo, Validação e Armazenamento. */
+export function estadoEtapas(a: AmostraEtapas): { chave: 'retirada' | EtapaAmostra; rotulo: string; data: string | null; estado: EstadoEtapa }[] {
+  const lista = [
+    { chave: 'retirada' as const, rotulo: 'Amostra retirada', data: a.retiradaEm },
+    { chave: 'enviada' as const, rotulo: 'Enviada ao laboratório', data: a.enviadaEm },
+    { chave: 'laudo' as const, rotulo: 'Laudo recebido', data: a.laudoEm },
+    { chave: 'validada' as const, rotulo: 'Validação da engenharia', data: a.validadaEm },
+    { chave: 'armazenada' as const, rotulo: 'Armazenada', data: a.armazenadaEm },
+  ];
+  const proxima = lista.findIndex((e) => !e.data);
+  return lista.map((e, i) => ({ ...e, estado: e.data ? 'feita' : i === proxima ? 'andamento' : 'pendente' }));
 }

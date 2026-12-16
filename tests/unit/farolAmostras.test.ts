@@ -51,3 +51,23 @@ describe('etapas do laboratório', () => {
     expect(validarEtapa({ ...enviada, laudoEm: '2026-12-01', numeroLaudo: 'x' }, 'armazenada', {})).toMatch(/validação/);
   });
 });
+
+import { codigoAmostra, desvioRetirada, estadoEtapas } from '@/lib/domain/farolAmostras';
+describe('painel de amostras', () => {
+  it('código = solda do dia + mês + ano (como na planilha)', () => {
+    expect(codigoAmostra(28, '2026-02-02')).toBe('280226');
+    expect(codigoAmostra(7, '2026-04-14')).toBe('70426');
+    expect(codigoAmostra(null, '2026-04-14')).toBeNull();
+  });
+  it('desvio da retirada em relação ao ponto', () => {
+    expect(desvioRetirada(66707, 66710)).toEqual({ soldas: 3, quando: 'depois' });
+    expect(desvioRetirada(66907, 66889)).toEqual({ soldas: 18, quando: 'antes' });
+    expect(desvioRetirada(66707, 66707)).toEqual({ soldas: 0, quando: 'no ponto' });
+    expect(desvioRetirada(66707, null)).toBeNull();
+  });
+  it('status das etapas: feita, em andamento (a próxima) e pendente', () => {
+    const base = { retiradaEm: '2026-11-13', enviadaEm: '2026-11-19', laudoEm: null, validadaEm: null, armazenadaEm: null, laboratorio: 'MIB', numeroLaudo: null };
+    expect(estadoEtapas(base).map((e) => e.estado)).toEqual(['feita', 'feita', 'andamento', 'pendente', 'pendente']);
+    expect(estadoEtapas({ ...base, retiradaEm: null, enviadaEm: null }).map((e) => e.estado)).toEqual(['andamento', 'pendente', 'pendente', 'pendente', 'pendente']);
+  });
+});

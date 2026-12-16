@@ -37,7 +37,10 @@ def linha(r, origem):
     solda = next((int(v) for v in nums if v not in (0.2, 1.5) and float(v).is_integer() and 0 < v < 200), None)
     baixo = next((t.strip() for t in textos if t.strip().upper().startswith('P') and len(t.strip()) >= 8), None)
     concluidas = sum(1 for v in etapas if v == 3)
+    codigo = next((v for v in vals[:L] if v not in (None, '', '-') and not isinstance(v, dt.datetime)), None)
+    codigo = str(int(codigo)) if isinstance(codigo, (int, float)) else (str(codigo).strip() if codigo else None)
     return {
+        'codigo': codigo if data else None,
         'origem': origem, 'serie': serie_de(tamanho, lab), 'alvo': int(alvo),
         'soldaRetirada': int(alvo - restantes) if data else None,
         'retiradaEm': data.date().isoformat() if data else None,
