@@ -25,12 +25,12 @@ export async function girosDoRelatorio(p: PeriodoTrilheiros): Promise<GiroComId[
   const faixa = { gte: dataBanco(p.inicio), lte: dataBanco(p.fim) };
   const [giros, diarios, cargas] = await Promise.all([
     prisma.trilheiroGiro.findMany({ where: { boEm: faixa } }),
-    prisma.trilheiroDia.findMany({ where: { boEm: faixa }, select: { trilheiro: true, boEm: true, total: true, descarregadas: true, partidaEm: true, chegadaUsinaEm: true } }),
+    prisma.trilheiroDia.findMany({ where: { boEm: faixa }, select: { data: true, trilheiro: true, boEm: true, total: true, descarregadas: true, partidaEm: true, chegadaUsinaEm: true } }),
     prisma.trilheiroCarga.findMany({ where: { boEm: faixa } }),
   ]);
   const mesclados = mesclarGiros(
     giros.filter((g) => g.boEm).map((g) => ({ id: g.id, trilheiro: g.trilheiro, boEm: iso(g.boEm as Date), carregados: g.carregados, descarregados: g.descarregados, partidaEm: g.partidaEm ? iso(g.partidaEm) : null, chegadaEm: g.chegadaUsinaEm ? iso(g.chegadaUsinaEm) : null })),
-    diarios.filter((d) => d.boEm).map((d) => ({ trilheiro: d.trilheiro, boEm: iso(d.boEm as Date), total: d.total, descarregadas: d.descarregadas, partidaEm: d.partidaEm ? iso(d.partidaEm) : null, chegadaEm: d.chegadaUsinaEm ? iso(d.chegadaUsinaEm) : null })),
+    diarios.filter((d) => d.boEm).map((d) => ({ data: iso(d.data), trilheiro: d.trilheiro, boEm: iso(d.boEm as Date), total: d.total, descarregadas: d.descarregadas, partidaEm: d.partidaEm ? iso(d.partidaEm) : null, chegadaEm: d.chegadaUsinaEm ? iso(d.chegadaUsinaEm) : null })),
   );
   return mesclados.map((g) => ({
     ...g,

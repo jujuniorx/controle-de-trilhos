@@ -250,7 +250,7 @@ export function montarRelatorioTrilheiros(girosEntrada: GiroRelatorio[], p: Peri
 }
 
 export interface GiroRegistrado { id: string; trilheiro: string; boEm: string; carregados: number; descarregados: number; partidaEm?: string | null; chegadaEm?: string | null }
-export interface LancamentoDiario { trilheiro: string; boEm: string; total: number | null; descarregadas: number | null; partidaEm?: string | null; chegadaEm?: string | null }
+export interface LancamentoDiario { data?: string; trilheiro: string; boEm: string; total: number | null; descarregadas: number | null; partidaEm?: string | null; chegadaEm?: string | null }
 export interface GiroMesclado { id: string | null; trilheiro: string; boEm: string; carregados: number; descarregados: number; partidaEm: string | null; chegadaEm: string | null }
 
 /**
@@ -261,12 +261,21 @@ export interface GiroMesclado { id: string | null; trilheiro: string; boEm: stri
 export function mesclarGiros(registrados: GiroRegistrado[], diarios: LancamentoDiario[]): GiroMesclado[] {
   const chave = (t: string, bo: string) => `${t}|${bo}`;
   const saida = new Map<string, GiroMesclado>();
+  const ultimaDescarga = new Map<string, { data: string | null; valor: number }>();
   for (const d of diarios) {
     const k = chave(d.trilheiro, d.boEm);
     const atual = saida.get(k) ?? { id: null, trilheiro: d.trilheiro, boEm: d.boEm, carregados: 0, descarregados: 0, partidaEm: null, chegadaEm: null };
     if (d.chegadaEm && (!atual.chegadaEm || d.chegadaEm > atual.chegadaEm)) atual.chegadaEm = d.chegadaEm;
     atual.carregados = Math.max(atual.carregados, d.total ?? 0);
-    atual.descarregados = Math.max(atual.descarregados, d.descarregadas ?? 0);
+    // Descarregadas vale o lançamento mais recente (os dias anteriores à descarga repetem o total do giro anterior,
+    // então o maior valor do período não serve). Sem a data do lançamento, vale o maior.
+    if (d.descarregadas != null) {
+      const u = ultimaDescarga.get(k);
+      if (!u) ultimaDescarga.set(k, { data: d.data ?? null, valor: d.descarregadas });
+      else if (d.data && u.data) { if (d.data >= u.data) ultimaDescarga.set(k, { data: d.data, valor: d.descarregadas }); }
+      else ultimaDescarga.set(k, { data: u.data ?? d.data ?? null, valor: Math.max(u.valor, d.descarregadas) });
+    }
+    atual.descarregados = ultimaDescarga.get(k)?.valor ?? 0;
     // A partida corrigida no acompanhamento vale a mais recente.
     if (d.partidaEm && (!atual.partidaEm || d.partidaEm > atual.partidaEm)) atual.partidaEm = d.partidaEm;
     saida.set(k, atual);
@@ -274,7 +283,14 @@ export function mesclarGiros(registrados: GiroRegistrado[], diarios: LancamentoD
   for (const r of registrados) {
     const k = chave(r.trilheiro, r.boEm);
     // Vale o giro lançado; a partida dele, se tiver, senão a do acompanhamento.
-    saida.set(k, { ...r, partidaEm: r.partidaEm ?? saida.get(k)?.partidaEm ?? null, chegadaEm: r.chegadaEm ?? saida.get(k)?.chegadaEm ?? null });
+    // As descargas lançadas no dia a dia atualizam o giro: vale o maior entre o giro lançado e o último lançamento do dia a dia.
+    const diario = saida.get(k);
+    saida.set(k, {
+      ...r,
+      descarregados: Math.min(r.carregados, Math.max(r.descarregados, diario?.descarregados ?? 0)),
+      partidaEm: r.partidaEm ?? diario?.partidaEm ?? null,
+      chegadaEm: r.chegadaEm ?? diario?.chegadaEm ?? null,
+    });
   }
   return [...saida.values()].sort((a, b) => a.boEm.localeCompare(b.boEm) || a.trilheiro.localeCompare(b.trilheiro));
 }

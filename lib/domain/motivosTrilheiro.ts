@@ -23,6 +23,7 @@ export const MOTIVOS_TRILHEIRO = [
   { codigo: 'SEM_EQUIPE_VIA', rotulo: 'Equipe de via indisponível', grupo: 'EQUIPE' },
   { codigo: 'SEM_MAQUINISTA', rotulo: 'Falta de maquinista', grupo: 'EQUIPE' },
   { codigo: 'EQUIPE_TREINAMENTO', rotulo: 'Equipe em treinamento', grupo: 'EQUIPE' },
+  { codigo: 'EQUIPE_OUTRO_TRILHEIRO', rotulo: 'Equipe alocada em outro trilheiro', grupo: 'EQUIPE' },
   { codigo: 'AVARIA_LOCOMOTIVA', rotulo: 'Locomotiva avariada', grupo: 'MATERIAL' },
   { codigo: 'SEM_LOCOMOTIVA', rotulo: 'Sem locomotiva', grupo: 'MATERIAL' },
   { codigo: 'AVARIA_TRILHEIRO', rotulo: 'Trilheiro avariado', grupo: 'MATERIAL' },
@@ -63,11 +64,24 @@ export interface LinhaJustificativa {
   porTrilheiro: { trilheiro: string; dias: number }[];
 }
 
+/** Perdas que dependem da nossa equipe e do trilheiro; as outras são da Rumo ou do clima. */
+export const MOTIVOS_PROPRIOS: readonly string[] = ['AVARIA_TRILHEIRO', 'EQUIPE_TREINAMENTO', 'EQUIPE_OUTRO_TRILHEIRO'];
+/** Dias sem operação (não entram na disponibilidade). */
+const SEM_OPERACAO: readonly string[] = ['FOLGA_EQUIPE', 'SEM_INTERVALO_FIM_SEMANA'];
+
 export interface Justificativas {
   diasComDescarga: number;
   diasSemDescarga: number;
   linhas: LinhaJustificativa[];
   grupos: { codigo: GrupoMotivo; rotulo: string; cor: string; dias: number; fracao: number }[];
+  /** Disponibilidade da equipe: dias de operação (sem folga e fim de semana) menos as perdas por causa própria. */
+  disponibilidade: {
+    diasOperacao: number;
+    propria: number;
+    externa: number;
+    fracao: number;
+    porTrilheiro: { trilheiro: string; diasOperacao: number; propria: number; fracao: number }[];
+  };
   /** Dias em que o fator pesou sem ser o motivo principal (não entram no ranking, só são citados). */
   agravantes: { codigo: MotivoTrilheiro; rotulo: string; dias: number }[];
 }
@@ -102,5 +116,15 @@ export function montarJustificativas(dias: DiaMotivo[], trilheiros: readonly str
     .map((m) => ({ codigo: m.codigo as MotivoTrilheiro, rotulo: m.rotulo, dias: doPeriodo.filter((d) => d.motivo !== m.codigo && d.fatores?.includes(m.codigo)).length }))
     .filter((a) => a.dias > 0)
     .sort((a, b) => b.dias - a.dias);
-  return { diasComDescarga, diasSemDescarga: total, linhas, grupos, agravantes };
+  const diasOperacao = doPeriodo.filter((d) => !SEM_OPERACAO.includes(d.motivo)).length;
+  const propria = doPeriodo.filter((d) => MOTIVOS_PROPRIOS.includes(d.motivo)).length;
+  const externa = linhas.filter((l) => l.grupo !== 'GIRO' && l.grupo !== 'LIBERADO' && !MOTIVOS_PROPRIOS.includes(l.codigo)).reduce((a, l) => a + l.dias, 0);
+  const porTrilheiro = trilheiros.map((t) => {
+    const deles = doPeriodo.filter((d) => d.trilheiro === t);
+    const op = deles.filter((d) => !SEM_OPERACAO.includes(d.motivo)).length;
+    const pr = deles.filter((d) => MOTIVOS_PROPRIOS.includes(d.motivo)).length;
+    return { trilheiro: t, diasOperacao: op, propria: pr, fracao: op ? 1 - pr / op : 0 };
+  });
+  const disponibilidade = { diasOperacao, propria, externa, fracao: diasOperacao ? 1 - propria / diasOperacao : 0, porTrilheiro };
+  return { diasComDescarga, diasSemDescarga: total, linhas, grupos, agravantes, disponibilidade };
 }

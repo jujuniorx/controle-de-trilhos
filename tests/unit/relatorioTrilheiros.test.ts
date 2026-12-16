@@ -143,10 +143,51 @@ describe('justificativas dos dias sem descarga', () => {
     expect(j.agravantes).toEqual([{ codigo: 'CHUVA', rotulo: 'Chuva', dias: 2 }]);
   });
 
+  it('disponibilidade da equipe: só as perdas por causa própria, fora folga e fim de semana', () => {
+    const j = montarJustificativas(
+      [
+        ...dias,
+        { data: '2026-03-07', trilheiro: 'E40', motivo: 'FOLGA_EQUIPE' },
+        { data: '2026-03-08', trilheiro: 'E40', motivo: 'AVARIA_TRILHEIRO' },
+      ],
+      ['E40', 'E42', 'E46'],
+      '2026-01-01',
+      '2026-12-31',
+    );
+    expect(j.disponibilidade).toMatchObject({ diasOperacao: 6, propria: 1, externa: 4, fracao: 1 - 1 / 6 });
+    expect(j.disponibilidade.porTrilheiro[0]).toEqual({ trilheiro: 'E40', diasOperacao: 3, propria: 1, fracao: 1 - 1 / 3 });
+  });
+
   it('reconhece só os códigos da lista', () => {
     expect(ehMotivoTrilheiro('CHUVA')).toBe(true);
     expect(ehMotivoTrilheiro('chuva')).toBe(false);
     expect(ehMotivoTrilheiro(null)).toBe(false);
+  });
+});
+
+describe('barras descarregadas sempre atualizadas', () => {
+  // Dados reais do E42 (B.O. 25/11): os dias antes da descarga repetem 40 (total do giro anterior); a descarga real foi 0, 5, 19, 32 e 37.
+  const diario = [
+    { data: '2026-11-23', descarregadas: 40 },
+    { data: '2026-11-25', descarregadas: 40 },
+    { data: '2026-12-01', descarregadas: 0 },
+    { data: '2026-12-04', descarregadas: 5 },
+    { data: '2026-12-08', descarregadas: 32 },
+    { data: '2026-12-14', descarregadas: 37 },
+    { data: '2026-12-15', descarregadas: null },
+  ].map((d) => ({ ...d, trilheiro: 'E42', boEm: '2026-11-25', total: 40 }));
+
+  it('vale o lançamento mais recente, não o maior: 37 de 40, faltando 3 barras', () => {
+    const m = mesclarGiros([{ id: 'g1', trilheiro: 'E42', boEm: '2026-11-25', carregados: 40, descarregados: 37 }], diario);
+    expect(m[0].descarregados).toBe(37);
+    expect(mesclarGiros([], diario)[0].descarregados).toBe(37);
+  });
+
+  it('o giro lançado com mais barras que o diário continua valendo, e nunca passa do carregado', () => {
+    const m = mesclarGiros([{ id: 'g1', trilheiro: 'E42', boEm: '2026-11-25', carregados: 40, descarregados: 38 }], diario);
+    expect(m[0].descarregados).toBe(38);
+    const n = mesclarGiros([{ id: 'g1', trilheiro: 'E42', boEm: '2026-11-25', carregados: 36, descarregados: 30 }], diario);
+    expect(n[0].descarregados).toBe(36);
   });
 });
 

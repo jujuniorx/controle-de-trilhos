@@ -2564,7 +2564,7 @@ html[data-intro][data-cena="recua"] .setor-tile { animation: sobe-fade .6s ease-
 .ger-equipe:focus-visible, .ger-dia:focus-visible, .ger-op:focus-visible, .ger-tag-add:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .ger-painel { display: grid; gap: 14px; padding: 16px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line-2); }
 .ger-painel-titulo { font-family: var(--font-condensed), sans-serif; font-size: 1.05rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-.ger-dia-campos { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, 2fr); gap: 12px; }
+.ger-dia-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) minmax(0, .6fr) minmax(0, 1.1fr) minmax(0, 1.8fr); gap: 12px; }
 .ger-carretas { display: grid; gap: 8px; }
 .ger-car { display: grid; grid-template-columns: 34px minmax(0, 1.6fr) minmax(70px, .6fr) minmax(100px, .9fr) minmax(100px, .9fr) 40px; gap: 8px; align-items: center; }
 .ger-car-cab span { font-family: var(--font-condensed), sans-serif; font-size: .7rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }

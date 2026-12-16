@@ -275,6 +275,8 @@ export async function geracaoDaSemana(semana: string) {
           {
             local: r?.local ?? null,
             corteM: r?.corteM != null ? Number(r.corteM) : null,
+            sub: r?.sub ?? null,
+            km: r?.km ?? null,
             observacao: r?.observacao ?? null,
             carretas: carretas.map((c) => ({
               perfis: c.perfis,
@@ -301,7 +303,7 @@ export async function geracaoDaSemana(semana: string) {
 export async function salvarGeracaoDia(
   data: string,
   lider: LiderValor,
-  v: { local: string | null; corteM: number | null; observacao: string | null; carretas: CarretaGeracaoValor[] },
+  v: { local: string | null; corteM: number | null; sub: string | null; km: string | null; observacao: string | null; carretas: CarretaGeracaoValor[] },
 ) {
   const { carretas, ...cabecalho } = v;
   await prisma.$transaction(async (tx) => {

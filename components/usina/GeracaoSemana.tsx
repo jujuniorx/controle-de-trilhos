@@ -20,6 +20,8 @@ export interface CarretaSemana {
 export interface LiderSemana {
   local: string | null;
   corteM: number | null;
+  sub?: string | null;
+  km?: string | null;
   observacao: string | null;
   carretas: CarretaSemana[];
 }
@@ -44,6 +46,9 @@ interface CarretaEditavel {
 interface DiaEditavel {
   local: string;
   corte: string;
+  /** Sub e km do dia: aparecem sempre, mesmo sem carreta nem corte. */
+  sub: string;
+  km: string;
   observacao: string;
   carretas: CarretaEditavel[];
 }
@@ -72,7 +77,7 @@ function hojeLocal(): string {
 /** Dia sem nada lançado (nem local, nem corte, nem carreta com algum valor). */
 function diaVazio(x: DiaEditavel): boolean {
   const carretaComValor = x.carretas.some((c) => c.perfis.length > 0 || c.quantidade.trim() || c.carregamentoM.trim() || c.deixadaViaM.trim());
-  return !x.local.trim() && !x.corte.trim() && !x.observacao.trim() && !carretaComValor;
+  return !x.local.trim() && !x.corte.trim() && !x.sub.trim() && !x.km.trim() && !x.observacao.trim() && !carretaComValor;
 }
 
 export function GeracaoSemana({
@@ -102,6 +107,8 @@ export function GeracaoSemana({
         inicial[dia.data][l.valor] = {
           local: s?.local ?? '',
           corte: texto(s?.corteM ?? null),
+          sub: s?.sub ?? '',
+          km: s?.km ?? '',
           observacao: s?.observacao ?? '',
           carretas: (s?.carretas ?? []).map((c) => ({
             chave: novaChave(),
@@ -126,7 +133,7 @@ export function GeracaoSemana({
   });
   const [perfisAbertos, setPerfisAbertos] = useState<number | null>(null);
 
-  function alterarDia(data: string, l: string, patch: Partial<Pick<DiaEditavel, 'local' | 'corte' | 'observacao'>>) {
+  function alterarDia(data: string, l: string, patch: Partial<Pick<DiaEditavel, 'local' | 'corte' | 'sub' | 'km' | 'observacao'>>) {
     setEstado((atual) => ({ ...atual, [data]: { ...atual[data], [l]: { ...atual[data][l], ...patch } } }));
   }
 
@@ -150,7 +157,7 @@ export function GeracaoSemana({
       // A carreta nova já vem com os perfis da de cima: quase sempre são os mesmos.
       const perfis = d.carretas.length > 0 ? [...d.carretas[d.carretas.length - 1].perfis] : [];
       // A carreta nova costuma vir da mesma subdivisão da anterior; o km muda.
-      const sub = d.carretas.length > 0 ? d.carretas[d.carretas.length - 1].sub : '';
+      const sub = d.carretas.length > 0 ? d.carretas[d.carretas.length - 1].sub : d.sub;
       const nova: CarretaEditavel = { chave, perfis, quantidade: '', carregamentoM: '', deixadaViaM: '', sub, km: '' };
       return { ...atual, [data]: { ...atual[data], [l]: { ...d, carretas: [...d.carretas, nova] } } };
     });
@@ -175,7 +182,7 @@ export function GeracaoSemana({
         d.carretas.length > 0
           ? d.carretas
           : anterior.carretas.map((c) => ({ chave: novaChave(), perfis: [...c.perfis], quantidade: '', carregamentoM: '', deixadaViaM: '', sub: c.sub, km: '' }));
-      return { ...atual, [data]: { ...atual[data], [l]: { ...d, local: d.local.trim() ? d.local : anterior.local, carretas } } };
+      return { ...atual, [data]: { ...atual[data], [l]: { ...d, local: d.local.trim() ? d.local : anterior.local, sub: d.sub.trim() ? d.sub : anterior.sub, carretas } } };
     });
   }
 
@@ -191,6 +198,8 @@ export function GeracaoSemana({
             {
               local: x.local,
               corte: x.corte,
+              sub: x.sub,
+              km: x.km,
               observacao: x.observacao,
               carretas: x.carretas.map(({ perfis, quantidade, carregamentoM, deixadaViaM, sub, km }) => ({ perfis, quantidade, carregamentoM, deixadaViaM, sub, km })),
             },
@@ -289,6 +298,14 @@ export function GeracaoSemana({
           <div className="field">
             <label htmlFor="ger-corte">Corte (m)</label>
             <input id="ger-corte" inputMode="decimal" value={x.corte} onChange={(e) => alterarDia(diaAtual.data, liderAtual.valor, { corte: e.target.value })} className="h-11 w-full text-right" />
+          </div>
+          <div className="field">
+            <label htmlFor="ger-sub">Sub</label>
+            <input id="ger-sub" value={x.sub} onChange={(e) => alterarDia(diaAtual.data, liderAtual.valor, { sub: e.target.value })} inputMode="numeric" maxLength={20} placeholder="71" className="h-11 w-full" />
+          </div>
+          <div className="field">
+            <label htmlFor="ger-km">Km</label>
+            <input id="ger-km" value={x.km} onChange={(e) => alterarDia(diaAtual.data, liderAtual.valor, { km: e.target.value })} maxLength={60} placeholder="243+900/244+600" className="h-11 w-full" />
           </div>
           <div className="field ger-obs">
             <span className="text-sm font-medium">Observação do dia</span>

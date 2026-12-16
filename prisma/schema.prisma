@@ -583,6 +583,9 @@ model GeracaoDia {
   lider         LiderGeracao
   local         String?
   corteM        Decimal?
+  /// Sub e km do dia (onde a equipe trabalhou), mesmo sem carreta nem corte.
+  sub           String?
+  km            String?
   // Colunas de carregamento/perfil/barras/deixada ficaram como legado: o dado agora está em GeracaoCarreta.
   carregamentoM Decimal?
   perfil        String?

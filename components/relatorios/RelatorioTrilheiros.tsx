@@ -120,7 +120,10 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
   const linhasLegenda = legendaRotina.length ? legendaRotina[legendaRotina.length - 1].linha + 1 : 0;
   const emColunas = variante.porTrilheiro === 'colunas';
   const emQuadros = variante.atividades === 'quadros';
-  const yTabela = y2 + 50 + 208;
+  // Faixa da disponibilidade (entre a distribuição dos dias e o ranking).
+  const temDisp = !!js && js.disponibilidade.diasOperacao > 0;
+  const yDisp = y2 + 50 + 196;
+  const yTabela = y2 + 50 + 208 + (temDisp ? 325 : 0);
   const yRanking = yTabela + (emColunas ? 104 : 86);
   const alturaLinhaR = 44;
   // Detalhe de "Demais causas": nomes e dias numa linha pequena embaixo, quebrando se não couber.
@@ -316,7 +319,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
       {/* Por que não houve descarga */}
       {!semJustificativas && (
         <>
-          <Secao y={y2} titulo="Indisponibilidade para descarga" />
+          <Secao y={y2} titulo="Disponibilidade para descarga" />
           <Cartao x={60} y={y2 + 50} w={W - 120} h={alturaJ} />
           {/* A: como os dias foram usados */}
           <text x={100} y={y2 + 94} fontSize={18} fontWeight={800} fill={TINTA}>Distribuição dos dias no período</text>
@@ -345,6 +348,44 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
               x += w;
               return el;
             });
+          })()}
+
+          {/* Disponibilidade operacional: índice por trilheiro e origem da indisponibilidade */}
+          {temDisp && js && (() => {
+            const d = js.disponibilidade;
+            const perdas = d.propria + d.externa;
+            const fI = perdas ? d.propria / perdas : 0;
+            const wb = W - 200;
+            const wq = (W - 200 - 40) / 3;
+            const yO = yDisp + 222;
+            return (
+              <g>
+                <line x1={100} x2={W - 100} y1={yDisp} y2={yDisp} stroke={LINHA} strokeWidth={1.5} />
+                <text x={100} y={yDisp + 44} fontSize={16} fontWeight={800} fill={TINTA}>Disponibilidade operacional da equipe</text>
+                <text x={W - 100} y={yDisp + 44} textAnchor="end" fontSize={13} fontWeight={600} fill={APAGADO}>{`Índice consolidado ${num(d.fracao * 100, 1)}%`}</text>
+                {d.porTrilheiro.map((t, k) => {
+                  const x = 100 + k * (wq + 20);
+                  return (
+                    <g key={t.trilheiro}>
+                      <rect x={x} y={yDisp + 60} width={wq} height={120} rx={14} fill="#f4f6f9" stroke={LINHA} />
+                      <text x={x + 20} y={yDisp + 88} fontSize={13} fontWeight={700} fill={APAGADO}>{`TRILHEIRO ${t.trilheiro}`}</text>
+                      <text x={x + 20} y={yDisp + 126} fontSize={32} fontWeight={900} fill={TINTA}>{`${num(t.fracao * 100, 1)}%`}</text>
+                      <rect x={x + 20} y={yDisp + 138} width={wq - 40} height={6} rx={3} fill="#e1e6ec" />
+                      <rect x={x + 20} y={yDisp + 138} width={(wq - 40) * t.fracao} height={6} rx={3} fill="#2e9e5b" />
+                      <text x={x + 20} y={yDisp + 164} fontSize={12} fontWeight={600} fill={APAGADO}>{`${num(t.diasOperacao)} dias operacionais`}</text>
+                      <text x={x + wq - 20} y={yDisp + 164} textAnchor="end" fontSize={12} fontWeight={700} fill={t.propria ? '#d9644a' : APAGADO}>{`${num(t.propria)} ${t.propria === 1 ? 'dia' : 'dias'} de parada interna`}</text>
+                    </g>
+                  );
+                })}
+                <text x={100} y={yO} fontSize={16} fontWeight={800} fill={TINTA}>Origem da indisponibilidade</text>
+                <rect x={100} y={yO + 14} width={Math.max(4, wb * fI)} height={14} rx={5} fill="#d9644a" />
+                <rect x={100 + wb * fI + 4} y={yO + 14} width={Math.max(0, wb * (1 - fI) - 4)} height={14} rx={5} fill="#aeb7c3" />
+                <text x={100} y={yO + 50} fontSize={14} fontWeight={700} fill="#d9644a">{`Interna · ${num(d.propria)} dias (${pct(fI)})`}</text>
+                <text x={W - 100} y={yO + 50} textAnchor="end" fontSize={14} fontWeight={700} fill={APAGADO}>{`Externa · ${num(d.externa)} dias (${pct(1 - fI)})`}</text>
+                <text x={100} y={yO + 72} fontSize={12} fontWeight={500} fill={APAGADO}>Interna: avaria do trilheiro, treinamento da equipe e equipe alocada em outro trilheiro. Externa: circulação, programação, locomotiva, maquinista e clima.</text>
+                <text x={100} y={yO + 90} fontSize={12} fontStyle="italic" fill={APAGADO}>Índice = 1 − dias de indisponibilidade interna ÷ dias operacionais (exclui folgas e fins de semana sem intervalo).</text>
+              </g>
+            );
           })()}
 
           {/* C: causas em ranking, com a conclusão em cima */}
