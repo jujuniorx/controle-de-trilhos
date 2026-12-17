@@ -7,6 +7,7 @@ import { SeletorObservacao } from '@/components/usina/CampoObservacaoPadrao';
 import { rotuloPerfil } from '@/lib/domain/perfil';
 import { useMemo, useRef, useState } from 'react';
 import { IconeFechar, IconeMais } from '@/components/icones/Icones';
+import { CampoEstacao } from '@/components/ui/CampoEstacao';
 
 export interface CarretaSemana {
   perfis: string[];
@@ -293,7 +294,7 @@ export function GeracaoSemana({
         <div className="ger-dia-campos">
           <div className="field">
             <label htmlFor="ger-local">Local</label>
-            <input id="ger-local" value={x.local} onChange={(e) => alterarDia(diaAtual.data, liderAtual.valor, { local: e.target.value })} className="h-11 w-full" placeholder="Ex.: ZEV" />
+            <CampoEstacao id="ger-local" value={x.local} onChange={(v) => alterarDia(diaAtual.data, liderAtual.valor, { local: v })} placeholder="Ex.: ZEV ou Evangelista" />
           </div>
           <div className="field">
             <label htmlFor="ger-corte">Corte (m)</label>

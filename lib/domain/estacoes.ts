@@ -35,7 +35,8 @@ export function buscarEstacoes(texto: string, max = 8): Estacao[] {
     if (nota >= 0) notas.push({ e, nota });
   }
   return notas
-    .sort((a, b) => a.nota - b.nota || a.e.nome.localeCompare(b.e.nome, 'pt-BR'))
+    // Empate: as de São Paulo (sigla com Z), onde as equipes da usina mais trabalham, vêm antes.
+    .sort((a, b) => a.nota - b.nota || Number(!a.e.sigla.startsWith('Z')) - Number(!b.e.sigla.startsWith('Z')) || a.e.nome.localeCompare(b.e.nome, 'pt-BR'))
     .slice(0, max)
     .map((x) => x.e);
 }

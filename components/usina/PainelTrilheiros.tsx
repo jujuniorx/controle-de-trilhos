@@ -6,6 +6,7 @@ import { SeletorObservacao } from '@/components/usina/CampoObservacaoPadrao';
 import { MotivoDoDia } from '@/components/usina/MotivoDoDia';
 import { ajustarCiclo, situacaoTrilheiro } from '@/lib/domain/cicloTrilheiro';
 import type { PainelTrilheiro } from '@/lib/services/usina';
+import { CampoEstacao } from '@/components/ui/CampoEstacao';
 
 type Resultado = { ok: boolean; erro?: string };
 
@@ -107,12 +108,12 @@ function Cartao({ t, data, acao }: { t: PainelTrilheiro; data: string; acao: (e:
           <span>Carregado</span>
           <input name="carregado" inputMode="numeric" value={carregado} onChange={mudar(setCarregado)} className="h-11 w-full" placeholder="40" />
         </label>
-        <label className="lan-campo">
-          <span>
+        <div className="lan-campo">
+          <label htmlFor={`trp-local-${t.trilheiro}`}>
             <IconeLocal size={12} aria-hidden="true" /> Local
-          </span>
-          <input name="local" value={local} onChange={mudar(setLocal)} className="h-11 w-full" placeholder="ZTP" />
-        </label>
+          </label>
+          <CampoEstacao id={`trp-local-${t.trilheiro}`} name="local" value={local} onChange={(v) => { setLocal(v); setSujo(true); }} placeholder="ZTP" />
+        </div>
       </div>
       {chegada && giroNovo && t.bo && <p className="trp-aviso">Chegada nova: ao salvar, abre um giro novo (o B.O. de {br(t.bo)} fica no giro anterior).</p>}
 

@@ -15,6 +15,8 @@ describe('estações da Rumo', () => {
     expect(buscarEstacoes('matao').map((e) => e.sigla)).toContain('ZMA');
     expect(buscarEstacoes('zma')[0]?.sigla).toBe('ZMA');
     expect(buscarEstacoes('')).toEqual([]);
+    // Empate: as de São Paulo (Z) vêm antes ('mata' combina com Mata/RS e Matão/SP).
+    expect(buscarEstacoes('mata')[0]?.sigla).toBe('ZMA');
   });
 
   it('lê o km nos formatos do papel', () => {

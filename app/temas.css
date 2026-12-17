@@ -1156,6 +1156,11 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 }
 .local-opcoes button:hover, .local-opcoes button:focus-visible, .local-opcoes [aria-selected="true"] button { background: var(--ln2); }
 .local-aviso { font-size: .85rem; color: var(--t2); }
+/* Opção de estação da Rumo: sigla, nome e km na mesma linha. */
+.local-opcoes .estacao-opcao { display: flex; align-items: center; gap: 10px; text-transform: none; }
+.estacao-opcao b { min-width: 3.2em; letter-spacing: .04em; }
+.estacao-opcao span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.estacao-opcao small { color: var(--t2); font-weight: 500; white-space: nowrap; }
 .local-aviso b { color: var(--t1); }
 .local-usar { margin-left: 4px; padding: 6px 10px; min-height: 36px; border: 1px solid var(--ln2); border-radius: 8px; font-weight: 700; color: var(--t1); }
 .local-revisar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--ln2); }
@@ -1228,7 +1233,7 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .lan-chip.ativo { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .lan-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .lan-campo { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; color: var(--ink-muted); min-width: 0; }
-.lan-campo > span { display: inline-flex; align-items: center; gap: 4px; }
+.lan-campo > span, .lan-campo > label { display: inline-flex; align-items: center; gap: 4px; }
 .lan-obs { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; color: var(--ink-muted); }
 .lan-totais { margin: 0; display: flex; gap: 12px; flex-wrap: wrap; font-size: .78rem; color: var(--ink-muted); }
 .lan-totais b { color: var(--ink); font-variant-numeric: tabular-nums; }

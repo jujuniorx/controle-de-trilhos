@@ -38,6 +38,7 @@ import { PainelTrilheiros } from '@/components/usina/PainelTrilheiros';
 import { CartaoLancamento } from '@/components/usina/CartaoLancamento';
 import { lancamentoDoDia } from '@/lib/services/lancamentoDia';
 import { cadastros } from '@/lib/services/configuracao';
+import { CampoEstacao } from '@/components/ui/CampoEstacao';
 import {
   salvarManutencaoAction,
   salvarTrilheirosSemanaAction,
@@ -530,7 +531,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                             <input name={`perda_${c}_${d.data}`} inputMode="numeric" defaultValue={d.caminhoes[c].perdaDiaria ?? ''} className="h-11 w-24 text-right" aria-label={`Perda ${c} ${br(d.data)}`} />
                           </td>
                           <td className="py-2">
-                            <input name={`local_${c}_${d.data}`} defaultValue={d.caminhoes[c].local ?? ''} className="h-11 w-36" aria-label={`Local ${c} ${br(d.data)}`} />
+                            <CampoEstacao id={`local_${c}_${d.data}`} name={`local_${c}_${d.data}`} defaultValue={d.caminhoes[c].local ?? ''} className="h-11 w-36" placeholder="Sigla" ariaLabel={`Local ${c} ${br(d.data)}`} />
                           </td>
                           <td className="py-2">
                             <input name={`sub_${c}_${d.data}`} inputMode="numeric" maxLength={20} defaultValue={d.caminhoes[c].sub ?? ''} className="h-11 w-24" placeholder="170" aria-label={`Sub ${c} ${br(d.data)}`} />
@@ -597,7 +598,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                   </div>
                   <div className="field">
                     <label htmlFor={`local_${t}`}>Local atual</label>
-                    <input id={`local_${t}`} name={`local_${t}`} defaultValue={localSemana[t] ?? ''} className="h-11" placeholder="Ex.: EFH" />
+                    <CampoEstacao id={`local_${t}`} name={`local_${t}`} defaultValue={localSemana[t] ?? ''} placeholder="Ex.: ZTP ou Triagem" />
                   </div>
                   <div className="field">
                     <label htmlFor={`carregado_${t}`}>Barras carregadas</label>
@@ -649,7 +650,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                 <div className="field"><label>Trilheiro</label>
                   <select name="trilheiro" className="h-11">{TRILHEIROS.map((t) => <option key={t} value={t}>{t}</option>)}</select>
                 </div>
-                <div className="field"><label>Local</label><input name="local" className="h-11" /></div>
+                <div className="field"><label htmlFor="manut-local">Local</label><CampoEstacao id="manut-local" name="local" /></div>
                 <div className="field"><label>Tipo</label><input name="tipo" className="h-11" placeholder="Comporta, Gerador…" /></div>
               </div>
               <div className="field"><label>Detalhamento</label><textarea name="detalhamento" rows={3} className="w-full" /></div>
