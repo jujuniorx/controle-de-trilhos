@@ -85,6 +85,13 @@ export const ICONES_NAV: Record<string, ReactNode> = {
       <path d="M3 7h18v9H3zM3 11h18M8 7v4M16 7v4M2 20h20M7 18.5a1.5 1.5 0 1 0 0-.01M17 18.5a1.5 1.5 0 1 0 0-.01" />
     </svg>
   ),
+  '/admin/locais': (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...tracos} aria-hidden="true">
+      <path d="M12 16.5s-5-4.4-5-8.3a5 5 0 0 1 10 0c0 3.9-5 8.3-5 8.3z" />
+      <circle cx="12" cy="8.2" r="1.8" />
+      <path d="M4 20.5h16M7 19v3M12 19v3M17 19v3" />
+    </svg>
+  ),
   '/admin/usuarios': (
     <svg width="18" height="18" viewBox="0 0 24 24" {...tracos} aria-hidden="true">
       <circle cx="9" cy="8" r="3.5" />
