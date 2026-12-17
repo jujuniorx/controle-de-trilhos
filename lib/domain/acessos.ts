@@ -27,19 +27,25 @@ export function limparExtras(papel: Papel, extras: readonly string[]): SetorExtr
   return SETORES_EXTRAS.map((s) => s.id).filter((id) => extras.includes(id) && !ja[papel].includes(id));
 }
 
-/** Pode entrar na área? O escritório (ADMIN) entra na Manutenção para acompanhar; a Portaria só com acesso extra. */
+/**
+ * Pode entrar na área? Cada conta entra só no próprio setor (Administrativo, Portaria ou Manutenção, que inclui a equipe
+ * do trilheiro). Outro setor, só com acesso extra liberado pelo dono. O dono entra em tudo.
+ */
 export function podeEntrar(papel: Papel, extras: readonly string[], area: Area): boolean {
   if (papel === 'DONO') return true;
   if (area === 'ADMIN') return papel === 'ADMIN' || extras.includes('ADMIN');
   if (area === 'PORTARIA') return papel === 'PORTARIA' || extras.includes('PORTARIA');
-  return papel === 'ADMIN' || papel === 'MANUTENCAO' || papel === 'TRILHEIRO' || extras.includes('MANUTENCAO') || extras.includes('TRILHEIRO') || extras.includes('ADMIN');
+  return papel === 'MANUTENCAO' || papel === 'TRILHEIRO' || extras.includes('MANUTENCAO') || extras.includes('TRILHEIRO');
 }
 
-/** Como a pessoa age na Manutenção: escritório vê tudo; quem é (ou também é) da manutenção atende; os demais só relatam. */
+/**
+ * Como a pessoa age na Manutenção: o dono vê tudo; quem é (ou também é) da manutenção atende; quem só tem a equipe do
+ * trilheiro relata e acompanha. Um Administrativo com acesso extra à manutenção atende e também pode apagar lançamento errado.
+ */
 export function papelNaManutencao(papel: Papel, extras: readonly string[]): 'ADMIN' | 'DONO' | 'MANUTENCAO' | 'TRILHEIRO' {
-  if (papel === 'DONO' || papel === 'ADMIN') return papel;
+  if (papel === 'DONO') return 'DONO';
+  if (papel === 'ADMIN' && extras.includes('MANUTENCAO')) return 'ADMIN';
   if (papel === 'MANUTENCAO' || extras.includes('MANUTENCAO')) return 'MANUTENCAO';
-  if (extras.includes('ADMIN')) return 'ADMIN';
   return 'TRILHEIRO';
 }
 

@@ -3,7 +3,7 @@ import { validarSessao } from '@/lib/services/auth';
 import { podeEntrar } from '@/lib/domain/acessos';
 import { fotoPorId } from '@/lib/services/manutencaoTrilheiro';
 
-/** Foto de defeito: só para quem entra na Manutenção (equipe do trilheiro, manutenção, escritório). */
+/** Foto de defeito: só para quem entra na Manutenção (equipe do trilheiro, manutenção ou acesso extra liberado pelo dono). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const token = (await cookies()).get('sessao_admin')?.value;
   const sessao = token ? await validarSessao(token) : null;

@@ -2,6 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { areaInicial, limparExtras, papelNaManutencao, podeEntrar } from '@/lib/domain/acessos';
 
 describe('acessos por setor', () => {
+  it('cada conta entra só no próprio setor', () => {
+    expect(podeEntrar('ADMIN', [], 'ADMIN')).toBe(true);
+    expect(podeEntrar('ADMIN', [], 'MANUTENCAO')).toBe(false);
+    expect(podeEntrar('ADMIN', [], 'PORTARIA')).toBe(false);
+    expect(podeEntrar('PORTARIA', [], 'PORTARIA')).toBe(true);
+    expect(podeEntrar('PORTARIA', [], 'ADMIN')).toBe(false);
+    expect(podeEntrar('MANUTENCAO', [], 'MANUTENCAO')).toBe(true);
+    expect(podeEntrar('MANUTENCAO', [], 'ADMIN')).toBe(false);
+    expect(podeEntrar('MANUTENCAO', [], 'PORTARIA')).toBe(false);
+    expect(podeEntrar('TRILHEIRO', [], 'MANUTENCAO')).toBe(true);
+    expect(podeEntrar('TRILHEIRO', [], 'ADMIN')).toBe(false);
+  });
+
   it('administrativo com acesso extra à manutenção atende os defeitos', () => {
     expect(podeEntrar('ADMIN', ['MANUTENCAO'], 'MANUTENCAO')).toBe(true);
     expect(papelNaManutencao('ADMIN', ['MANUTENCAO'])).toBe('ADMIN');
@@ -11,6 +24,7 @@ describe('acessos por setor', () => {
     expect(podeEntrar('MANUTENCAO', ['ADMIN'], 'ADMIN')).toBe(true);
     expect(podeEntrar('MANUTENCAO', [], 'ADMIN')).toBe(false);
     expect(papelNaManutencao('MANUTENCAO', ['ADMIN'])).toBe('MANUTENCAO');
+    expect(podeEntrar('TRILHEIRO', ['ADMIN'], 'MANUTENCAO')).toBe(true);
   });
 
   it('equipe do trilheiro com acesso de manutenção também atende', () => {

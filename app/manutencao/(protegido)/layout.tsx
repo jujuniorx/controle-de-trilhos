@@ -6,7 +6,7 @@ import '../manutencao.css';
 
 export const metadata: Metadata = { title: 'Manutenção · Controle de Trilhos' };
 
-const PAPEL: Record<string, string> = { TRILHEIRO: 'Equipe do trilheiro', MANUTENCAO: 'Manutenção', ADMIN: 'Escritório', DONO: 'Escritório' };
+const PAPEL: Record<string, string> = { TRILHEIRO: 'Equipe do trilheiro', MANUTENCAO: 'Manutenção', ADMIN: 'Manutenção', DONO: 'Dono do sistema' };
 
 function iniciais(nome: string): string {
   return (
