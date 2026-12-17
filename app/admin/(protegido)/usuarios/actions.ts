@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { registrarAuditoria } from '@/lib/services/auditoria';
-import { alterarAtivo, criarUsuario, redefinirSenha } from '@/lib/services/usuarios';
+import { alterarAtivo, criarUsuario, redefinirSenha, salvarAcessosExtras } from '@/lib/services/usuarios';
+import { ehSetorExtra } from '@/lib/domain/acessos';
 import { ErroRegraNegocio } from '@/lib/services/errors';
 import { novaSenhaSchema, novoUsuarioSchema } from '@/lib/validation/usuario';
 import { atualizarEsquema } from '@/lib/services/esquema';
@@ -80,5 +81,21 @@ export async function atualizarBancoAction(): Promise<EstadoUsuarios> {
   } catch (e) {
     console.error('[usuarios] falha ao atualizar o banco', e);
     return { erro: 'Não foi possível atualizar o banco agora. Tente de novo; se repetir, avise o suporte.' };
+  }
+}
+
+/** Libera mais setores para a conta (o tipo da conta continua o mesmo). Só o dono. */
+export async function salvarAcessosAction(userId: string, setores: string[]): Promise<EstadoUsuarios> {
+  try {
+    const ator = await exigirDono();
+    if (!Array.isArray(setores) || setores.length > 10 || !setores.every((s) => typeof s === 'string' && ehSetorExtra(s))) {
+      return { erro: 'Acessos inválidos.' };
+    }
+    const { nome, resumo } = await salvarAcessosExtras(String(userId), setores);
+    await registrarAuditoria(ator, 'Acessos alterados', `${nome}: acessos extras ${resumo}`);
+    revalidatePath('/admin/usuarios');
+    return { sucesso: `Acessos de ${nome} salvos.` };
+  } catch (e) {
+    return { erro: mensagem(e) };
   }
 }

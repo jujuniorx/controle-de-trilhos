@@ -41,14 +41,14 @@ export async function criarSessao(userId: string): Promise<{ token: string; expi
 
 export async function validarSessao(
   token: string,
-): Promise<{ userId: string; nome: string; role: 'ADMIN' | 'DONO' | 'PORTARIA' | 'TRILHEIRO' | 'MANUTENCAO' } | null> {
+): Promise<{ userId: string; nome: string; role: 'ADMIN' | 'DONO' | 'PORTARIA' | 'TRILHEIRO' | 'MANUTENCAO'; extras: string[] } | null> {
   const session = await prisma.session.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { select: { nome: true, role: true, ativo: true } } },
+    include: { user: { select: { nome: true, role: true, ativo: true, setoresExtras: true } } },
   });
   if (!session || session.revokedAt || session.expiresAt < new Date()) return null;
   if (!session.user.ativo) return null; // conta desativada perde o acesso na hora
-  return { userId: session.userId, nome: session.user.nome, role: session.user.role };
+  return { userId: session.userId, nome: session.user.nome, role: session.user.role, extras: session.user.setoresExtras ?? [] };
 }
 
 export async function revogarSessao(token: string): Promise<void> {

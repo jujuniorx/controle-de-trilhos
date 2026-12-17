@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { validarSessao } from '@/lib/services/auth';
+import { podeEntrar } from '@/lib/domain/acessos';
 import { COOKIE_PRODUCAO, cookieProducaoValido } from '@/lib/services/producaoAcesso';
 
 /**
@@ -11,5 +12,5 @@ export async function podeLancarProducao(): Promise<boolean> {
   if (cookieProducaoValido(jar.get(COOKIE_PRODUCAO)?.value)) return true;
   const token = jar.get('sessao_admin')?.value;
   const sessao = token ? await validarSessao(token) : null;
-  return !!sessao && (sessao.role === 'ADMIN' || sessao.role === 'DONO');
+  return !!sessao && podeEntrar(sessao.role, sessao.extras, 'ADMIN');
 }

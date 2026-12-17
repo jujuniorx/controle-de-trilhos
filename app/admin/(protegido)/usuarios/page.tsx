@@ -4,6 +4,7 @@ import { NovoUsuarioForm } from './NovoUsuarioForm';
 import { AcoesUsuario } from './AcoesUsuario';
 import { AtualizarBanco } from './AtualizarBanco';
 import { esquemaPrecisaAtualizar } from '@/lib/services/esquema';
+import { SETORES_EXTRAS, limparExtras } from '@/lib/domain/acessos';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export default async function UsuariosPage() {
     <main className="mx-auto w-full max-w-7xl space-y-6">
       <div>
         <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Usuários</h1>
-        <p className="text-sm text-ink-muted">Quem pode entrar no Administrativo e na Portaria.</p>
+        <p className="text-sm text-ink-muted">Quem pode entrar no Administrativo, na Portaria e na Manutenção. Em Acessos, o dono libera mais de um setor para a mesma pessoa.</p>
       </div>
 
       {ehDono && bancoPendente && <AtualizarBanco />}
@@ -46,6 +47,9 @@ export default async function UsuariosPage() {
                   {u.role === 'PORTARIA' && <span className="badge badge-muted ml-1">Portaria</span>}
                   {u.role === 'TRILHEIRO' && <span className="badge badge-muted ml-1">Equipe do trilheiro</span>}
                   {u.role === 'MANUTENCAO' && <span className="badge badge-muted ml-1">Manutenção</span>}
+                  {limparExtras(u.role, u.setoresExtras).map((x) => (
+                    <span key={x} className="badge badge-ok ml-1">+ {SETORES_EXTRAS.find((s) => s.id === x)?.nome}</span>
+                  ))}
                 </td>
                 <td data-label="Usuário" className="p-3 font-mono">{u.username ?? u.email}</td>
                 <td data-label="Situação" className="p-3">
@@ -54,7 +58,7 @@ export default async function UsuariosPage() {
                 <td data-label="Último acesso" className="p-3">{fmtDataHora(u.ultimoLoginEm)}</td>
                 {ehDono && (
                   <td className="p-3 text-right">
-                    <AcoesUsuario id={u.id} nome={u.nome} ativo={u.ativo} ehVoce={u.id === sessao.userId} />
+                    <AcoesUsuario id={u.id} nome={u.nome} ativo={u.ativo} ehVoce={u.id === sessao.userId} papel={u.role} extras={limparExtras(u.role, u.setoresExtras)} />
                   </td>
                 )}
               </tr>

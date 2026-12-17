@@ -78,7 +78,7 @@ function abasLargasDoAdmin(): Aba[] {
 }
 
 /** Menu da conta no topo (celular e telas largas): nome, trocar de área, trocar senha e sair. */
-function MenuContaAdmin({ nome, iniciais, papel }: { nome: string; iniciais: string; papel: string }) {
+function MenuContaAdmin({ nome, iniciais, papel, areas }: { nome: string; iniciais: string; papel: string; areas: { href: string; rotulo: string }[] }) {
   return (
     <details className="portaria-menu">
       <summary className="portaria-avatar" aria-label={`Conta de ${nome}`}>
@@ -87,6 +87,11 @@ function MenuContaAdmin({ nome, iniciais, papel }: { nome: string; iniciais: str
       <div className="portaria-menu-painel">
         <p className="portaria-menu-nome">{nome}</p>
         <p className="portaria-menu-papel">{papel}</p>
+        {areas.map((a) => (
+          <Link key={a.href} href={a.href} className="portaria-menu-item">
+            {a.rotulo}
+          </Link>
+        ))}
         <Link href="/" className="portaria-menu-item">
           Trocar de área
         </Link>
@@ -108,7 +113,7 @@ function iniciaisDe(nome: string): string {
     .join('');
 }
 
-export function AdminShell({ nome, ehDono = false, children }: { nome: string; ehDono?: boolean; children: ReactNode }) {
+export function AdminShell({ nome, ehDono = false, areas = [], children }: { nome: string; ehDono?: boolean; areas?: { href: string; rotulo: string }[]; children: ReactNode }) {
   return (
     <div className="area-admin com-abas flex min-h-screen flex-col bg-background md:flex-row">
       <GestosApp />
@@ -119,7 +124,7 @@ export function AdminShell({ nome, ehDono = false, children }: { nome: string; e
         </div>
         <div className="flex flex-none items-center gap-2">
           <AlternarTema />
-          <MenuContaAdmin nome={nome} iniciais={iniciaisDe(nome) || '?'} papel={ehDono ? 'Dono do sistema' : 'Administrativo'} />
+          <MenuContaAdmin nome={nome} iniciais={iniciaisDe(nome) || '?'} papel={ehDono ? 'Dono do sistema' : 'Administrativo'} areas={areas} />
         </div>
       </header>
 
@@ -136,7 +141,7 @@ export function AdminShell({ nome, ehDono = false, children }: { nome: string; e
           <div className="flex items-center gap-3">
             <AlternarTema />
             <span className="text-sm font-semibold text-ink">{nome}</span>
-            <MenuContaAdmin nome={nome} iniciais={iniciaisDe(nome) || '?'} papel={ehDono ? 'Dono do sistema' : 'Administrativo'} />
+            <MenuContaAdmin nome={nome} iniciais={iniciaisDe(nome) || '?'} papel={ehDono ? 'Dono do sistema' : 'Administrativo'} areas={areas} />
           </div>
         </header>
         <InstalarApp />

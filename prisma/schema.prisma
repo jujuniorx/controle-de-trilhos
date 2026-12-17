@@ -111,6 +111,8 @@ model User {
   username      String?   @unique
   senhaHash     String
   role          Role      @default(ADMIN)
+  // Acessos além do tipo da conta (ADMIN, PORTARIA, MANUTENCAO, TRILHEIRO): o dono libera em Usuários.
+  setoresExtras String[]  @default([])
   ativo         Boolean   @default(true)
   createdAt     DateTime  @default(now())
   ultimoLoginEm DateTime?

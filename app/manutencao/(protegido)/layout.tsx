@@ -20,7 +20,7 @@ function iniciais(nome: string): string {
 }
 
 export default async function ManutencaoLayout({ children }: { children: React.ReactNode }) {
-  const { nome, role } = await requireManutencao();
+  const { nome, role, entraNoAdmin } = await requireManutencao();
   return (
     <div className="mt">
       <header className="mt-topo">
@@ -29,7 +29,7 @@ export default async function ManutencaoLayout({ children }: { children: React.R
           <span className="mt-marca-nome">{PAPEL[role]}</span>
         </Link>
         <div className="mt-topo-acoes">
-          {(role === 'ADMIN' || role === 'DONO') && (
+          {entraNoAdmin && (
             <Link href="/admin" className="mt-btn mt-btn--sec mt-btn--pequeno">
               Administrativo
             </Link>

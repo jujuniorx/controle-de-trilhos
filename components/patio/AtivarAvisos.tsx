@@ -19,6 +19,7 @@ export function AtivarAvisos({
   descricao = 'Receba um aviso neste aparelho quando a Portaria registrar a chegada de um caminhão.',
   ocultarQuandoLigado = false,
   aparencia = 'padrao',
+  area,
 }: {
   chavePublica: string | null;
   titulo?: string;
@@ -27,6 +28,8 @@ export function AtivarAvisos({
   ocultarQuandoLigado?: boolean;
   /** 'manutencao': cartão escuro da tela da Manutenção dos trilheiros. */
   aparencia?: 'padrao' | 'manutencao';
+  /** Área da tela: quem tem mais de um setor recebe os avisos dela neste aparelho. */
+  area?: 'manutencao';
 }) {
   const m = aparencia === 'manutencao';
   const c = {
@@ -72,7 +75,7 @@ export function AtivarAvisos({
       const resposta = await fetch('/api/push/inscrever', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(inscricao.toJSON()),
+        body: JSON.stringify(area ? { ...inscricao.toJSON(), area } : inscricao.toJSON()),
       });
       if (!resposta.ok) throw new Error('falha');
       setSituacao('ligado');

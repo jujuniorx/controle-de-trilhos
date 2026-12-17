@@ -78,6 +78,7 @@ export default async function InicioManutencao() {
           <AtivarAvisos
             chavePublica={chave}
             aparencia="manutencao"
+            area="manutencao"
             titulo="Avisos no celular"
             descricao="Receba um aviso quando a manutenção assumir ou resolver um defeito que você relatou."
             ocultarQuandoLigado
@@ -162,6 +163,7 @@ export default async function InicioManutencao() {
           <AtivarAvisos
             chavePublica={chave}
             aparencia="manutencao"
+            area="manutencao"
             titulo="Avisos no celular"
             descricao="Receba um aviso quando a equipe do trilheiro relatar um defeito."
             ocultarQuandoLigado

@@ -2,11 +2,12 @@ import { prisma } from '@/lib/db';
 import { hashSegredo } from '@/lib/services/auth';
 import { ErroRegraNegocio } from '@/lib/services/errors';
 import type { NovoUsuarioInput } from '@/lib/validation/usuario';
+import { limparExtras, SETORES_EXTRAS } from '@/lib/domain/acessos';
 
 export function listarUsuarios() {
   return prisma.user.findMany({
     orderBy: [{ ativo: 'desc' }, { nome: 'asc' }],
-    select: { id: true, nome: true, username: true, email: true, role: true, ativo: true, ultimoLoginEm: true },
+    select: { id: true, nome: true, username: true, email: true, role: true, setoresExtras: true, ativo: true, ultimoLoginEm: true },
   });
 }
 
@@ -46,4 +47,14 @@ export async function redefinirSenha(userId: string, novaSenha: string): Promise
   });
   await revogarTodasSessoes(userId);
   return { nome: user.nome };
+}
+
+/** Acessos além do tipo da conta (ex.: Administrativo que também é da manutenção). Vale no próximo clique da pessoa. */
+export async function salvarAcessosExtras(userId: string, extras: string[]): Promise<{ nome: string; resumo: string }> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { nome: true, role: true } });
+  if (!user) throw new ErroRegraNegocio('Usuário não encontrado.');
+  const limpos = limparExtras(user.role, extras);
+  await prisma.user.update({ where: { id: userId }, data: { setoresExtras: limpos } });
+  const nomes = limpos.map((id) => SETORES_EXTRAS.find((s) => s.id === id)?.nome ?? id);
+  return { nome: user.nome, resumo: nomes.length ? nomes.join(', ') : 'nenhum' };
 }

@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { validarSessao } from '@/lib/services/auth';
+import { areaInicial, papelNaManutencao, podeEntrar } from '@/lib/domain/acessos';
 
 export type PapelManutencao = 'TRILHEIRO' | 'MANUTENCAO' | 'ADMIN' | 'DONO';
 
@@ -8,15 +9,22 @@ export interface SessaoManutencao {
   userId: string;
   nome: string;
   role: PapelManutencao;
+  /** Também entra no Administrativo (botão no topo). */
+  entraNoAdmin: boolean;
 }
 
-/** Manutenção dos trilheiros: entram a equipe do trilheiro, a manutenção e o escritório (que vê tudo). A Portaria não. */
+/** Manutenção dos trilheiros: equipe do trilheiro, manutenção, escritório e quem recebeu um desses acessos extras. */
 export async function requireManutencao(): Promise<SessaoManutencao> {
   const token = (await cookies()).get('sessao_admin')?.value;
   const sessao = token ? await validarSessao(token) : null;
   if (!sessao) redirect('/manutencao/login');
-  if (sessao.role === 'PORTARIA') redirect('/portaria');
-  return { ...sessao, role: sessao.role };
+  if (!podeEntrar(sessao.role, sessao.extras, 'MANUTENCAO')) redirect(areaInicial(sessao.role, sessao.extras));
+  return {
+    userId: sessao.userId,
+    nome: sessao.nome,
+    role: papelNaManutencao(sessao.role, sessao.extras),
+    entraNoAdmin: podeEntrar(sessao.role, sessao.extras, 'ADMIN'),
+  };
 }
 
 /** Atende defeitos e cuida das preventivas: manutenção e escritório. A equipe do trilheiro só relata e acompanha. */
