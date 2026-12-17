@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { listarCadastroLocais } from '@/lib/services/locais';
 import { aprovarLocalAction, juntarLocalAction, renomearLocalAction } from './actions';
@@ -23,6 +24,10 @@ export default async function LocaisPage() {
             &quot;Para revisar&quot;.
           </p>
         </div>
+        <nav className="locais-abas" aria-label="Locais">
+          <span className="btn btn-secondary h-11 inline-flex items-center" aria-current="page">Cidades</span>
+          <Link href="/admin/locais/mapa" className="btn btn-ghost h-11 inline-flex items-center">Mapa da Rumo</Link>
+        </nav>
       </header>
 
       <section className="card space-y-4">

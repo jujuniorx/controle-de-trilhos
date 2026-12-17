@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   // Redeploy attempt
   agentRules: false,
+  // Os pedaços do Mapa da Rumo são lidos do disco pela rota /mapa-rumo (só com login): vão junto no deploy.
+  outputFileTracingIncludes: {
+    '/mapa-rumo/[nivel]/[pedaco]': ['./dados/mapa-rumo/**/*'],
+  },
   async headers() {
     return [
       // Páginas autenticadas nunca ficam em cache (botão Voltar depois de sair não mostra dados).

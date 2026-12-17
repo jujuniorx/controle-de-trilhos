@@ -1266,3 +1266,55 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .trp-descargas-tit { margin: 0; font-size: .78rem; font-weight: 600; color: var(--ink-muted); }
 .trp-dia { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .85rem; font-variant-numeric: tabular-nums; }
 .trp-dia.hoje span { font-weight: 700; }
+
+/* Mapa da Rumo (Locais): mapa em pedaços com zoom, busca de estação e onde está cada equipe. */
+.locais-abas { display: flex; gap: 8px; flex-wrap: wrap; }
+.mapa-rumo { display: grid; gap: 12px; }
+.mapa-rumo-barra { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.mapa-rumo-busca { flex: 1 1 320px; max-width: 560px; }
+.mapa-rumo-busca > svg { position: absolute; left: 14px; top: 15px; color: var(--t2); pointer-events: none; }
+.mapa-rumo-busca input { padding-left: 42px; }
+.mapa-rumo-chave { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 1px solid var(--ln2); border-radius: 12px; font-weight: 700; color: var(--t1); background: var(--surface); }
+.mapa-rumo-chave i { position: relative; width: 38px; height: 22px; border-radius: 11px; background: var(--ln2); transition: background .2s; }
+.mapa-rumo-chave i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .2s; }
+.mapa-rumo-chave[aria-checked="true"] i { background: #3b82f6; }
+.mapa-rumo-chave[aria-checked="true"] i::after { left: 19px; }
+.mapa-rumo-regioes { display: flex; gap: 8px; flex-wrap: wrap; }
+.mapa-rumo-regiao { min-height: 40px; padding: 0 14px; border: 1px solid var(--ln2); border-radius: 999px; font-size: .85rem; font-weight: 700; color: var(--t1); background: var(--surface); }
+.mapa-rumo-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; }
+@media (max-width: 960px) { .mapa-rumo-corpo { grid-template-columns: minmax(0, 1fr); } }
+.mapa-rumo-tela { position: relative; height: calc(100vh - 260px); min-height: 460px; overflow: hidden; border: 1px solid var(--ln2); border-radius: 16px; background: #fff; touch-action: none; cursor: grab; user-select: none; }
+.mapa-rumo-tela.arrastando { cursor: grabbing; }
+.mapa-rumo-camada { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.mapa-rumo-folha { position: absolute; left: 0; top: 0; background: #fff; }
+.mapa-rumo-pedaco { position: absolute; display: block; max-width: none; pointer-events: none; }
+.mapa-rumo-marca { position: absolute; padding: 0; border: 0; background: none; transform: translate(-50%, -100%) scale(var(--inv, 1)); transform-origin: 50% 100%; cursor: pointer; }
+.mapa-rumo-marca::after { content: ""; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.mapa-rumo-pino { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 5px; border: 2px solid #fff; border-radius: 999px; color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); }
+.mapa-rumo-pino > b { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(255, 255, 255, .25); font-size: 11px; }
+.mapa-rumo-pino em { font-style: normal; font-weight: 600; opacity: .85; }
+.mapa-rumo-tela.longe .mapa-rumo-pino { padding: 4px; }
+.mapa-rumo-tela.longe .mapa-rumo-pino > span { display: none; }
+.mapa-rumo-marca.geracao .mapa-rumo-pino, .mapa-rumo-legenda i.geracao, .mapa-rumo-equipes i.geracao { background: #3b82f6; }
+.mapa-rumo-marca.caminhao .mapa-rumo-pino, .mapa-rumo-legenda i.caminhao, .mapa-rumo-equipes i.caminhao { background: #f28c28; }
+.mapa-rumo-marca.trilheiro .mapa-rumo-pino, .mapa-rumo-legenda i.trilheiro, .mapa-rumo-equipes i.trilheiro { background: #22a861; }
+.mapa-rumo-alvo { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border: 4px solid #f5c400; border-radius: 50%; box-shadow: 0 0 0 3px rgba(0, 0, 0, .3); transform: scale(var(--inv, 1)); pointer-events: none; }
+.mapa-rumo-alvo::before { content: ""; position: absolute; inset: -14px; border: 3px solid #f5c400; border-radius: 50%; animation: mapa-rumo-pulso 1.6s ease-out infinite; }
+@keyframes mapa-rumo-pulso { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mapa-rumo-alvo::before { animation: none; } }
+.mapa-rumo-zoom { position: absolute; right: 12px; top: 12px; display: grid; gap: 6px; }
+.mapa-rumo-zoom button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--ln2); border-radius: 12px; color: var(--t1); background: var(--surface); }
+.mapa-rumo-legenda { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 12px; border-radius: 12px; font-size: .78rem; color: var(--t2); background: var(--surface); opacity: .95; }
+.mapa-rumo-legenda i, .mapa-rumo-equipes i { display: inline-block; flex: none; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
+.mapa-rumo-lado { display: grid; gap: 12px; align-content: start; }
+.mapa-rumo-titulo { margin: 0 0 8px; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--t2); }
+.mapa-rumo-sigla { font-size: 2rem; font-weight: 900; letter-spacing: .04em; line-height: 1.1; }
+.mapa-rumo-nome { font-size: 1.1rem; font-weight: 700; margin-bottom: 4px; }
+.mapa-rumo-uso { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mapa-rumo-uso li { display: flex; gap: 10px; padding: 8px 10px; border-radius: 10px; font-size: .9rem; background: var(--ln2); }
+.mapa-rumo-uso b { min-width: 46px; }
+.mapa-rumo-equipes { display: grid; gap: 6px; }
+.mapa-rumo-equipes button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; border-radius: 10px; text-align: left; font-size: .9rem; color: var(--t1); background: var(--ln2); }
+.mapa-rumo-equipes small { margin-left: auto; color: var(--t2); white-space: nowrap; }
+.mapa-rumo-fora { font-size: .82rem; color: var(--t2); }
+.mapa-rumo-nota { font-size: .78rem; color: var(--t2); }
