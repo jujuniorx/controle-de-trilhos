@@ -1156,7 +1156,8 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 }
 .local-opcoes button:hover, .local-opcoes button:focus-visible, .local-opcoes [aria-selected="true"] button { background: var(--ln2); }
 .local-aviso { font-size: .85rem; color: var(--t2); }
-/* Opção de estação da Rumo: sigla, nome e km na mesma linha. */
+/* Opção de estação da Rumo: sigla, nome e km na mesma linha. A lista não encolhe com o campo estreito da tabela. */
+.estacao-opcoes { min-width: min(320px, 90vw); }
 .local-opcoes .estacao-opcao { display: flex; align-items: center; gap: 10px; text-transform: none; }
 .estacao-opcao b { min-width: 3.2em; letter-spacing: .04em; }
 .estacao-opcao span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }

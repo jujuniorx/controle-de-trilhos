@@ -81,7 +81,7 @@ export function CampoEstacao({
         aria-autocomplete="list"
       />
       {opcoes.length > 0 && (
-        <ul id={lista} role="listbox" className="local-opcoes">
+        <ul id={lista} role="listbox" className="local-opcoes estacao-opcoes">
           {opcoes.map((e) => (
             <li key={e.sigla} role="option" aria-selected={e.sigla === termo.toUpperCase()}>
               <button type="button" className="estacao-opcao" onMouseDown={(ev) => ev.preventDefault()} onClick={() => escolher(e.sigla)}>
