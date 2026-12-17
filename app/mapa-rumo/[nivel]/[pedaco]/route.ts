@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ nivel: 
   if (!/^[0-3]$/.test(nivel) || !/^\d{1,2}_\d{1,2}\.webp$/.test(pedaco)) return new Response('Não encontrado', { status: 404 });
   const token = (await cookies()).get('sessao_admin')?.value;
   const sessao = token ? await validarSessao(token) : null;
-  if (!sessao || sessao.role === 'PORTARIA') return new Response('Sem acesso', { status: 401 });
+  if (!sessao || (sessao.role !== 'ADMIN' && sessao.role !== 'DONO')) return new Response('Sem acesso', { status: 401 });
   try {
     const arquivo = await readFile(path.join(process.cwd(), 'dados', 'mapa-rumo', nivel, pedaco));
     return new Response(new Uint8Array(arquivo), {

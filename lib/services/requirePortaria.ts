@@ -11,5 +11,6 @@ export async function requirePortaria(): Promise<{ userId: string; nome: string;
   const sessao = token ? await validarSessao(token) : null;
   if (!sessao) redirect('/portaria/login');
   if (sessao.role === 'ADMIN') redirect('/admin');
+  if (sessao.role === 'TRILHEIRO' || sessao.role === 'MANUTENCAO') redirect('/manutencao');
   return { ...sessao, role: sessao.role };
 }

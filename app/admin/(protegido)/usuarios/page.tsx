@@ -44,6 +44,8 @@ export default async function UsuariosPage() {
                 <td data-label="Nome" className="p-3 font-semibold">
                   {u.nome} {u.role === 'DONO' && <span className="badge badge-muted ml-1">Dono</span>}
                   {u.role === 'PORTARIA' && <span className="badge badge-muted ml-1">Portaria</span>}
+                  {u.role === 'TRILHEIRO' && <span className="badge badge-muted ml-1">Equipe do trilheiro</span>}
+                  {u.role === 'MANUTENCAO' && <span className="badge badge-muted ml-1">Manutenção</span>}
                 </td>
                 <td data-label="Usuário" className="p-3 font-mono">{u.username ?? u.email}</td>
                 <td data-label="Situação" className="p-3">

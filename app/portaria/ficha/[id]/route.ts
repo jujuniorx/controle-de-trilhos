@@ -9,7 +9,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const token = (await cookies()).get('sessao_admin')?.value;
   const sessao = token ? await validarSessao(token) : null;
   // Ficha da Portaria: só a Portaria e o Dono; o escritório (ADMIN) não entra aqui.
-  if (!sessao || sessao.role === 'ADMIN') return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 });
+  if (!sessao || (sessao.role !== 'PORTARIA' && sessao.role !== 'DONO')) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 });
 
   const ficha = await buscarFichaPortaria((await params).id);
   if (!ficha) return NextResponse.json({ erro: 'Remetido não encontrado' }, { status: 404 });

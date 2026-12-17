@@ -11,5 +11,5 @@ export async function podeLancarProducao(): Promise<boolean> {
   if (cookieProducaoValido(jar.get(COOKIE_PRODUCAO)?.value)) return true;
   const token = jar.get('sessao_admin')?.value;
   const sessao = token ? await validarSessao(token) : null;
-  return !!sessao && sessao.role !== 'PORTARIA';
+  return !!sessao && (sessao.role === 'ADMIN' || sessao.role === 'DONO');
 }

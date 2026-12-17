@@ -92,6 +92,7 @@ const ROTULO_PARAMETRO: Record<keyof Parametros, string> = {
   farolCiclo: 'ciclo do farol',
   farolAmarelo: 'farol amarelo',
   farolVermelho: 'farol vermelho',
+  prazoUsinaTrilheiro: 'prazo do trilheiro na usina',
 };
 
 export async function salvarParametrosAction(_prev: ResultadoConfig | null, formData: FormData): Promise<ResultadoConfig> {

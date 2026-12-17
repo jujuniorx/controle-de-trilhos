@@ -96,6 +96,10 @@ enum Role {
   DONO
   // Portaria: só vê e preenche os dados do motorista/caminhão e libera a carreta. Nunca entra no Administrativo.
   PORTARIA
+  // Equipe do trilheiro: só entra na Manutenção, escolhe o trilheiro e relata defeitos.
+  TRILHEIRO
+  // Equipe de manutenção: atende os defeitos e lança as preventivas dos trilheiros.
+  MANUTENCAO
 }
 
 model User {
@@ -1019,4 +1023,87 @@ model Configuracao {
   valor         Json
   atualizadoEm  DateTime @updatedAt
   atualizadoPor String?
+}
+
+// Manutenção dos trilheiros ----------------------------------------------------------------
+enum GravidadeDefeito {
+  PAROU
+  RESTRICAO
+  AVISO
+}
+
+enum StatusDefeito {
+  ABERTO
+  ASSUMIDO
+  CONCLUIDO
+}
+
+// Defeito relatado pela equipe do trilheiro (parte = código de PARTES_TRILHEIRO). Quem lançou, quem assumiu e quem fez ficam gravados.
+model ManutDefeito {
+  id               String           @id @default(cuid())
+  trilheiro        TrilheiroCod
+  parte            String
+  gravidade        GravidadeDefeito
+  descricao        String
+  status           StatusDefeito    @default(ABERTO)
+  lancadoPorId     String?
+  lancadoPorNome   String
+  lancadoEm        DateTime         @default(now())
+  assumidoPorId    String?
+  assumidoPorNome  String?
+  assumidoEm       DateTime?
+  servico          String?
+  pecas            String?
+  minutos          Int?
+  feitoPor         String?
+  concluidoPorId   String?
+  concluidoPorNome String?
+  concluidoEm      DateTime?
+  fotos            ManutFoto[]
+
+  @@index([trilheiro, status])
+  @@index([lancadoEm])
+}
+
+// Foto do defeito, já reduzida no celular (JPEG em base64): pequena e servida só para quem está logado.
+model ManutFoto {
+  id        String       @id @default(cuid())
+  defeitoId String
+  defeito   ManutDefeito @relation(fields: [defeitoId], references: [id], onDelete: Cascade)
+  mime      String
+  dados     String
+  criadoEm  DateTime     @default(now())
+
+  @@index([defeitoId])
+}
+
+// Preventiva por dias (sem horímetro). intervaloDias nulo = a cada passagem do trilheiro pela usina.
+model ManutPreventivaPlano {
+  id            String                 @id @default(cuid())
+  trilheiro     TrilheiroCod
+  nome          String
+  intervaloDias Int?
+  ativo         Boolean                @default(true)
+  criadoPorNome String
+  criadoEm      DateTime               @default(now())
+  feitas        ManutPreventivaFeita[]
+
+  @@index([trilheiro])
+}
+
+model ManutPreventivaFeita {
+  id             String               @id @default(cuid())
+  planoId        String
+  plano          ManutPreventivaPlano @relation(fields: [planoId], references: [id], onDelete: Cascade)
+  trilheiro      TrilheiroCod
+  data           DateTime             @db.Date
+  feitoPor       String
+  minutos        Int?
+  observacao     String?
+  lancadoPorId   String?
+  lancadoPorNome String
+  lancadoEm      DateTime             @default(now())
+
+  @@index([planoId, data])
+  @@index([trilheiro, data])
 }

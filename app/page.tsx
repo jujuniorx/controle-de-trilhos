@@ -35,6 +35,14 @@ function IconePortaria() {
   );
 }
 
+function IconeManutencao() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.6 17.2a1.6 1.6 0 0 0 2.3 2.3l5.7-5.7a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.1-.4-.4-2.1z" />
+    </svg>
+  );
+}
+
 function IconeProducao() {
   return (
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -70,6 +78,10 @@ export default function Home() {
             <Link href="/producao/login" className="setor-tile" style={atraso(3)} aria-label="Produção: registrar as soldas do turno">
               <span className="setor-tile-icone"><IconeProducao /></span>
               <span className="setor-tile-nome">Produção</span>
+            </Link>
+            <Link href="/manutencao/login" className="setor-tile" style={atraso(4)} aria-label="Manutenção: defeitos e preventivas dos trilheiros">
+              <span className="setor-tile-icone"><IconeManutencao /></span>
+              <span className="setor-tile-nome">Manutenção</span>
             </Link>
             <Link href="/admin/login" className="setor-tile" style={atraso(2)} aria-label="Administrativo: conferir, relatórios e gráficos">
               <span className="setor-tile-icone"><IconeGrafico /></span>

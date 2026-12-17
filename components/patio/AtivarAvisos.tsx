@@ -18,13 +18,26 @@ export function AtivarAvisos({
   titulo = 'Avisos da Portaria',
   descricao = 'Receba um aviso neste aparelho quando a Portaria registrar a chegada de um caminhão.',
   ocultarQuandoLigado = false,
+  aparencia = 'padrao',
 }: {
   chavePublica: string | null;
   titulo?: string;
   descricao?: string;
   /** Some quando os avisos já estão ligados neste aparelho (a tela não precisa mais lembrar disso). */
   ocultarQuandoLigado?: boolean;
+  /** 'manutencao': cartão escuro da tela da Manutenção dos trilheiros. */
+  aparencia?: 'padrao' | 'manutencao';
 }) {
+  const m = aparencia === 'manutencao';
+  const c = {
+    caixa: m ? 'mt-card mt-form' : 'card mt-4 space-y-2',
+    titulo: m ? 'mt-h2' : 'text-sm font-semibold text-ink',
+    texto: m ? 'mt-sub' : 'text-sm text-ink-muted',
+    ligar: m ? 'mt-btn' : 'btn btn-primary h-12',
+    ok: m ? 'mt-pill mt-pill--OK' : 'badge badge-ok',
+    desligar: m ? 'mt-btn mt-btn--sec mt-btn--pequeno' : 'btn btn-ghost h-11',
+    erro: m ? 'mt-erro' : 'text-sm text-bad',
+  };
   const [situacao, setSituacao] = useState<Situacao>('carregando');
   const [erro, setErro] = useState('');
 
@@ -90,34 +103,34 @@ export function AtivarAvisos({
   if (ocultarQuandoLigado && situacao === 'ligado') return null;
 
   return (
-    <div className="card mt-4 space-y-2">
-      <p className="text-sm font-semibold text-ink">{titulo}</p>
+    <div className={c.caixa}>
+      <p className={c.titulo}>{titulo}</p>
       {situacao === 'indisponivel' && (
-        <p className="text-sm text-ink-muted">
+        <p className={c.texto}>
           Para receber avisos neste celular, adicione o app à tela inicial. A tela se atualiza sozinha.
         </p>
       )}
       {situacao === 'bloqueado' && (
-        <p className="text-sm text-ink-muted">Os avisos estão bloqueados neste aparelho. Libere as notificações nas configurações do navegador.</p>
+        <p className={c.texto}>Os avisos estão bloqueados neste aparelho. Libere as notificações nas configurações do navegador.</p>
       )}
       {situacao === 'desligado' && (
         <>
-          <p className="text-sm text-ink-muted">{descricao}</p>
-          <button type="button" className="btn btn-primary h-12" onClick={() => void ligar()}>
+          <p className={c.texto}>{descricao}</p>
+          <button type="button" className={c.ligar} onClick={() => void ligar()}>
             Ligar avisos neste aparelho
           </button>
         </>
       )}
       {situacao === 'ligado' && (
         <div className="flex items-center justify-between gap-2">
-          <span className="badge badge-ok">Avisos ligados</span>
-          <button type="button" className="btn btn-ghost h-11" onClick={() => void desligar()}>
+          <span className={c.ok}>Avisos ligados</span>
+          <button type="button" className={c.desligar} onClick={() => void desligar()}>
             Desligar
           </button>
         </div>
       )}
       {erro && (
-        <p role="alert" className="text-sm text-bad">
+        <p role="alert" className={c.erro}>
           {erro}
         </p>
       )}

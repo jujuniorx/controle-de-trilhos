@@ -36,6 +36,8 @@ export interface Parametros {
   farolCiclo: number;
   farolAmarelo: number;
   farolVermelho: number;
+  /** Dias que o trilheiro pode ficar na usina (a manutenção vê a contagem). */
+  prazoUsinaTrilheiro: number;
 }
 
 export interface CaminhaoCadastro {
@@ -61,6 +63,7 @@ export const PARAMETROS_PADRAO: Parametros = {
   farolCiclo: 1000,
   farolAmarelo: 200,
   farolVermelho: 50,
+  prazoUsinaTrilheiro: 6,
 };
 
 export const CADASTROS_PADRAO: Cadastros = {
@@ -156,6 +159,7 @@ export const LIMITES_PARAMETRO: Record<keyof Parametros, [number, number]> = {
   farolCiclo: [10, 100000],
   farolAmarelo: [1, 100000],
   farolVermelho: [1, 100000],
+  prazoUsinaTrilheiro: [1, 60],
 };
 
 export function lerParametros(bruto: unknown): Parametros {

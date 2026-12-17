@@ -1,0 +1,419 @@
+// Manutenção dos trilheiros: leitura e gravação. Datas de calendário como 'AAAA-MM-DD'.
+import type { GravidadeDefeito, Prisma, StatusDefeito, TrilheiroCod } from '@prisma/client';
+import { prisma } from '@/lib/db';
+import { painelTrilheiros } from '@/lib/services/usina';
+import { parametros } from '@/lib/services/configuracao';
+import { hojeSP } from '@/lib/services/relatorioSetor';
+import { enviarAvisoPush } from '@/lib/services/push';
+import {
+  PARTES_TRILHEIRO,
+  TRILHEIROS_MANUT,
+  diaNaUsina,
+  estadoDoPrazo,
+  fraseDoPrazo,
+  nomeDaParte,
+  ordenarFila,
+  pesoPreventiva,
+  rotuloGravidade,
+  situacaoPreventiva,
+  somarDiasIso,
+  type EstadoPrazo,
+  type Gravidade,
+  type SituacaoPreventiva,
+  type TrilheiroManut,
+} from '@/lib/domain/manutencaoTrilheiro';
+
+export interface Ator {
+  userId: string;
+  nome: string;
+}
+
+const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+const dataBanco = (s: string) => new Date(`${s}T00:00:00Z`);
+
+export function ehTrilheiro(t: string): t is TrilheiroManut {
+  return (TRILHEIROS_MANUT as readonly string[]).includes(t);
+}
+
+// ---------- Situação na usina ----------
+
+export interface SituacaoTrilheiro {
+  trilheiro: TrilheiroManut;
+  naUsina: boolean;
+  chegada: string | null;
+  dia: number | null;
+  prazo: number;
+  estado: EstadoPrazo | null;
+  /** "Sai em 2 dias", "Estourou o prazo · 1 dia a mais" ou a fase do giro quando não está na usina. */
+  frase: string;
+  saidaPrevista: string | null;
+  local: string | null;
+}
+
+/** Na usina = chegou e ainda não partiu (antes ou depois do B.O.). O dia conta da chegada que o sistema já tem. */
+export async function situacaoDosTrilheiros(hoje = hojeSP()): Promise<SituacaoTrilheiro[]> {
+  const [painel, p] = await Promise.all([painelTrilheiros(hoje), parametros()]);
+  const prazo = p.prazoUsinaTrilheiro;
+  return painel.map((x) => {
+    const naUsina = !!x.chegada && (x.situacao.fase === 'NA_USINA' || x.situacao.fase === 'LIBERADO');
+    if (!naUsina || !x.chegada) {
+      return {
+        trilheiro: x.trilheiro,
+        naUsina: false,
+        chegada: null,
+        dia: null,
+        prazo,
+        estado: null,
+        frase: x.situacao.fase === 'SEM_GIRO' ? 'Fora da usina' : x.situacao.rotulo,
+        saidaPrevista: null,
+        local: x.local,
+      };
+    }
+    const dia = diaNaUsina(x.chegada, hoje);
+    return {
+      trilheiro: x.trilheiro,
+      naUsina: true,
+      chegada: x.chegada,
+      dia,
+      prazo,
+      estado: estadoDoPrazo(dia, prazo),
+      frase: fraseDoPrazo(dia, prazo),
+      saidaPrevista: somarDiasIso(x.chegada, prazo - 1),
+      local: x.local,
+    };
+  });
+}
+
+// ---------- Defeitos ----------
+
+const selecaoDefeito = {
+  id: true,
+  trilheiro: true,
+  parte: true,
+  gravidade: true,
+  descricao: true,
+  status: true,
+  lancadoPorId: true,
+  lancadoPorNome: true,
+  lancadoEm: true,
+  assumidoPorNome: true,
+  assumidoEm: true,
+  servico: true,
+  pecas: true,
+  minutos: true,
+  feitoPor: true,
+  concluidoPorNome: true,
+  concluidoEm: true,
+  fotos: { select: { id: true }, orderBy: { criadoEm: 'asc' } },
+} satisfies Prisma.ManutDefeitoSelect;
+
+export type Defeito = Prisma.ManutDefeitoGetPayload<{ select: typeof selecaoDefeito }>;
+
+/** Abertos e assumidos de todos (ou de um trilheiro), mais os concluídos dos últimos `diasConcluidos` dias. */
+export async function defeitosAtuais(opcoes: { trilheiro?: TrilheiroManut; diasConcluidos?: number } = {}): Promise<Defeito[]> {
+  const desde = new Date(Date.now() - (opcoes.diasConcluidos ?? 3) * 86_400_000);
+  return prisma.manutDefeito.findMany({
+    where: {
+      ...(opcoes.trilheiro ? { trilheiro: opcoes.trilheiro } : {}),
+      OR: [{ status: { not: 'CONCLUIDO' } }, { concluidoEm: { gte: desde } }],
+    },
+    select: selecaoDefeito,
+    orderBy: { lancadoEm: 'desc' },
+    take: 200,
+  });
+}
+
+export function filaOrdenada(defeitos: Defeito[], situacoes: SituacaoTrilheiro[]): Defeito[] {
+  const dias = Object.fromEntries(situacoes.map((s) => [s.trilheiro, s.dia]));
+  return ordenarFila(
+    defeitos.map((d) => ({ ...d, gravidade: d.gravidade as Gravidade })),
+    dias,
+  );
+}
+
+export async function defeitoPorId(id: string): Promise<Defeito | null> {
+  return prisma.manutDefeito.findUnique({ where: { id }, select: selecaoDefeito });
+}
+
+export interface NovoDefeito {
+  trilheiro: TrilheiroManut;
+  parte: string;
+  gravidade: GravidadeDefeito;
+  descricao: string;
+  foto?: { mime: string; dados: string } | null;
+}
+
+export async function criarDefeito(d: NovoDefeito, ator: Ator): Promise<string> {
+  const criado = await prisma.manutDefeito.create({
+    data: {
+      trilheiro: d.trilheiro as TrilheiroCod,
+      parte: d.parte,
+      gravidade: d.gravidade,
+      descricao: d.descricao,
+      lancadoPorId: ator.userId,
+      lancadoPorNome: ator.nome,
+      ...(d.foto ? { fotos: { create: { mime: d.foto.mime, dados: d.foto.dados } } } : {}),
+    },
+    select: { id: true },
+  });
+  await enviarAvisoPush(
+    {
+      titulo: `${d.trilheiro} · ${rotuloGravidade(d.gravidade as Gravidade)}`,
+      corpo: `${nomeDaParte(d.parte)}: ${d.descricao.slice(0, 120)} (${ator.nome})`,
+      url: `/manutencao/defeito/${criado.id}`,
+    },
+    'MANUTENCAO',
+  );
+  return criado.id;
+}
+
+export type ResultadoAcao = { ok: true } | { ok: false; erro: string };
+
+export async function assumirDefeito(id: string, ator: Ator): Promise<ResultadoAcao> {
+  const r = await prisma.manutDefeito.updateMany({
+    where: { id, status: 'ABERTO' },
+    data: { status: 'ASSUMIDO', assumidoPorId: ator.userId, assumidoPorNome: ator.nome, assumidoEm: new Date() },
+  });
+  if (r.count === 0) return { ok: false, erro: 'Esse defeito já foi assumido por outra pessoa. A tela foi atualizada.' };
+  const d = await prisma.manutDefeito.findUnique({ where: { id }, select: { trilheiro: true, parte: true } });
+  if (d) {
+    await enviarAvisoPush(
+      { titulo: `${d.trilheiro} · defeito assumido`, corpo: `${nomeDaParte(d.parte)}: ${ator.nome} está cuidando.`, url: `/manutencao/defeito/${id}` },
+      'TRILHEIRO',
+    );
+  }
+  return { ok: true };
+}
+
+export interface Conclusao {
+  servico: string;
+  pecas: string | null;
+  minutos: number | null;
+  feitoPor: string;
+}
+
+export async function concluirDefeito(id: string, c: Conclusao, ator: Ator): Promise<ResultadoAcao> {
+  const atual = await prisma.manutDefeito.findUnique({ where: { id }, select: { status: true, assumidoEm: true, trilheiro: true, parte: true } });
+  if (!atual) return { ok: false, erro: 'Defeito não encontrado.' };
+  if (atual.status === 'CONCLUIDO') return { ok: false, erro: 'Esse defeito já foi concluído.' };
+  const agora = new Date();
+  await prisma.manutDefeito.update({
+    where: { id },
+    data: {
+      status: 'CONCLUIDO',
+      servico: c.servico,
+      pecas: c.pecas,
+      minutos: c.minutos,
+      feitoPor: c.feitoPor,
+      concluidoPorId: ator.userId,
+      concluidoPorNome: ator.nome,
+      concluidoEm: agora,
+      ...(atual.assumidoEm ? {} : { assumidoPorId: ator.userId, assumidoPorNome: ator.nome, assumidoEm: agora }),
+    },
+  });
+  await enviarAvisoPush(
+    { titulo: `${atual.trilheiro} · defeito resolvido`, corpo: `${nomeDaParte(atual.parte)}: feito por ${c.feitoPor}.`, url: `/manutencao/defeito/${id}` },
+    'TRILHEIRO',
+  );
+  return { ok: true };
+}
+
+/** Lançou errado: quem lançou (ou o escritório) apaga enquanto ninguém assumiu. */
+export async function apagarDefeito(id: string, ator: Ator & { podeTudo: boolean }): Promise<ResultadoAcao> {
+  const r = await prisma.manutDefeito.deleteMany({
+    where: { id, status: 'ABERTO', ...(ator.podeTudo ? {} : { lancadoPorId: ator.userId }) },
+  });
+  if (r.count === 0) return { ok: false, erro: 'Só dá para apagar enquanto ninguém assumiu, e só quem lançou.' };
+  return { ok: true };
+}
+
+export async function fotoPorId(id: string): Promise<{ mime: string; dados: string } | null> {
+  return prisma.manutFoto.findUnique({ where: { id }, select: { mime: true, dados: true } });
+}
+
+/** Quantos defeitos a parte teve no ano e o último antes deste. */
+export async function historicoDaParte(trilheiro: TrilheiroManut, parte: string, ignorarId: string) {
+  const ano = new Date().getUTCFullYear();
+  const [total, ultimo] = await Promise.all([
+    prisma.manutDefeito.count({ where: { trilheiro, parte, lancadoEm: { gte: new Date(Date.UTC(ano, 0, 1)) } } }),
+    prisma.manutDefeito.findFirst({
+      where: { trilheiro, parte, id: { not: ignorarId } },
+      orderBy: { lancadoEm: 'desc' },
+      select: { lancadoEm: true, descricao: true, feitoPor: true, status: true },
+    }),
+  ]);
+  return { total, ano, ultimo };
+}
+
+// ---------- Preventivas ----------
+
+export interface PreventivaComSituacao {
+  id: string;
+  trilheiro: TrilheiroManut;
+  nome: string;
+  intervaloDias: number | null;
+  ultima: string | null;
+  ultimaPor: string | null;
+  situacao: SituacaoPreventiva;
+}
+
+export async function preventivas(situacoes: SituacaoTrilheiro[], trilheiro?: TrilheiroManut, hoje = hojeSP()): Promise<PreventivaComSituacao[]> {
+  const planos = await prisma.manutPreventivaPlano.findMany({
+    where: { ativo: true, ...(trilheiro ? { trilheiro } : {}) },
+    select: {
+      id: true,
+      trilheiro: true,
+      nome: true,
+      intervaloDias: true,
+      feitas: { select: { data: true, feitoPor: true }, orderBy: { data: 'desc' }, take: 1 },
+    },
+    orderBy: [{ trilheiro: 'asc' }, { nome: 'asc' }],
+  });
+  const porTrilheiro = new Map(situacoes.map((s) => [s.trilheiro, s]));
+  return planos
+    .map((p) => {
+      const s = porTrilheiro.get(p.trilheiro as TrilheiroManut);
+      const ultima = iso(p.feitas[0]?.data);
+      return {
+        id: p.id,
+        trilheiro: p.trilheiro as TrilheiroManut,
+        nome: p.nome,
+        intervaloDias: p.intervaloDias,
+        ultima,
+        ultimaPor: p.feitas[0]?.feitoPor ?? null,
+        situacao: situacaoPreventiva({
+          intervaloDias: p.intervaloDias,
+          ultima,
+          hoje,
+          chegada: s?.naUsina ? s.chegada : null,
+          saidaPrevista: s?.naUsina ? s.saidaPrevista : null,
+        }),
+      };
+    })
+    .sort((a, b) => pesoPreventiva(a.situacao.estado) - pesoPreventiva(b.situacao.estado) || a.trilheiro.localeCompare(b.trilheiro));
+}
+
+export async function criarPlano(p: { trilheiro: TrilheiroManut; nome: string; intervaloDias: number | null }, ator: Ator): Promise<void> {
+  await prisma.manutPreventivaPlano.create({
+    data: { trilheiro: p.trilheiro as TrilheiroCod, nome: p.nome, intervaloDias: p.intervaloDias, criadoPorNome: ator.nome },
+  });
+}
+
+export async function desativarPlano(id: string): Promise<void> {
+  await prisma.manutPreventivaPlano.update({ where: { id }, data: { ativo: false } });
+}
+
+export async function registrarPreventiva(
+  r: { planoId: string; data: string; feitoPor: string; minutos: number | null; observacao: string | null },
+  ator: Ator,
+): Promise<ResultadoAcao> {
+  const plano = await prisma.manutPreventivaPlano.findUnique({ where: { id: r.planoId }, select: { trilheiro: true, ativo: true } });
+  if (!plano || !plano.ativo) return { ok: false, erro: 'Plano de preventiva não encontrado.' };
+  await prisma.manutPreventivaFeita.create({
+    data: {
+      planoId: r.planoId,
+      trilheiro: plano.trilheiro,
+      data: dataBanco(r.data),
+      feitoPor: r.feitoPor,
+      minutos: r.minutos,
+      observacao: r.observacao,
+      lancadoPorId: ator.userId,
+      lancadoPorNome: ator.nome,
+    },
+  });
+  return { ok: true };
+}
+
+// ---------- Ficha do trilheiro ----------
+
+export interface EstadoParte {
+  id: string;
+  nome: string;
+  pior: GravidadeDefeito | null;
+  texto: string;
+  noAno: number;
+}
+
+export interface LinhaHistorico {
+  quando: Date;
+  tipo: 'DEFEITO' | 'PREVENTIVA';
+  oque: string;
+  status: StatusDefeito | null;
+  lancou: string;
+  fez: string | null;
+  minutos: number | null;
+  href: string | null;
+}
+
+export async function fichaDoTrilheiro(trilheiro: TrilheiroManut) {
+  const ano = new Date().getUTCFullYear();
+  const inicioAno = new Date(Date.UTC(ano, 0, 1));
+  const [abertos, porParte, defeitosAno, feitasAno, ultimosDefeitos, ultimasFeitas] = await Promise.all([
+    prisma.manutDefeito.findMany({ where: { trilheiro, status: { not: 'CONCLUIDO' } }, select: { parte: true, gravidade: true, descricao: true, status: true } }),
+    prisma.manutDefeito.groupBy({ by: ['parte'], where: { trilheiro, lancadoEm: { gte: inicioAno } }, _count: { _all: true } }),
+    prisma.manutDefeito.aggregate({ where: { trilheiro, lancadoEm: { gte: inicioAno } }, _count: { _all: true }, _sum: { minutos: true } }),
+    prisma.manutPreventivaFeita.aggregate({ where: { trilheiro, data: { gte: inicioAno } }, _count: { _all: true }, _sum: { minutos: true } }),
+    prisma.manutDefeito.findMany({
+      where: { trilheiro },
+      orderBy: { lancadoEm: 'desc' },
+      take: 40,
+      select: { id: true, lancadoEm: true, parte: true, descricao: true, status: true, lancadoPorNome: true, feitoPor: true, assumidoPorNome: true, minutos: true },
+    }),
+    prisma.manutPreventivaFeita.findMany({
+      where: { trilheiro },
+      orderBy: { data: 'desc' },
+      take: 40,
+      select: { data: true, feitoPor: true, minutos: true, lancadoPorNome: true, lancadoEm: true, observacao: true, plano: { select: { nome: true } } },
+    }),
+  ]);
+
+  const contagem = new Map(porParte.map((p) => [p.parte, p._count._all]));
+  const PESO: Record<GravidadeDefeito, number> = { PAROU: 0, RESTRICAO: 1, AVISO: 2 };
+  const partes: EstadoParte[] = PARTES_TRILHEIRO.filter((p) => p.id !== 'OUTRO' || contagem.has('OUTRO')).map((p) => {
+    const daParte = abertos.filter((a) => a.parte === p.id).sort((a, b) => PESO[a.gravidade] - PESO[b.gravidade]);
+    const pior = daParte[0]?.gravidade ?? null;
+    const texto = daParte.length
+      ? `${daParte[0].descricao.slice(0, 48)}${daParte.length > 1 ? ` (+${daParte.length - 1})` : ''}`
+      : 'Sem defeito aberto';
+    return { id: p.id, nome: p.nome, pior, texto, noAno: contagem.get(p.id) ?? 0 };
+  });
+
+  const maisProblema = [...porParte].sort((a, b) => b._count._all - a._count._all)[0];
+
+  const historico: LinhaHistorico[] = [
+    ...ultimosDefeitos.map((d) => ({
+      quando: d.lancadoEm,
+      tipo: 'DEFEITO' as const,
+      oque: `${nomeDaParte(d.parte)}: ${d.descricao}`,
+      status: d.status,
+      lancou: d.lancadoPorNome,
+      fez: d.feitoPor ?? (d.status === 'ASSUMIDO' ? d.assumidoPorNome : null),
+      minutos: d.minutos,
+      href: `/manutencao/defeito/${d.id}`,
+    })),
+    ...ultimasFeitas.map((f) => ({
+      quando: new Date(`${iso(f.data)}T12:00:00Z`),
+      tipo: 'PREVENTIVA' as const,
+      oque: f.observacao ? `${f.plano.nome}: ${f.observacao}` : f.plano.nome,
+      status: null,
+      lancou: f.lancadoPorNome,
+      fez: f.feitoPor,
+      minutos: f.minutos,
+      href: null,
+    })),
+  ]
+    .sort((a, b) => b.quando.getTime() - a.quando.getTime())
+    .slice(0, 40);
+
+  return {
+    ano,
+    partes,
+    numeros: {
+      defeitosAno: defeitosAno._count._all,
+      parteMaisProblema: maisProblema ? { nome: nomeDaParte(maisProblema.parte), vezes: maisProblema._count._all } : null,
+      preventivasAno: feitasAno._count._all,
+      minutosAno: (defeitosAno._sum.minutos ?? 0) + (feitasAno._sum.minutos ?? 0),
+    },
+    historico,
+  };
+}

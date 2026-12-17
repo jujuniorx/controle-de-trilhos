@@ -144,7 +144,7 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
           )}
 
           {aba === 'avancado' && (
-            <Secao cor={COR.neutro} titulo="Valores de conta" ondeAparece="informativo, relatórios da serra, trilheiros e farol de amostras">
+            <Secao cor={COR.neutro} titulo="Valores de conta" ondeAparece="informativo, relatórios da serra, trilheiros, farol de amostras e manutenção">
               <p className="cfg-aviso cfg-aviso--topo">Mexa só quando a regra mudar de verdade. Os relatórios passam a fazer a conta com o valor novo, inclusive os de meses anteriores.</p>
               <EditorAvancado inicial={fat} />
             </Secao>

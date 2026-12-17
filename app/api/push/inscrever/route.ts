@@ -12,7 +12,7 @@ const inscricaoSchema = z.object({
   keys: z.object({ p256dh: z.string().min(1).max(300), auth: z.string().min(1).max(100) }),
 });
 
-/** Quem está pedindo: tablet do Pátio (PIN) ou usuário logado (Portaria). Null = sem acesso. */
+/** Quem está pedindo: tablet do Pátio (PIN) ou usuário logado (Portaria, Manutenção, equipe do trilheiro). Null = sem acesso. */
 async function setorDoPedido(): Promise<SetorPush | null> {
   const jar = await cookies();
   // Sessão primeiro: quem está logado no administrativo recebe o aviso do administrativo,
@@ -20,6 +20,8 @@ async function setorDoPedido(): Promise<SetorPush | null> {
   const sessao = jar.get('sessao_admin')?.value;
   const usuario = sessao ? await validarSessao(sessao) : null;
   if (usuario?.role === 'PORTARIA') return 'PORTARIA';
+  if (usuario?.role === 'TRILHEIRO') return 'TRILHEIRO';
+  if (usuario?.role === 'MANUTENCAO') return 'MANUTENCAO';
   if (usuario) return 'ADMIN'; // ADMIN e DONO: painel administrativo
   const pin = jar.get('acesso_patio')?.value;
   if (pin && (await validarAcessoPatio(pin))) return 'PATIO';

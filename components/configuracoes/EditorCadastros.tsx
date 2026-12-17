@@ -104,6 +104,12 @@ const GRUPOS: Grupo[] = [
       { chave: 'farolVermelho', rotulo: 'Fica vermelho faltando', unidade: 'soldas', casas: 0, ajuda: 'Precisa ser menor que o amarelo.' },
     ],
   },
+  {
+    titulo: 'Manutenção dos trilheiros',
+    itens: [
+      { chave: 'prazoUsinaTrilheiro', rotulo: 'Prazo na usina', unidade: 'dias', casas: 0, ajuda: 'Conta a partir da chegada. Passou disso, o trilheiro fica vermelho no painel da manutenção.' },
+    ],
+  },
 ];
 
 export function EditorAvancado({ inicial }: { inicial: Parametros }) {

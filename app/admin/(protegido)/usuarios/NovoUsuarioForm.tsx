@@ -26,6 +26,8 @@ export function NovoUsuarioForm() {
           <select id="perfil" name="perfil" defaultValue="ADMIN" className="h-12">
             <option value="ADMIN">Administrativo</option>
             <option value="PORTARIA">Portaria (só libera carretas)</option>
+            <option value="TRILHEIRO">Equipe do trilheiro (relata defeitos)</option>
+            <option value="MANUTENCAO">Manutenção (atende os trilheiros)</option>
           </select>
         </div>
       </div>
