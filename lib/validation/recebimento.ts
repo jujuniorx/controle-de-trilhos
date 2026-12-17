@@ -57,6 +57,14 @@ export const MSG_PLACA_INVALIDA = 'Placa inválida. Ex.: ABC1D23 (Mercosul) ou C
 const MSG_PELO_MENOS_UMA_PLACA =
   'Informe ao menos uma placa: a do cavalo ou a de uma das carretas (no máximo 2 carretas).';
 
+/** Texto opcional: em branco vira "não informado"; o resto vai em MAIÚSCULAS e sem espaço sobrando. */
+function textoOpcional(max: number, msg: string) {
+  return z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().trim().max(max, msg).transform((v) => v.replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR')).optional(),
+  );
+}
+
 export const dadosCarregamentoSchema = z
   .object({
     data: z.string().min(1, 'Informe a data de chegada.'),
@@ -73,6 +81,11 @@ export const dadosCarregamentoSchema = z
     transportadora: textoPadronizado(120).optional(),
     responsavelPatio: z.string().trim().min(3, 'Informe quem está preenchendo.'),
     observacao: z.string().trim().max(500, 'Observação: no máximo 500 caracteres.').optional(),
+    // Do papel da carga da geração: sub, km dos trilhos carregados (como escrito, ex.: 243+900) e a estação confirmada.
+    subTrecho: textoOpcional(20, 'Sub: no máximo 20 caracteres.'),
+    kmInicial: textoOpcional(20, 'Km: no máximo 20 caracteres.'),
+    kmFinal: textoOpcional(20, 'Km: no máximo 20 caracteres.'),
+    estacao: textoOpcional(60, 'Estação: no máximo 60 caracteres.'),
   })
   .refine((d) => Boolean(d.placaCavalo) || Boolean(d.placaCarreta) || Boolean(d.placaCarreta2), {
     message: MSG_PELO_MENOS_UMA_PLACA,

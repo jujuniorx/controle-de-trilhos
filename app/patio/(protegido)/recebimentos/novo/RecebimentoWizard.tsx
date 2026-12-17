@@ -1,6 +1,8 @@
 'use client';
 
 import { CampoLocal } from '@/components/ui/CampoLocal';
+import { nomesDoLocal } from '@/lib/domain/estacoes';
+import { OrigemDoPapel } from '@/components/patio/OrigemDoPapel';
 import { ProgressoEtapas } from '@/components/ui/ProgressoEtapas';
 import { IconeAlerta } from '@/components/icones/Icones';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -72,6 +74,11 @@ interface Dados {
   responsavelPatio: string;
   /** Observação livre do Pátio. Rascunhos antigos não têm o campo. */
   observacao?: string;
+  /** Do papel da carga: sub, km dos trilhos carregados e estação confirmada. Rascunhos antigos não têm. */
+  subTrecho?: string;
+  kmInicial?: string;
+  kmFinal?: string;
+  estacao?: string;
 }
 
 interface RascunhoWizard {
@@ -217,11 +224,14 @@ export function RecebimentoWizard({
   fatoresCadastrados,
   chegada = null,
   locais = [],
+  paresSubEstacao = {},
 }: {
   fatoresCadastrados: Partial<Record<string, number>>;
   chegada?: ChegadaPrefill | null;
   /** Cidades do cadastro de locais, para a origem. */
   locais?: string[];
+  /** Sub → estações já usadas com ela, para sugerir a estação pelo km do papel. */
+  paresSubEstacao?: Record<string, string[]>;
 }) {
   const [clientId, setClientId] = useState(novoUuid);
   const [confirmadoId, setConfirmadoId] = useState<string | null>(null);
@@ -488,6 +498,10 @@ export function RecebimentoWizard({
         placaCarreta2: dados.placaCarreta2 || undefined,
         transportadora: dados.transportadora || undefined,
         observacao: dados.observacao || undefined,
+        subTrecho: dados.subTrecho?.trim() || undefined,
+        kmInicial: dados.kmInicial?.trim() || undefined,
+        kmFinal: dados.kmFinal?.trim() || undefined,
+        estacao: dados.estacao?.trim() || undefined,
       },
       grupos: grupos.map((g) => ({
         clientId: g.clientId,
@@ -616,6 +630,12 @@ export function RecebimentoWizard({
             <CampoLocal id="f-origem" rotulo="Origem" required locais={locais} value={dados.origem} onChange={(x) => setDados({ ...dados, origem: x.toLocaleUpperCase('pt-BR') })} />
             {errosDados.origem && <p className="erro-campo" role="alert"><IconeAlerta size={18} aria-hidden="true" />{errosDados.origem}</p>}
           </div>
+          <OrigemDoPapel
+            valor={{ subTrecho: dados.subTrecho ?? '', kmInicial: dados.kmInicial ?? '', kmFinal: dados.kmFinal ?? '', estacao: dados.estacao ?? '' }}
+            origem={dados.origem}
+            pares={paresSubEstacao}
+            onChange={(p) => setDados({ ...dados, ...p })}
+          />
           <p className="text-sm text-ink-dim">Transporte: Caminhão (único suportado nesta etapa)</p>
 
           <div className="rounded-lg border-2 p-3" style={{ borderColor: 'var(--b1)', background: 'color-mix(in srgb, var(--b0) 40%, transparent)' }}>
@@ -973,6 +993,11 @@ export function RecebimentoWizard({
             <p>Data: {dataBr(dados.data)}</p>
             <p>NF: {dados.numeroDocumento || '—'}</p>
             <p>Origem: {dados.origem || '—'}</p>
+            {(dados.subTrecho || dados.kmInicial || dados.estacao) && (
+              <p>
+                Papel da carga: {[dados.subTrecho && `Sub ${dados.subTrecho}`, dados.kmInicial && `km ${[dados.kmInicial, dados.kmFinal].filter(Boolean).join(' a ')}`, dados.estacao && [dados.estacao, nomesDoLocal(dados.estacao)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}
+              </p>
+            )}
             <p>
               Carreta(s): {[dados.placaCarreta, dados.placaCarreta2].filter(Boolean).join(' / ') || '—'}
             </p>

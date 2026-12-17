@@ -1161,6 +1161,16 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .estacao-opcao b { min-width: 3.2em; letter-spacing: .04em; }
 .estacao-opcao span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .estacao-opcao small { color: var(--t2); font-weight: 500; white-space: nowrap; }
+/* Pátio: sub, km e estação do papel que vem com a carga da geração. */
+.papel-carga { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--ln2); border-radius: 12px; }
+.papel-carga legend { padding: 0 6px; font-size: .85rem; font-weight: 700; color: var(--t1); }
+.papel-campos { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.papel-sugestoes { display: grid; gap: 6px; }
+.papel-estacao { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border: 1px solid var(--ln2); border-radius: 10px; text-align: left; color: var(--t1); background: transparent; }
+.papel-estacao b { min-width: 3.2em; letter-spacing: .04em; }
+.papel-estacao span { flex: 1; min-width: 0; font-weight: 600; }
+.papel-estacao small { color: var(--t2); white-space: nowrap; }
+.papel-estacao[aria-checked="true"] { border-color: var(--ok, #2e9e5b); background: color-mix(in srgb, var(--ok, #2e9e5b) 14%, transparent); }
 .local-aviso b { color: var(--t1); }
 .local-usar { margin-left: 4px; padding: 6px 10px; min-height: 36px; border: 1px solid var(--ln2); border-radius: 8px; font-weight: 700; color: var(--t1); }
 .local-revisar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--ln2); }

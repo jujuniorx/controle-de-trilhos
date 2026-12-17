@@ -296,3 +296,27 @@ describe('recebimentoCaminhaoSchema', () => {
     expect(resultado.success).toBe(false);
   });
 });
+
+describe('papel da carga da geração no recebimento', () => {
+  const grupo = () => ({ clientId: uuid(), perfil: 'TR22', tipoMaterial: 'NOVO', marca: 'NIPPON', medicoes: [{ clientId: uuid(), modo: 'INDIVIDUAL', quantidade: 1, comprimento: 8.73 }] });
+
+  it('guarda sub, km e estação como o Pátio escreveu, em maiúsculas', () => {
+    const r = recebimentoCaminhaoSchema.safeParse({
+      clientId: uuid(),
+      dados: { ...dadosValidos(), subTrecho: ' 71 ', kmInicial: '243+900', kmFinal: '244+600', estacao: 'zoi' },
+      grupos: [grupo()],
+    });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data.dados.subTrecho).toBe('71');
+      expect(r.data.dados.kmInicial).toBe('243+900');
+      expect(r.data.dados.estacao).toBe('ZOI');
+    }
+  });
+
+  it('campos em branco ou ausentes (rascunho antigo) não impedem o recebimento', () => {
+    const r = recebimentoCaminhaoSchema.safeParse({ clientId: uuid(), dados: { ...dadosValidos(), subTrecho: '', estacao: '  ' }, grupos: [grupo()] });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.dados.estacao).toBeUndefined();
+  });
+});

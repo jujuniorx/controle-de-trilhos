@@ -167,6 +167,12 @@ model Movimentacao {
   pesoSucataReal   Decimal?
   // Observação livre escrita pelo pessoal do Pátio.
   observacao       String?
+  // Recebimento da geração: o que vem no papel da carga (sub e km dos trilhos carregados) e a estação da Rumo
+  // confirmada pelo Pátio (sigla do mapa geral, ex.: ZOI).
+  subTrecho        String?
+  kmInicial        String?
+  kmFinal          String?
+  estacao          String?
 
   // Portaria (só Remetido): dados do motorista/caminhão preenchidos na chegada.
   motoristaNome      String?
