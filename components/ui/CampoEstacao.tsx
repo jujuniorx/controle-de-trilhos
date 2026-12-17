@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useMemo, useState } from 'react';
-import { buscarEstacoes, nomeDaEstacao, nomesDoLocal } from '@/lib/domain/estacoes';
+import { buscarEstacoesOuKm, nomeDaEstacao, nomesDoLocal } from '@/lib/domain/estacoes';
 
 const fmtKm = (k: number) => k.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
@@ -18,7 +18,7 @@ export function CampoEstacao({
   defaultValue,
   onChange,
   className = 'h-11 w-full',
-  placeholder = 'Sigla ou nome da estação',
+  placeholder = 'Sigla, nome ou km da estação',
   ariaLabel,
 }: {
   id: string;
@@ -38,7 +38,7 @@ export function CampoEstacao({
 
   const corte = Math.max(texto.lastIndexOf(','), texto.lastIndexOf(';'), texto.lastIndexOf('/'));
   const termo = texto.slice(corte + 1).trim();
-  const opcoes = useMemo(() => (aberto && termo ? buscarEstacoes(termo, 6) : []), [aberto, termo]);
+  const opcoes = useMemo(() => (aberto && termo ? buscarEstacoesOuKm(termo, 6) : []), [aberto, termo]);
   const nomes = nomesDoLocal(texto);
 
   const mudar = (v: string) => {
@@ -65,9 +65,9 @@ export function CampoEstacao({
         onBlur={() => setTimeout(() => setAberto(false), 150)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setAberto(false);
-          if (e.key === 'Enter' && opcoes[0] && opcoes[0].sigla !== termo.toUpperCase()) {
+          if (e.key === 'Enter' && opcoes[0] && opcoes[0].estacao.sigla !== termo.toUpperCase()) {
             e.preventDefault();
-            escolher(opcoes[0].sigla);
+            escolher(opcoes[0].estacao.sigla);
           }
         }}
         className={className}
@@ -82,12 +82,12 @@ export function CampoEstacao({
       />
       {opcoes.length > 0 && (
         <ul id={lista} role="listbox" className="local-opcoes estacao-opcoes">
-          {opcoes.map((e) => (
+          {opcoes.map(({ estacao: e, km }) => (
             <li key={e.sigla} role="option" aria-selected={e.sigla === termo.toUpperCase()}>
               <button type="button" className="estacao-opcao" onMouseDown={(ev) => ev.preventDefault()} onClick={() => escolher(e.sigla)}>
                 <b>{e.sigla}</b>
                 <span>{nomeDaEstacao(e)}</span>
-                {e.kms[0] !== undefined && <small>km {fmtKm(e.kms[0])}</small>}
+                {(km ?? e.kms[0]) !== undefined && <small>km {fmtKm((km ?? e.kms[0])!)}</small>}
               </button>
             </li>
           ))}

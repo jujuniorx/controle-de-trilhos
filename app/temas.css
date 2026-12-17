@@ -1269,7 +1269,7 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 
 /* Mapa da Rumo (Locais): mapa em pedaços com zoom, busca de estação e onde está cada equipe. */
 .locais-abas { display: flex; gap: 8px; flex-wrap: wrap; }
-.mapa-rumo { display: grid; gap: 12px; }
+.mapa-rumo { display: grid; gap: 12px; width: 100%; min-width: 0; }
 .mapa-rumo-barra { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .mapa-rumo-busca { flex: 1 1 320px; max-width: 560px; }
 .mapa-rumo-busca > svg { position: absolute; left: 14px; top: 15px; color: var(--t2); pointer-events: none; }
@@ -1281,9 +1281,9 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .mapa-rumo-chave[aria-checked="true"] i::after { left: 19px; }
 .mapa-rumo-regioes { display: flex; gap: 8px; flex-wrap: wrap; }
 .mapa-rumo-regiao { min-height: 40px; padding: 0 14px; border: 1px solid var(--ln2); border-radius: 999px; font-size: .85rem; font-weight: 700; color: var(--t1); background: var(--surface); }
-.mapa-rumo-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; }
-@media (max-width: 960px) { .mapa-rumo-corpo { grid-template-columns: minmax(0, 1fr); } }
-.mapa-rumo-tela { position: relative; height: calc(100vh - 260px); min-height: 460px; overflow: hidden; border: 1px solid var(--ln2); border-radius: 16px; background: #fff; touch-action: none; cursor: grab; user-select: none; }
+.mapa-rumo-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 12px; min-width: 0; }
+@media (max-width: 1100px) { .mapa-rumo-corpo { grid-template-columns: minmax(0, 1fr); } }
+.mapa-rumo-tela { position: relative; height: calc(100vh - 330px); min-height: 460px; overflow: hidden; border: 1px solid var(--ln2); border-radius: 16px; background: #fff; touch-action: none; cursor: grab; user-select: none; }
 .mapa-rumo-tela.arrastando { cursor: grabbing; }
 .mapa-rumo-camada { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .mapa-rumo-folha { position: absolute; left: 0; top: 0; background: #fff; }

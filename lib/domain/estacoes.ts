@@ -107,3 +107,19 @@ export function nomesDoLocal(texto: string | null | undefined): string {
     .map(nomeDaEstacao)
     .join(' · ');
 }
+
+export type EstacaoAchada = { estacao: Estacao; km?: number; distancia?: number };
+
+/**
+ * Busca do campo de estação e do mapa: número ("243+900", "km 243,6") procura pelo km, com a mais perto primeiro;
+ * texto procura pelo nome ou pela sigla. O km se repete em várias linhas, por isso vem a lista, não uma estação só.
+ */
+export function buscarEstacoesOuKm(texto: string, max = 8): EstacaoAchada[] {
+  const t = texto.trim();
+  if (/^(km\s*)?\d[\d\s+.,]*$/i.test(t)) {
+    const km = lerKm(t.replace(/^km\s*/i, ''));
+    if (km === null) return [];
+    return estacoesPertoDoKm(km, null, { sp: true, max }).map(({ estacao, km: k, distancia }) => ({ estacao, km: k, distancia }));
+  }
+  return buscarEstacoes(t, max).map((estacao) => ({ estacao }));
+}

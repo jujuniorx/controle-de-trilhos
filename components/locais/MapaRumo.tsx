@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as EventoPonteiro } from 'react';
 import { IconeAlvo, IconeBusca, IconeMais, IconeMenos } from '@/components/icones/Icones';
 import { POSICOES_MAPA, MAPA_RUMO } from '@/lib/dados/posicoesMapa';
-import { buscarEstacoes, estacaoPorSigla, nomeDaEstacao } from '@/lib/domain/estacoes';
+import { buscarEstacoesOuKm, estacaoPorSigla, nomeDaEstacao, type EstacaoAchada } from '@/lib/domain/estacoes';
 import { pedacosVisiveis, pontoNoMapa, tamanhoDoNivel, type VistaMapa } from '@/lib/domain/mapaRumo';
 import type { EquipeNoMapa, TipoEquipe, UsoDaSigla } from '@/lib/services/mapaRumo';
 
@@ -21,6 +21,13 @@ const REGIOES: [string, string | null][] = [
   ['Ponta Grossa', 'LUS'],
 ];
 const fmtKm = (k: number) => k.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+/** Km da estação na lista: na busca por km diz também a distância do km digitado. */
+const rotuloKm = (x: EstacaoAchada) =>
+  x.km !== undefined
+    ? `km ${fmtKm(x.km)}${x.distancia ? ` · a ${x.distancia.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km` : ''}`
+    : x.estacao.kms[0] !== undefined
+      ? `km ${fmtKm(x.estacao.kms[0])}`
+      : '';
 const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const ponto = (sigla: string | null) => {
   const p = sigla ? POSICOES_MAPA[sigla] : undefined;
@@ -66,7 +73,7 @@ export function MapaRumo({ equipes, uso }: { equipes: EquipeNoMapa[]; uso: Recor
 
   const noMapa = useMemo(() => equipes.filter((e) => ponto(e.sigla)), [equipes]);
   const foraDoMapa = useMemo(() => equipes.filter((e) => !ponto(e.sigla)), [equipes]);
-  const resultados = useMemo(() => (busca.trim() ? buscarEstacoes(busca, 8).filter((e) => POSICOES_MAPA[e.sigla]) : []), [busca]);
+  const resultados = useMemo(() => (busca.trim() ? buscarEstacoesOuKm(busca, 8).filter((x) => POSICOES_MAPA[x.estacao.sigla]) : []), [busca]);
 
   const parar = () => {
     if (animacao.current) cancelAnimationFrame(animacao.current);
@@ -206,7 +213,7 @@ export function MapaRumo({ equipes, uso }: { equipes: EquipeNoMapa[]; uso: Recor
             onFocus={() => setListaAberta(true)}
             onBlur={() => setTimeout(() => setListaAberta(false), 150)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && resultados[ativo]) escolher(resultados[ativo]!.sigla);
+              if (e.key === 'Enter' && resultados[ativo]) escolher(resultados[ativo]!.estacao.sigla);
               if (e.key === 'Escape') setListaAberta(false);
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
@@ -214,7 +221,7 @@ export function MapaRumo({ equipes, uso }: { equipes: EquipeNoMapa[]; uso: Recor
               }
             }}
             className="h-12 w-full"
-            placeholder="Buscar estação: sigla ou nome (ex.: rio claro, ZOI)"
+            placeholder="Buscar por sigla, nome ou km (ex.: rio claro, ZOI, 243+900)"
             aria-label="Buscar estação no mapa"
             role="combobox"
             aria-expanded={listaAberta && resultados.length > 0}
@@ -223,13 +230,13 @@ export function MapaRumo({ equipes, uso }: { equipes: EquipeNoMapa[]; uso: Recor
           />
           {listaAberta && busca.trim() && (
             <ul id="mapa-rumo-resultados" role="listbox" className="local-opcoes estacao-opcoes">
-              {resultados.length === 0 && <li className="local-aviso px-3 py-2">Nenhuma estação com esse nome no mapa.</li>}
-              {resultados.map((e, i) => (
-                <li key={e.sigla} role="option" aria-selected={i === ativo}>
-                  <button type="button" className="estacao-opcao" onMouseDown={(ev) => ev.preventDefault()} onClick={() => escolher(e.sigla)}>
-                    <b>{e.sigla}</b>
-                    <span>{nomeDaEstacao(e)}</span>
-                    {e.kms[0] !== undefined && <small>km {fmtKm(e.kms[0])}</small>}
+              {resultados.length === 0 && <li className="local-aviso px-3 py-2">Nenhuma estação com esse nome ou perto desse km.</li>}
+              {resultados.map((x, i) => (
+                <li key={x.estacao.sigla} role="option" aria-selected={i === ativo}>
+                  <button type="button" className="estacao-opcao" onMouseDown={(ev) => ev.preventDefault()} onClick={() => escolher(x.estacao.sigla)}>
+                    <b>{x.estacao.sigla}</b>
+                    <span>{nomeDaEstacao(x.estacao)}</span>
+                    <small>{rotuloKm(x)}</small>
                   </button>
                 </li>
               ))}

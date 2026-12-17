@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buscarEstacoes, estacaoPorSigla, estacoesPertoDoKm, lerKm, nomesDoLocal, siglasDoTexto } from '@/lib/domain/estacoes';
+import { buscarEstacoesOuKm, buscarEstacoes, estacaoPorSigla, estacoesPertoDoKm, lerKm, nomesDoLocal, siglasDoTexto } from '@/lib/domain/estacoes';
 
 describe('estações da Rumo', () => {
   it('acha a estação pela sigla', () => {
@@ -45,5 +45,20 @@ describe('estações da Rumo', () => {
     expect(nomesDoLocal('ZEV, ZEM')).toBe('Ev. de Souza · Embu-Guaçu');
     expect(nomesDoLocal('EFH')).toBe('');
     expect(nomesDoLocal('')).toBe('');
+  });
+});
+
+describe('busca pelo km', () => {
+  it('km digitado traz as estações perto, a mais perto primeiro', () => {
+    const r = buscarEstacoesOuKm('243+617');
+    expect(r[0]?.estacao.sigla).toBe('ZOI');
+    expect(r[0]?.distancia).toBe(0);
+    expect(buscarEstacoesOuKm('km 243,6')[0]?.estacao.sigla).toBe('ZOI');
+  });
+
+  it('nome e sigla continuam funcionando', () => {
+    expect(buscarEstacoesOuKm('zoi')[0]?.estacao.sigla).toBe('ZOI');
+    expect(buscarEstacoesOuKm('zoi')[0]?.distancia).toBeUndefined();
+    expect(buscarEstacoesOuKm('')).toEqual([]);
   });
 });

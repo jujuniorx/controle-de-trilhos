@@ -9,8 +9,8 @@ import { CSS_FONTE_INTER_RELATORIO, FAMILIA_INTER_RELATORIO } from '@/components
 const W = 1240;
 // A Inter vai embutida no SVG (fonteInterRelatorio), então a imagem sai igual em qualquer aparelho.
 const FONTE = `${FAMILIA_INTER_RELATORIO}, Inter, 'Segoe UI', Arial, Helvetica, sans-serif`;
-const AZUL = '#2d74c7';
-const AZUL_CLARO = '#5b9be6';
+const AZUL = '#1f8f5f'; // cor do trilheiro (verde), como no Mapa da Rumo
+const AZUL_CLARO = '#4cc48a';
 const TINTA = '#0f1720';
 const APAGADO = '#5f6b7a';
 const LINHA = '#e3e8ef';
@@ -209,7 +209,7 @@ export function RelatorioTrilheirosSvg({ m, id, geradoEm, justificativas, varian
       <rect x={680} y={166} width={560} height={7} fill="#ffffff" opacity={0.09} />
       <rect x={680} y={193} width={560} height={7} fill="#ffffff" opacity={0.09} />
       <rect x={60} y={62} width={6} height={26} rx={3} fill={AZUL} />
-      <text x={78} y={82} fontSize={17} fontWeight={700} letterSpacing={3} fill="#8fb6e6">USINA DE TRILHOS ZTP · CONTROLE DE TRILHOS</text>
+      <text x={78} y={82} fontSize={17} fontWeight={700} letterSpacing={3} fill="#9fdcbc">USINA DE TRILHOS ZTP · CONTROLE DE TRILHOS</text>
       <text x={58} y={160} fontSize={m.destaqueTitulo.length > 4 ? 66 : 78} fontWeight={900} fill="#ffffff">
         {m.titulo} <tspan fill={AZUL_CLARO}>{m.destaqueTitulo}</tspan>
       </text>
