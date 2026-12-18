@@ -209,6 +209,7 @@ export default async function PaginaTrilheiro({ params }: { params: Promise<{ co
                           {h.href ? <Link href={h.href}>{h.oque}</Link> : h.oque}
                           {h.status === 'ABERTO' && <span className="mt-txt--suave"> (na fila)</span>}
                           {h.status === 'ASSUMIDO' && <span className="mt-txt--suave"> (em serviço)</span>}
+                          {h.status === 'AGUARDANDO_PECA' && <span className="mt-txt--suave"> (aguardando peça)</span>}
                         </td>
                         <td>{h.lancou}</td>
                         <td>{h.fez ?? '—'}</td>
@@ -238,8 +239,8 @@ function CartaoDefeito({ d }: { d: Defeito }) {
         {nomeDoDefeito(d.parte, d.item)} · lançado por {d.lancadoPorNome}, {quandoFoi(d.lancadoEm)}
         {d.fotos.length > 0 ? ' · com foto' : ''}
       </span>
-      <span className={`mt-parte-estado ${d.status === 'ASSUMIDO' ? 'mt-txt--roxo' : 'mt-txt--suave'}`} style={{ marginTop: 4 }}>
-        {d.status === 'ASSUMIDO' ? `Em serviço · ${d.assumidoPorNome}` : 'Na fila · ninguém assumiu ainda'}
+      <span className={`mt-parte-estado ${d.status === 'ASSUMIDO' ? 'mt-txt--roxo' : d.status === 'AGUARDANDO_PECA' ? 'mt-txt--AVISO' : 'mt-txt--suave'}`} style={{ marginTop: 4 }}>
+        {d.status === 'ASSUMIDO' ? `Em serviço · ${d.assumidoPorNome}` : d.status === 'AGUARDANDO_PECA' ? `Aguardando peça · ${d.assumidoPorNome ?? ''}` : 'Na fila · ninguém assumiu ainda'}
       </span>
     </Link>
   );

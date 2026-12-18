@@ -245,7 +245,9 @@ function LinhaFila({ d }: { d: Defeito }) {
   const concluido = d.status === 'CONCLUIDO';
   const status = concluido
     ? `Feito · ${d.feitoPor ?? d.concluidoPorNome ?? ''}`
-    : d.status === 'ASSUMIDO'
+    : d.status === 'AGUARDANDO_PECA'
+      ? `Aguardando peça · ${d.assumidoPorNome ?? ''}`
+      : d.status === 'ASSUMIDO'
       ? `Em serviço · ${d.assumidoPorNome ?? ''}`
       : `Na fila · ${quandoFoi(d.lancadoEm)}`;
   return (
@@ -259,7 +261,7 @@ function LinhaFila({ d }: { d: Defeito }) {
         </span>
       </Link>
       <div className="mt-fila-acoes">
-        <span className={`mt-fila-status ${concluido ? 'mt-txt--CONCLUIDO' : d.status === 'ASSUMIDO' ? 'mt-txt--roxo' : 'mt-txt--suave'}`}>{status}</span>
+        <span className={`mt-fila-status ${concluido ? 'mt-txt--CONCLUIDO' : d.status === 'AGUARDANDO_PECA' ? 'mt-txt--AVISO' : d.status === 'ASSUMIDO' ? 'mt-txt--roxo' : 'mt-txt--suave'}`}>{status}</span>
         {d.status === 'ABERTO' ? (
           <form action={assumirDefeitoAction}>
             <input type="hidden" name="id" value={d.id} />

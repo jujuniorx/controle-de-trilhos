@@ -16,6 +16,12 @@ import {
   nomeDoDefeito,
   ordenarFila,
   pesoPreventiva,
+  PECAS_COMUNS,
+  juntarPessoas,
+  resumoPecas,
+  statusDepoisDoServico,
+  type PecaUsada,
+  type ResultadoServico,
   rotuloGravidade,
   situacaoPreventiva,
   saidaPrevistaUtil,
@@ -129,7 +135,8 @@ const selecaoDefeito = {
   feitoPor: true,
   concluidoPorNome: true,
   concluidoEm: true,
-  fotos: { select: { id: true }, orderBy: { criadoEm: 'asc' } },
+  causa: true,
+  fotos: { where: { servicoId: null }, select: { id: true }, orderBy: { criadoEm: 'asc' } },
 } satisfies Prisma.ManutDefeitoSelect;
 
 export type Defeito = Prisma.ManutDefeitoGetPayload<{ select: typeof selecaoDefeito }>;
@@ -213,37 +220,125 @@ export async function assumirDefeito(id: string, ator: Ator): Promise<ResultadoA
   return { ok: true };
 }
 
-export interface Conclusao {
+export interface RegistroServico {
+  resultado: ResultadoServico;
   servico: string;
-  pecas: string | null;
+  causa: string | null;
   minutos: number | null;
-  feitoPor: string;
+  inicio: string | null;
+  fim: string | null;
+  pessoas: string[];
+  pecas: PecaUsada[];
+  foto: { mime: string; dados: string } | null;
+  /** "Fazer isso a cada X dias": vira preventiva do trilheiro. */
+  preventiva: { nome: string; intervaloDias: number } | null;
 }
 
-export async function concluirDefeito(id: string, c: Conclusao, ator: Ator): Promise<ResultadoAcao> {
-  const atual = await prisma.manutDefeito.findUnique({ where: { id }, select: { status: true, assumidoEm: true, trilheiro: true, parte: true, item: true } });
+/**
+ * Registra um serviço no defeito. "Resolvido" fecha; "em parte" deixa em serviço; "aguardando peça" deixa parado.
+ * O resumo (o que foi feito, peças, tempo somado e quem fez) fica também no próprio defeito.
+ */
+export async function registrarServico(id: string, r: RegistroServico, ator: Ator): Promise<ResultadoAcao> {
+  const atual = await prisma.manutDefeito.findUnique({
+    where: { id },
+    select: { status: true, assumidoEm: true, trilheiro: true, parte: true, item: true, historico: true, servicos: { select: { servico: true, minutos: true, pessoas: true, pecas: { select: { nome: true, quantidade: true, unidade: true } } }, orderBy: { feitoEm: 'asc' } } },
+  });
   if (!atual) return { ok: false, erro: 'Defeito não encontrado.' };
   if (atual.status === 'CONCLUIDO') return { ok: false, erro: 'Esse defeito já foi concluído.' };
   const agora = new Date();
-  await prisma.manutDefeito.update({
-    where: { id },
-    data: {
-      status: 'CONCLUIDO',
-      servico: c.servico,
-      pecas: c.pecas,
-      minutos: c.minutos,
-      feitoPor: c.feitoPor,
-      concluidoPorId: ator.userId,
-      concluidoPorNome: ator.nome,
-      concluidoEm: agora,
-      ...(atual.assumidoEm ? {} : { assumidoPorId: ator.userId, assumidoPorNome: ator.nome, assumidoEm: agora }),
+  const status = statusDepoisDoServico(r.resultado);
+  const todosServicos = [...atual.servicos.map((x) => x.servico), r.servico];
+  const todasPecas = [...atual.servicos.flatMap((x) => x.pecas), ...r.pecas];
+  const minutosSomados = [...atual.servicos.map((x) => x.minutos), r.minutos].reduce<number | null>((t, m) => (m == null ? t : (t ?? 0) + m), null);
+  const pessoas = juntarPessoas(...atual.servicos.map((x) => x.pessoas), r.pessoas);
+
+  await prisma.$transaction(async (tx) => {
+    const sv = await tx.manutServico.create({
+      data: {
+        defeitoId: id,
+        resultado: r.resultado,
+        servico: r.servico,
+        causa: r.causa,
+        minutos: r.minutos,
+        inicio: r.inicio,
+        fim: r.fim,
+        pessoas: r.pessoas,
+        lancadoPorId: ator.userId,
+        lancadoPorNome: ator.nome,
+        feitoEm: agora,
+        pecas: { create: r.pecas.map((p) => ({ defeitoId: id, nome: p.nome, quantidade: p.quantidade, unidade: p.unidade, origem: p.origem })) },
+      },
+      select: { id: true },
+    });
+    if (r.foto) await tx.manutFoto.create({ data: { defeitoId: id, servicoId: sv.id, mime: r.foto.mime, dados: r.foto.dados } });
+    await tx.manutDefeito.update({
+      where: { id },
+      data: {
+        status,
+        servico: todosServicos.join(' | ').slice(0, 2000),
+        pecas: resumoPecas(todasPecas)?.slice(0, 1000) ?? null,
+        minutos: minutosSomados,
+        feitoPor: pessoas.join(', ').slice(0, 300) || ator.nome,
+        ...(r.causa ? { causa: r.causa } : {}),
+        ...(status === 'CONCLUIDO' ? { concluidoPorId: ator.userId, concluidoPorNome: ator.nome, concluidoEm: agora } : {}),
+        ...(atual.assumidoEm ? {} : { assumidoPorId: ator.userId, assumidoPorNome: ator.nome, assumidoEm: agora }),
+      },
+    });
+    if (r.preventiva) {
+      await tx.manutPreventivaPlano.create({
+        data: { trilheiro: atual.trilheiro, nome: r.preventiva.nome, intervaloDias: r.preventiva.intervaloDias, criadoPorNome: ator.nome },
+      });
+    }
+  });
+
+  const nome = nomeDoDefeito(atual.parte, atual.item);
+  const quem = pessoas.join(', ') || ator.nome;
+  const aviso =
+    status === 'CONCLUIDO'
+      ? { titulo: `${atual.trilheiro} · defeito resolvido`, corpo: `${nome}: feito por ${quem}.` }
+      : status === 'AGUARDANDO_PECA'
+        ? { titulo: `${atual.trilheiro} · aguardando peça`, corpo: `${nome}: ${r.servico.slice(0, 100)}` }
+        : { titulo: `${atual.trilheiro} · resolvido em parte`, corpo: `${nome}: ${r.servico.slice(0, 100)}` };
+  if (!atual.historico) await enviarAvisoPush({ ...aviso, url: `/manutencao/defeito/${id}` }, 'TRILHEIRO');
+  return { ok: true };
+}
+
+/** Peças para sugerir ao digitar: as comuns e as que a manutenção já lançou, sem repetir. */
+export async function pecasSugeridas(): Promise<string[]> {
+  const usadas = await prisma.manutPeca.findMany({ distinct: ['nome'], select: { nome: true }, orderBy: { nome: 'asc' }, take: 300 });
+  return juntarPessoas([...PECAS_COMUNS], usadas.map((u) => u.nome));
+}
+
+/** Quem pode aparecer como "quem fez": contas da manutenção (pelo tipo ou por acesso extra) e o dono. */
+export async function pessoasDaManutencao(): Promise<string[]> {
+  const us = await prisma.user.findMany({
+    where: { ativo: true, OR: [{ role: { in: ['MANUTENCAO', 'DONO'] } }, { setoresExtras: { has: 'MANUTENCAO' } }] },
+    select: { nome: true },
+    orderBy: { nome: 'asc' },
+  });
+  return juntarPessoas(us.map((u) => u.nome));
+}
+
+/** Serviços registrados no defeito, com peças e a foto do depois. */
+export async function servicosDoDefeito(id: string) {
+  return prisma.manutServico.findMany({
+    where: { defeitoId: id },
+    orderBy: { feitoEm: 'asc' },
+    select: {
+      id: true,
+      resultado: true,
+      servico: true,
+      causa: true,
+      minutos: true,
+      inicio: true,
+      fim: true,
+      pessoas: true,
+      lancadoPorNome: true,
+      feitoEm: true,
+      pecas: { select: { id: true, nome: true, quantidade: true, unidade: true, origem: true } },
+      fotos: { select: { id: true } },
     },
   });
-  await enviarAvisoPush(
-    { titulo: `${atual.trilheiro} · defeito resolvido`, corpo: `${nomeDoDefeito(atual.parte, atual.item)}: feito por ${c.feitoPor}.`, url: `/manutencao/defeito/${id}` },
-    'TRILHEIRO',
-  );
-  return { ok: true };
 }
 
 /**
@@ -422,7 +517,7 @@ export async function fichaDoTrilheiro(trilheiro: TrilheiroManut) {
       oque: `${nomeDoDefeito(d.parte, d.item)}: ${d.descricao}`,
       status: d.status,
       lancou: d.lancadoPorNome,
-      fez: d.feitoPor ?? (d.status === 'ASSUMIDO' ? d.assumidoPorNome : null),
+      fez: d.feitoPor ?? (d.status === 'ASSUMIDO' || d.status === 'AGUARDANDO_PECA' ? d.assumidoPorNome : null),
       minutos: d.minutos,
       href: `/manutencao/defeito/${d.id}`,
     })),

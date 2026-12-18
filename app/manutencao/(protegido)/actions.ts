@@ -9,13 +9,13 @@ import { podeAtender, podeTudo, requireManutencao } from '@/lib/services/require
 import {
   apagarDefeito,
   assumirDefeito,
-  concluirDefeito,
+  registrarServico,
   criarDefeito,
   criarPlano,
   desativarPlano,
   registrarPreventiva,
 } from '@/lib/services/manutencaoTrilheiro';
-import { ITENS_LOBSTER, PARTES_TRILHEIRO, TRILHEIROS_MANUT, lerMinutos } from '@/lib/domain/manutencaoTrilheiro';
+import { CAUSAS, ITENS_LOBSTER, ORIGENS_PECA, PARTES_TRILHEIRO, RESULTADOS, TRILHEIROS_MANUT, UNIDADES, lerMinutos, minutosEntre } from '@/lib/domain/manutencaoTrilheiro';
 import { hojeSP } from '@/lib/services/relatorioSetor';
 
 export interface ResultadoManut {
@@ -88,29 +88,93 @@ export async function assumirDefeitoAction(formData: FormData): Promise<void> {
   atualizar();
 }
 
-const conclusaoSchema = z.object({
-  id: idSchema,
-  servico: z.string().trim().min(3, 'Escreva o que foi feito.').max(1000, 'Texto muito longo.'),
-  pecas: z.string().trim().max(300, 'Texto muito longo.'),
-  tempo: z.string().trim().max(20),
-  feitoPor: z.string().trim().min(2, 'Diga quem fez o serviço.').max(120, 'Texto muito longo.'),
+const hora = z.union([z.literal(''), z.string().regex(/^\d{1,2}:\d{2}$/, 'Hora inválida.')]);
+const pecaSchema = z.object({
+  nome: z.string().trim().min(2, 'Escreva o nome da peça.').max(80, 'Nome de peça muito longo.'),
+  quantidade: z.coerce.number('Quantidade inválida.').positive('A quantidade precisa ser maior que zero.').max(10000, 'Quantidade alta demais.'),
+  unidade: z.enum(UNIDADES, 'Unidade inválida.'),
+  origem: z.enum(ORIGENS_PECA.map((o) => o.id) as [string, ...string[]], 'Diga de onde veio a peça.'),
 });
+const servicoSchema = z.object({
+  id: idSchema,
+  resultado: z.enum(RESULTADOS.map((r) => r.id) as [string, ...string[]], 'Diga como ficou.'),
+  servico: z.string().trim().min(3, 'Escreva o que foi feito.').max(1000, 'Texto muito longo.'),
+  causa: z.union([z.literal(''), z.enum(CAUSAS.map((c) => c.id) as [string, ...string[]])]),
+  tempo: z.string().trim().max(20),
+  inicio: hora,
+  fim: hora,
+  pessoas: z.array(z.string().trim().min(2).max(60)).min(1, 'Diga quem fez o serviço.').max(12, 'Pessoas demais.'),
+  pecas: z.array(pecaSchema).max(30, 'No máximo 30 peças por registro.'),
+  foto: z.union([z.literal(''), fotoSchema]),
+  prev: z.enum(['', '1']),
+  prevNome: z.string().trim().max(80, 'Nome da preventiva muito longo.'),
+  prevDias: z.string().trim().max(4),
+});
+
+function lerJson(v: FormDataEntryValue | null): unknown {
+  try {
+    return JSON.parse(String(v ?? '[]'));
+  } catch {
+    return null;
+  }
+}
 
 export async function concluirDefeitoAction(_prev: ResultadoManut | null, formData: FormData): Promise<ResultadoManut> {
   const ator = await requireManutencao();
-  if (!podeAtender(ator.role)) return { ok: false, erro: 'Só a manutenção conclui defeitos.' };
-  const lido = conclusaoSchema.safeParse(Object.fromEntries(['id', 'servico', 'pecas', 'tempo', 'feitoPor'].map((k) => [k, String(formData.get(k) ?? '')])));
+  if (!podeAtender(ator.role)) return { ok: false, erro: 'Só a manutenção registra serviços.' };
+  const texto = (k: string) => String(formData.get(k) ?? '');
+  const lido = servicoSchema.safeParse({
+    id: texto('id'),
+    resultado: texto('resultado'),
+    servico: texto('servico'),
+    causa: texto('causa'),
+    tempo: texto('tempo'),
+    inicio: texto('inicio'),
+    fim: texto('fim'),
+    pessoas: lerJson(formData.get('pessoas')),
+    pecas: lerJson(formData.get('pecas')),
+    foto: texto('foto'),
+    prev: texto('prev'),
+    prevNome: texto('prevNome'),
+    prevDias: texto('prevDias'),
+  });
   if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o que foi preenchido.' };
-  const minutos = lerMinutos(lido.data.tempo);
+  const d = lido.data;
+  let minutos = lerMinutos(d.tempo);
   if (minutos !== null && (Number.isNaN(minutos) || minutos > 24 * 60 * 7)) return { ok: false, erro: 'Tempo inválido. Escreva como 2h30, 45 ou 1h.' };
-  const r = await concluirDefeito(
-    lido.data.id,
-    { servico: lido.data.servico, pecas: lido.data.pecas || null, minutos, feitoPor: lido.data.feitoPor },
+  if (minutos === null) minutos = minutosEntre(d.inicio, d.fim);
+  let preventiva: { nome: string; intervaloDias: number } | null = null;
+  if (d.prev === '1') {
+    const dias = Number(d.prevDias);
+    if (d.prevNome.length < 3) return { ok: false, erro: 'Diga o nome da preventiva.' };
+    if (!Number.isInteger(dias) || dias < 1 || dias > 365) return { ok: false, erro: 'A preventiva precisa de um intervalo de 1 a 365 dias.' };
+    preventiva = { nome: d.prevNome, intervaloDias: dias };
+  }
+  const r = await registrarServico(
+    d.id,
+    {
+      resultado: d.resultado as 'RESOLVIDO' | 'PARCIAL' | 'AGUARDANDO_PECA',
+      servico: d.servico,
+      causa: d.causa || null,
+      minutos,
+      inicio: d.inicio || null,
+      fim: d.fim || null,
+      pessoas: d.pessoas,
+      pecas: d.pecas,
+      foto: d.foto ? { mime: 'image/jpeg', dados: d.foto.slice(d.foto.indexOf(',') + 1) } : null,
+      preventiva,
+    },
     ator,
   );
   if (!r.ok) return { ok: false, erro: r.erro };
   atualizar();
-  return { ok: true, mensagem: 'Defeito concluído. A equipe do trilheiro foi avisada.', quando: Date.now() };
+  const msg =
+    d.resultado === 'RESOLVIDO'
+      ? 'Defeito concluído. A equipe do trilheiro foi avisada.'
+      : d.resultado === 'AGUARDANDO_PECA'
+        ? 'Registrado. O defeito ficou como aguardando peça.'
+        : 'Registrado. O defeito continua em serviço com o que falta.';
+  return { ok: true, mensagem: preventiva ? `${msg} A preventiva foi criada.` : msg, quando: Date.now() };
 }
 
 export async function apagarDefeitoAction(formData: FormData): Promise<void> {

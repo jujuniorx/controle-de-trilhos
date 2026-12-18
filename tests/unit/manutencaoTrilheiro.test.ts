@@ -141,3 +141,43 @@ describe('Lobster', () => {
     expect(nomeDoDefeito('GERADOR', 'GARRA')).toBe('Gerador');
   });
 });
+
+describe('registro do serviço', () => {
+  it('resume as peças com quantidade e unidade', async () => {
+    const { resumoPecas } = await import('@/lib/domain/manutencaoTrilheiro');
+    expect(resumoPecas([])).toBeNull();
+    expect(
+      resumoPecas([
+        { nome: 'Filtro de diesel', quantidade: 2, unidade: 'un' },
+        { nome: 'Óleo hidráulico', quantidade: 1.5, unidade: 'L' },
+      ]),
+    ).toBe('Filtro de diesel (2 un), Óleo hidráulico (1,5 L)');
+  });
+
+  it('junta pessoas sem repetir, ignorando maiúsculas e espaços', async () => {
+    const { juntarPessoas } = await import('@/lib/domain/manutencaoTrilheiro');
+    expect(juntarPessoas(['Junior', 'Emerson'], ['  junior ', 'MMD', ''])).toEqual(['Junior', 'Emerson', 'MMD']);
+  });
+
+  it('conta os minutos entre começo e fim, inclusive virando a meia-noite', async () => {
+    const { minutosEntre } = await import('@/lib/domain/manutencaoTrilheiro');
+    expect(minutosEntre('08:15', '10:45')).toBe(150);
+    expect(minutosEntre('23:30', '00:15')).toBe(45);
+    expect(minutosEntre('08:15', '')).toBeNull();
+    expect(minutosEntre('25:00', '26:00')).toBeNull();
+  });
+
+  it('só "Resolvido" fecha o defeito', async () => {
+    const { statusDepoisDoServico } = await import('@/lib/domain/manutencaoTrilheiro');
+    expect(statusDepoisDoServico('RESOLVIDO')).toBe('CONCLUIDO');
+    expect(statusDepoisDoServico('PARCIAL')).toBe('ASSUMIDO');
+    expect(statusDepoisDoServico('AGUARDANDO_PECA')).toBe('AGUARDANDO_PECA');
+  });
+
+  it('botões prontos seguem a parte e, na Lobster, o item', async () => {
+    const { servicosRapidos } = await import('@/lib/domain/manutencaoTrilheiro');
+    expect(servicosRapidos('LOBSTER', 'GARRA')).toContain('Troca do pino');
+    expect(servicosRapidos('GERADOR')).toContain('Troca de bateria');
+    expect(servicosRapidos('OUTRO')).toContain('Reaperto');
+  });
+});

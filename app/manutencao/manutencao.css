@@ -259,3 +259,37 @@
 /* Dois botões no rodapé da equipe: defeito do trilheiro e problema da Lobster */
 .mt-botoes-duplos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 380px) { .mt-botoes-duplos { grid-template-columns: 1fr; } }
+
+/* Registro do serviço */
+.mt-secao-form { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--mt-linha-2); }
+.mt-secao-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.mt-rotulo { font-size: 14px; font-weight: 700; color: var(--mt-texto); }
+.mt-chips-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.mt-chip-btn {
+  min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--mt-linha); background: var(--mt-card-2);
+  color: var(--mt-texto); font-family: inherit; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+}
+.mt-chip-btn[aria-pressed="true"] { border-color: var(--mt-verde); background: var(--mt-verde-fundo); color: var(--mt-verde-claro); }
+.mt-chip-btn:focus-visible, .mt-icone-btn:focus-visible { outline: 2px solid var(--mt-verde-claro); outline-offset: 2px; }
+.mt-entrada {
+  width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 10px; border: 1px solid var(--mt-linha); background: var(--mt-card);
+  color: var(--mt-texto); padding: 0 10px; font-family: inherit; font-size: 16px; min-width: 0;
+}
+.mt-entrada:focus { outline: none; border-color: var(--mt-verde); }
+.mt-peca { display: grid; grid-template-columns: 72px 76px minmax(0, 1fr); gap: 8px; padding: 10px; border-radius: 12px; background: var(--mt-card-2); }
+.mt-peca-nome { grid-column: 1 / -1; display: flex; gap: 8px; }
+.mt-icone-btn {
+  flex: none; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--mt-linha); background: var(--mt-card);
+  color: var(--mt-suave); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.mt-linha-adicionar { display: flex; gap: 8px; }
+.mt-marcar { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.mt-marcar input { width: 22px; height: 22px; accent-color: var(--mt-verde); flex: none; }
+
+/* Serviços registrados no defeito */
+.mt-servico { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; background: var(--mt-card); border: 1px solid var(--mt-linha); }
+.mt-servico-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mt-tabela-pecas { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mt-tabela-pecas th { text-align: left; font-size: 12px; color: var(--mt-suave); font-weight: 600; padding: 4px 6px 6px 0; }
+.mt-tabela-pecas td { padding: 6px 6px 6px 0; border-top: 1px solid var(--mt-linha-2); }
+.mt-tabela-pecas td.num { white-space: nowrap; }

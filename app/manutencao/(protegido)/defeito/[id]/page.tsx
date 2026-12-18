@@ -5,8 +5,8 @@ import { IconeCheck, IconeVoltar } from '@/components/icones/Icones';
 import { diaHora, quandoFoi } from '@/components/manutencao/formato';
 import { ConcluirDefeito } from '@/components/manutencao/ConcluirDefeito';
 import { requireManutencao, podeAtender, podeTudo } from '@/lib/services/requireManutencao';
-import { defeitoPorId, historicoDaParte } from '@/lib/services/manutencaoTrilheiro';
-import { formatarMinutos, nomeDoDefeito, rotuloGravidade, type Gravidade, type TrilheiroManut } from '@/lib/domain/manutencaoTrilheiro';
+import { defeitoPorId, historicoDaParte, pecasSugeridas, pessoasDaManutencao, servicosDoDefeito } from '@/lib/services/manutencaoTrilheiro';
+import { RESULTADOS, formatarMinutos, formatarQuantidade, nomeDaCausa, nomeDaOrigem, nomeDoDefeito, rotuloGravidade, type Gravidade, type TrilheiroManut } from '@/lib/domain/manutencaoTrilheiro';
 import { apagarDefeitoAction, assumirDefeitoAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -20,6 +20,12 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
   const atende = podeAtender(sessao.role);
   const hist = atende ? await historicoDaParte(d.trilheiro as TrilheiroManut, d.parte, d.id, d.item) : null;
   const concluido = d.status === 'CONCLUIDO';
+  const aguardando = d.status === 'AGUARDANDO_PECA';
+  const [servicos, pessoas, sugestoes] = await Promise.all([
+    servicosDoDefeito(d.id),
+    atende && !concluido ? pessoasDaManutencao() : Promise.resolve([] as string[]),
+    atende && !concluido ? pecasSugeridas() : Promise.resolve([] as string[]),
+  ]);
   const podeApagar = sessao.role === 'DONO' || (d.status === 'ABERTO' && (podeTudo(sessao.role) || d.lancadoPorId === sessao.userId));
 
   return (
@@ -35,7 +41,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
             <h1 className="mt-titulo">{nomeDoDefeito(d.parte, d.item)}</h1>
           </div>
         </div>
-        <span className={`mt-pill mt-pill--${concluido ? 'CONCLUIDO' : d.gravidade}`}>{concluido ? 'Resolvido' : rotuloGravidade(d.gravidade as Gravidade)}</span>
+        <span className={`mt-pill mt-pill--${concluido ? 'CONCLUIDO' : aguardando ? 'AVISO' : d.gravidade}`}>{concluido ? 'Resolvido' : aguardando ? 'Aguardando peça' : rotuloGravidade(d.gravidade as Gravidade)}</span>
       </div>
 
       {novo && (
@@ -88,6 +94,8 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
                 <>
                   Resolvido por <b>{d.feitoPor}</b> <span className="mt-txt--suave">· {quandoFoi(d.concluidoEm)}</span>
                 </>
+              ) : aguardando ? (
+                'Aguardando peça'
               ) : d.assumidoEm ? (
                 'Em serviço'
               ) : (
@@ -98,7 +106,60 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
         </div>
       </section>
 
-      {concluido && (
+      {servicos.length > 0 && (
+        <section className="mt-form" style={{ gap: 10 }} aria-labelledby="servicos">
+          <span id="servicos" className="mt-secao-rotulo">
+            {servicos.length === 1 ? 'Serviço feito' : `Serviços feitos (${servicos.length})`}
+          </span>
+          {servicos.map((sv) => (
+            <article key={sv.id} className="mt-servico">
+              <div className="mt-servico-topo">
+                <span className={`mt-pill mt-pill--${sv.resultado === 'RESOLVIDO' ? 'CONCLUIDO' : sv.resultado === 'AGUARDANDO_PECA' ? 'AVISO' : 'RESTRICAO'}`}>
+                  {RESULTADOS.find((r) => r.id === sv.resultado)?.nome ?? sv.resultado}
+                </span>
+                <span className="mt-meta">
+                  {diaHora(sv.feitoEm)}
+                  {sv.minutos ? ` · ${formatarMinutos(sv.minutos)}` : ''}
+                  {sv.inicio && sv.fim ? ` (${sv.inicio} às ${sv.fim})` : ''}
+                </span>
+              </div>
+              <p className="mt-citacao" style={{ margin: 0 }}>{sv.servico}</p>
+              <span className="mt-meta">
+                Feito por <b className="mt-txt--OK">{sv.pessoas.join(', ')}</b>
+                {sv.causa ? ` · Causa: ${nomeDaCausa(sv.causa)}` : ''} · registrado por {sv.lancadoPorNome}
+              </span>
+              {sv.pecas.length > 0 && (
+                <table className="mt-tabela-pecas">
+                  <thead>
+                    <tr>
+                      <th>Peça</th>
+                      <th>Qtd.</th>
+                      <th>De onde</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sv.pecas.map((pc) => (
+                      <tr key={pc.id}>
+                        <td>{pc.nome}</td>
+                        <td className="num">
+                          {formatarQuantidade(pc.quantidade)} {pc.unidade}
+                        </td>
+                        <td>{nomeDaOrigem(pc.origem)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {sv.fotos.map((f) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={f.id} className="mt-foto" src={`/manutencao/foto/${f.id}`} alt="Foto do serviço feito" />
+              ))}
+            </article>
+          ))}
+        </section>
+      )}
+
+      {concluido && servicos.length === 0 && (
         <section className="mt-card mt-form" style={{ gap: 10 }}>
           <span className="mt-secao-rotulo">O que foi feito</span>
           <p className="mt-citacao">{d.servico}</p>
@@ -140,7 +201,18 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
         </form>
       )}
 
-      {atende && !concluido && <ConcluirDefeito id={d.id} nome={sessao.nome} assumidoPor={d.assumidoPorNome} />}
+      {atende && !concluido && (
+        <ConcluirDefeito
+          id={d.id}
+          parte={d.parte}
+          item={d.item}
+          nome={sessao.nome}
+          assumidoPor={d.assumidoPorNome}
+          pessoas={pessoas}
+          pecasSugeridas={sugestoes}
+          jaTemServico={servicos.length > 0}
+        />
+      )}
 
       {podeApagar && (
         <form action={apagarDefeitoAction}>

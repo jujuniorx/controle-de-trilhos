@@ -53,7 +53,132 @@ export const GRAVIDADES = [
   { id: 'AVISO', nome: 'Só aviso', curto: 'Aviso' },
 ] as const;
 export type Gravidade = (typeof GRAVIDADES)[number]['id'];
-export type StatusDefeito = 'ABERTO' | 'ASSUMIDO' | 'CONCLUIDO';
+export type StatusDefeito = 'ABERTO' | 'ASSUMIDO' | 'AGUARDANDO_PECA' | 'CONCLUIDO';
+
+// ---------- Registro do serviço (conclusão) ----------
+
+/** Como ficou depois do serviço. Só "Resolvido" fecha o defeito. */
+export const RESULTADOS = [
+  { id: 'RESOLVIDO', nome: 'Resolvido', sub: 'Fecha o defeito' },
+  { id: 'PARCIAL', nome: 'Resolvido em parte', sub: 'Continua aberto com o que falta' },
+  { id: 'AGUARDANDO_PECA', nome: 'Aguardando peça', sub: 'Parado esperando material' },
+] as const;
+export type ResultadoServico = (typeof RESULTADOS)[number]['id'];
+
+export const CAUSAS = [
+  { id: 'DESGASTE', nome: 'Desgaste' },
+  { id: 'QUEBRA', nome: 'Quebra' },
+  { id: 'VAZAMENTO', nome: 'Vazamento' },
+  { id: 'VANDALISMO', nome: 'Vandalismo' },
+  { id: 'OPERACAO', nome: 'Operação' },
+  { id: 'FALTA_PREVENTIVA', nome: 'Falta de preventiva' },
+  { id: 'NAO_SEI', nome: 'Não sei' },
+] as const;
+export type Causa = (typeof CAUSAS)[number]['id'];
+export const nomeDaCausa = (id: string | null | undefined) => (id ? (CAUSAS.find((c) => c.id === id)?.nome ?? id) : null);
+
+export const UNIDADES = ['un', 'm', 'L', 'kg', 'par', 'jogo'] as const;
+
+export const ORIGENS_PECA = [
+  { id: 'ESTOQUE', nome: 'Estoque da usina' },
+  { id: 'COMPRADA', nome: 'Comprada' },
+  { id: 'REAPROVEITADA', nome: 'Reaproveitada' },
+] as const;
+export type OrigemPeca = (typeof ORIGENS_PECA)[number]['id'];
+export const nomeDaOrigem = (id: string) => ORIGENS_PECA.find((o) => o.id === id)?.nome ?? id;
+
+/** Peças que aparecem nos grupos: base das sugestões, somada às que a manutenção já lançou. */
+export const PECAS_COMUNS = [
+  'Filtro de diesel',
+  'Filtro de óleo',
+  'Filtro de ar',
+  'Filtro hidráulico',
+  'Óleo hidráulico',
+  'Óleo de motor',
+  'Mangueira hidráulica',
+  'Retentor',
+  'Pino da garra',
+  'Castanha',
+  'Parafuso',
+  'Bateria',
+  'Farol de LED',
+  'Câmera de ré',
+  'Corrente de trava',
+  'Kit de reparo da junta rotativa',
+] as const;
+
+/** Botões prontos de "o que foi feito", conforme a parte (na Lobster, conforme o item). */
+const SERVICOS_POR_PARTE: Record<string, string[]> = {
+  GERADOR: ['Troca de bateria', 'Troca de filtros', 'Troca de óleo', 'Reparo elétrico', 'Regulagem'],
+  HIDRAULICA: ['Troca de mangueira', 'Reaperto das conexões', 'Troca de retentor', 'Completou o óleo'],
+  MOTOR: ['Troca de filtros', 'Troca de óleo', 'Regulagem', 'Reaperto'],
+  VAGOES: ['Solda', 'Troca de castanha', 'Reaperto', 'Lubrificação', 'Desempeno'],
+  RODEIROS: ['Troca de sapata', 'Reaperto', 'Ajuste do freio'],
+  ELETRICA: ['Reparo da fiação', 'Troca de lâmpada', 'Fixação do painel'],
+  'LOBSTER:GARRA': ['Troca do pino', 'Solda na garra', 'Troca de mangueira'],
+  'LOBSTER:MOTOR': ['Troca de filtros', 'Troca de óleo', 'Regulagem', 'Reaperto'],
+  'LOBSTER:HIDRAULICA': ['Troca de mangueira', 'Reaperto das conexões', 'Troca de retentor', 'Completou o óleo'],
+  'LOBSTER:ELETRICA': ['Troca de farol', 'Troca da câmera', 'Reparo da fiação', 'Troca de bateria'],
+  'LOBSTER:TRAVAMENTO': ['Troca da corrente', 'Ajuste da trava'],
+  'LOBSTER:MOVIMENTO': ['Lubrificação', 'Ajuste dos rodeiros', 'Reaperto'],
+  'LOBSTER:CABINE': ['Limpeza', 'Troca de fechadura', 'Ajuste do banco'],
+};
+const SERVICOS_GERAIS = ['Reaperto', 'Solda', 'Limpeza', 'Teste ok'];
+export function servicosRapidos(parte: string, item?: string | null): string[] {
+  return SERVICOS_POR_PARTE[item && parte === 'LOBSTER' ? `LOBSTER:${item}` : parte] ?? SERVICOS_GERAIS;
+}
+
+export interface PecaUsada {
+  nome: string;
+  quantidade: number;
+  unidade: string;
+  origem: string;
+}
+
+/** "2" ou "1,5". */
+export function formatarQuantidade(q: number): string {
+  return Number.isInteger(q) ? String(q) : String(Math.round(q * 100) / 100).replace('.', ',');
+}
+
+/** "Filtro de diesel (2 un), Retentor (1 un)": resumo que vai no defeito. */
+export function resumoPecas(pecas: readonly Pick<PecaUsada, 'nome' | 'quantidade' | 'unidade'>[]): string | null {
+  if (!pecas.length) return null;
+  return pecas.map((p) => `${p.nome} (${formatarQuantidade(p.quantidade)} ${p.unidade})`).join(', ');
+}
+
+/** Junta nomes sem repetir (ignora maiúsculas e espaços). */
+export function juntarPessoas(...listas: readonly (readonly string[])[]): string[] {
+  const vistos = new Set<string>();
+  const saida: string[] = [];
+  for (const l of listas)
+    for (const bruto of l) {
+      const n = bruto.trim().replace(/\s+/g, ' ');
+      const k = n.toLocaleLowerCase('pt-BR');
+      if (n && !vistos.has(k)) {
+        vistos.add(k);
+        saida.push(n);
+      }
+    }
+  return saida;
+}
+
+/** Minutos entre duas horas "HH:MM" no mesmo dia (ou virando a meia-noite). null se faltar alguma. */
+export function minutosEntre(inicio: string | null | undefined, fim: string | null | undefined): number | null {
+  const lida = (h: string | null | undefined) => {
+    const m = h ? /^(\d{1,2}):(\d{2})$/.exec(h) : null;
+    if (!m) return null;
+    const hh = Number(m[1]), mm = Number(m[2]);
+    return hh < 24 && mm < 60 ? hh * 60 + mm : null;
+  };
+  const a = lida(inicio), b = lida(fim);
+  if (a === null || b === null) return null;
+  return b >= a ? b - a : b + 24 * 60 - a;
+}
+
+/** Status do defeito depois do registro do serviço. */
+export function statusDepoisDoServico(r: ResultadoServico): 'CONCLUIDO' | 'ASSUMIDO' | 'AGUARDANDO_PECA' {
+  return r === 'RESOLVIDO' ? 'CONCLUIDO' : r === 'AGUARDANDO_PECA' ? 'AGUARDANDO_PECA' : 'ASSUMIDO';
+}
 
 export function rotuloGravidade(g: Gravidade, curto = false): string {
   const item = GRAVIDADES.find((x) => x.id === g);

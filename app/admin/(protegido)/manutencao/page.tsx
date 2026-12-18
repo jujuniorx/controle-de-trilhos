@@ -142,6 +142,7 @@ function TabelaDefeitos({ lista, vazio }: { lista: Defeito[]; vazio: string }) {
                   <td data-label="Situação" className="p-3">
                     {d.status === 'ABERTO' && 'Na fila'}
                     {d.status === 'ASSUMIDO' && `Em atendimento${d.assumidoPorNome ? ` (${d.assumidoPorNome})` : ''}`}
+                    {d.status === 'AGUARDANDO_PECA' && `Aguardando peça${d.assumidoPorNome ? ` (${d.assumidoPorNome})` : ''}`}
                     {d.status === 'CONCLUIDO' && `Concluído${d.feitoPor ? ` por ${d.feitoPor}` : ''}, ${quandoFoi(d.concluidoEm)}`}
                   </td>
                 </tr>

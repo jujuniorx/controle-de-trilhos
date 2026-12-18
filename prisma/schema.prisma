@@ -1037,6 +1037,7 @@ enum GravidadeDefeito {
 enum StatusDefeito {
   ABERTO
   ASSUMIDO
+  AGUARDANDO_PECA
   CONCLUIDO
 }
 
@@ -1065,7 +1066,10 @@ model ManutDefeito {
   concluidoEm      DateTime?
   /// Veio do histórico dos grupos de WhatsApp: não entra na fila, só no histórico e nos problemas que mais aparecem.
   historico        Boolean          @default(false)
+  /// Causa apontada no último registro de serviço (CAUSAS).
+  causa            String?
   fotos            ManutFoto[]
+  servicos         ManutServico[]
 
   @@index([trilheiro, status])
   @@index([lancadoEm])
@@ -1080,8 +1084,47 @@ model ManutFoto {
   mime      String
   dados     String
   criadoEm  DateTime     @default(now())
+  /// Foto do depois: ligada ao registro de serviço. Sem ela, é a foto do relato.
+  servicoId String?
+  servico   ManutServico? @relation(fields: [servicoId], references: [id], onDelete: Cascade)
 
   @@index([defeitoId])
+}
+
+// Cada vez que a manutenção registra um serviço no defeito (resolvido, em parte ou aguardando peça).
+model ManutServico {
+  id             String       @id @default(cuid())
+  defeitoId      String
+  defeito        ManutDefeito @relation(fields: [defeitoId], references: [id], onDelete: Cascade)
+  resultado      String
+  servico        String
+  causa          String?
+  minutos        Int?
+  inicio         String?
+  fim            String?
+  pessoas        String[]
+  lancadoPorId   String?
+  lancadoPorNome String
+  feitoEm        DateTime     @default(now())
+  pecas          ManutPeca[]
+  fotos          ManutFoto[]
+
+  @@index([defeitoId])
+}
+
+// Peça usada num serviço. Só registro: não dá baixa no Estoque.
+model ManutPeca {
+  id         String       @id @default(cuid())
+  servicoId  String
+  servico    ManutServico @relation(fields: [servicoId], references: [id], onDelete: Cascade)
+  defeitoId  String
+  nome       String
+  quantidade Float
+  unidade    String
+  origem     String
+
+  @@index([defeitoId])
+  @@index([nome])
 }
 
 // Preventiva por dias (sem horímetro). intervaloDias nulo = a cada passagem do trilheiro pela usina.
