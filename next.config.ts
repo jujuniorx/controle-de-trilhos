@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   // Redeploy attempt
   agentRules: false,
+  // Relato da manutenção leva foto e áudio juntos (já reduzidos no celular): passa de 1 MB.
+  experimental: { serverActions: { bodySizeLimit: '3mb' } },
   // Os pedaços do Mapa da Rumo são lidos do disco pela rota /mapa-rumo (só com login): vão junto no deploy.
   outputFileTracingIncludes: {
     '/mapa-rumo/[nivel]/[pedaco]': ['./dados/mapa-rumo/**/*'],
@@ -32,7 +34,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), usb=(), payment=(), interest-cohort=()",
+            value: "camera=(), microphone=(self), geolocation=(), usb=(), payment=(), interest-cohort=()",
           },
           {
             key: "Cross-Origin-Opener-Policy",

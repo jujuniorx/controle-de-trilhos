@@ -15,6 +15,7 @@ import {
   desativarPlano,
   registrarPreventiva,
 } from '@/lib/services/manutencaoTrilheiro';
+import { criarReserva, enviarChecklist, mexerNaReserva } from '@/lib/services/manutencaoExtras';
 import { CAUSAS, ITENS_LOBSTER, ORIGENS_PECA, PARTES_TRILHEIRO, RESULTADOS, TRILHEIROS_MANUT, UNIDADES, lerMinutos, minutosEntre } from '@/lib/domain/manutencaoTrilheiro';
 import { hojeSP } from '@/lib/services/relatorioSetor';
 
@@ -48,33 +49,57 @@ const fotoSchema = z
   .max(FOTO_MAX, 'A foto ficou grande demais. Tente de novo.')
   .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, 'Foto inválida.');
 
-const defeitoSchema = z.object({
-  trilheiro: z.enum(TRILHEIROS_MANUT, 'Escolha o trilheiro.'),
-  parte: z.enum(PARTES_TRILHEIRO.map((p) => p.id) as [string, ...string[]], 'Escolha onde está o problema.'),
-  item: z.union([z.literal(''), z.enum(ITENS_LOBSTER.map((i) => i.id) as [string, ...string[]])]).optional(),
-  gravidade: z.enum(['PAROU', 'RESTRICAO', 'AVISO'], 'Diga como está o trilheiro.'),
-  descricao: z.string().trim().min(3, 'Escreva o que aconteceu.').max(1000, 'Texto muito longo.'),
-  foto: z.union([z.literal(''), fotoSchema]).optional(),
-}).refine((d) => d.parte !== 'LOBSTER' || !!d.item, { message: 'Escolha o que deu na Lobster.' });
+// Áudio gravado no celular (webm/opus ou mp4/aac), até ~90 s: base64 de no máximo ~1,2 MB.
+const AUDIO_MAX = 1_300_000;
+const audioSchema = z
+  .string()
+  .max(AUDIO_MAX, 'O áudio ficou grande demais. Grave um mais curto.')
+  .regex(/^data:audio\/(webm|mp4|ogg|mpeg|aac)(;[a-z0-9=.,-]+)*;base64,[A-Za-z0-9+/=]+$/i, 'Áudio inválido.');
 
-export async function relatarDefeitoAction(_prev: ResultadoManut | null, formData: FormData): Promise<ResultadoManut> {
+const relatoSchema = z
+  .object({
+    clienteId: z.string().regex(/^[A-Za-z0-9-]{8,40}$/, 'Relato inválido.'),
+    trilheiro: z.enum(TRILHEIROS_MANUT, 'Escolha o trilheiro.'),
+    parte: z.enum(PARTES_TRILHEIRO.map((p) => p.id) as [string, ...string[]], 'Escolha onde está o problema.'),
+    item: z.union([z.literal(''), z.enum(ITENS_LOBSTER.map((i) => i.id) as [string, ...string[]])]),
+    gravidade: z.enum(['PAROU', 'RESTRICAO', 'AVISO'], 'Diga como está o trilheiro.'),
+    descricao: z.string().trim().max(1000, 'Texto muito longo.'),
+    foto: z.union([z.literal(''), fotoSchema]),
+    audio: z.union([z.literal(''), audioSchema]),
+    segundos: z.number().int().min(0).max(120),
+  })
+  .refine((d) => d.parte !== 'LOBSTER' || !!d.item, { message: 'Escolha o que deu na Lobster.' })
+  .refine((d) => d.descricao.length >= 3 || !!d.audio, { message: 'Escreva o que aconteceu ou grave um áudio.' });
+
+export type DadosRelato = z.input<typeof relatoSchema>;
+export type ResultadoRelato = { ok: true; id: string } | { ok: false; erro: string };
+
+/**
+ * Envia um relato. É chamado pela tela na hora, ou depois, pelo celular, quando o relato ficou guardado
+ * sem sinal. O clienteId impede que o mesmo relato vire dois.
+ */
+export async function enviarRelatoAction(dados: DadosRelato): Promise<ResultadoRelato> {
   const ator = await requireManutencao();
-  const lido = defeitoSchema.safeParse({
-    trilheiro: formData.get('trilheiro'),
-    parte: formData.get('parte'),
-    item: formData.get('item') ?? '',
-    gravidade: formData.get('gravidade'),
-    descricao: formData.get('descricao'),
-    foto: formData.get('foto') ?? '',
-  });
+  const lido = relatoSchema.safeParse(dados);
   if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o que foi preenchido.' };
-  const { foto, item, ...d } = lido.data;
+  const d = lido.data;
+  const corpo = (dataUrl: string) => dataUrl.slice(dataUrl.indexOf(',') + 1);
+  const mimeAudio = d.audio ? d.audio.slice(5, d.audio.indexOf(';')) : '';
   const id = await criarDefeito(
-    { ...d, item: item || null, foto: foto ? { mime: 'image/jpeg', dados: foto.slice(foto.indexOf(',') + 1) } : null },
+    {
+      trilheiro: d.trilheiro,
+      parte: d.parte,
+      item: d.item || null,
+      gravidade: d.gravidade,
+      descricao: d.descricao.length >= 3 ? d.descricao : 'Relato em áudio.',
+      foto: d.foto ? { mime: 'image/jpeg', dados: corpo(d.foto) } : null,
+      audio: d.audio ? { mime: mimeAudio, dados: corpo(d.audio), segundos: Math.max(1, d.segundos) } : null,
+      clienteId: d.clienteId,
+    },
     ator,
   );
   atualizar();
-  redirect(`/manutencao/defeito/${id}?novo=1`);
+  return { ok: true, id };
 }
 
 const idSchema = z.string().min(1).max(40);
@@ -241,4 +266,89 @@ export async function registrarPreventivaAction(_prev: ResultadoManut | null, fo
   if (!r.ok) return { ok: false, erro: r.erro };
   atualizar();
   return { ok: true, mensagem: 'Preventiva registrada.', quando: Date.now() };
+}
+
+// ---------- Peças reserva ----------
+
+const qtdSchema = z.coerce.number('Use só números.').min(0, 'Não pode ser negativo.').max(100000, 'Número alto demais.');
+const reservaSchema = z.object({
+  nome: z.string().trim().min(2, 'Escreva o nome da peça.').max(80, 'Nome muito longo.'),
+  unidade: z.enum(UNIDADES, 'Escolha a unidade.'),
+  minimo: qtdSchema,
+  saldo: qtdSchema,
+});
+
+const numero = (v: FormDataEntryValue | null) => String(v ?? '').trim().replace(',', '.');
+
+export async function criarReservaAction(_prev: ResultadoManut | null, formData: FormData): Promise<ResultadoManut> {
+  const ator = await requireManutencao();
+  if (!podeAtender(ator.role)) return { ok: false, erro: 'Só a manutenção cuida das peças reserva.' };
+  const lido = reservaSchema.safeParse({ nome: String(formData.get('nome') ?? ''), unidade: String(formData.get('unidade') ?? ''), minimo: numero(formData.get('minimo')), saldo: numero(formData.get('saldo')) });
+  if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o que foi preenchido.' };
+  const r = await criarReserva(lido.data, ator);
+  if (!r.ok) return { ok: false, erro: r.erro };
+  revalidatePath('/manutencao/reservas');
+  revalidatePath('/manutencao');
+  return { ok: true, mensagem: `${lido.data.nome} entrou na lista.`, quando: Date.now() };
+}
+
+const mexerSchema = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('ENTRADA'), id: idSchema, valor: qtdSchema.refine((n) => n > 0, 'A entrada precisa ser maior que zero.') }),
+  z.object({ tipo: z.literal('AJUSTE'), id: idSchema, valor: qtdSchema }),
+  z.object({ tipo: z.literal('MINIMO'), id: idSchema, valor: qtdSchema }),
+  z.object({ tipo: z.literal('TIRAR'), id: idSchema, valor: z.any() }),
+]);
+
+export async function mexerReservaAction(_prev: ResultadoManut | null, formData: FormData): Promise<ResultadoManut> {
+  const ator = await requireManutencao();
+  if (!podeAtender(ator.role)) return { ok: false, erro: 'Só a manutenção cuida das peças reserva.' };
+  const lido = mexerSchema.safeParse({ tipo: String(formData.get('tipo') ?? ''), id: String(formData.get('id') ?? ''), valor: numero(formData.get('valor')) });
+  if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o número.' };
+  const d = lido.data;
+  const r = await mexerNaReserva(
+    d.id,
+    d.tipo === 'ENTRADA' ? { tipo: 'ENTRADA', quantidade: d.valor } : d.tipo === 'AJUSTE' ? { tipo: 'AJUSTE', saldo: d.valor } : d.tipo === 'MINIMO' ? { tipo: 'MINIMO', minimo: d.valor } : { tipo: 'TIRAR' },
+    ator,
+  );
+  if (!r.ok) return { ok: false, erro: r.erro };
+  revalidatePath('/manutencao/reservas');
+  revalidatePath('/manutencao');
+  return { ok: true, mensagem: d.tipo === 'TIRAR' ? 'Peça tirada da lista.' : 'Salvo.', quando: Date.now() };
+}
+
+// ---------- Checklist da descarga ----------
+
+const curto = (max: number) => z.string().trim().max(max, 'Texto muito longo.');
+const checklistSchema = z.object({
+  clienteId: z.string().regex(/^[A-Za-z0-9-]{8,40}$/, 'Checklist inválido.'),
+  trilheiro: z.enum(TRILHEIROS_MANUT, 'Escolha o trilheiro.'),
+  camada: curto(40),
+  operadorLobster: curto(60),
+  operadorRumo: curto(60),
+  observacoes: curto(1500),
+  respostas: z
+    .array(z.object({ perguntaId: z.string().min(1).max(40), valor: curto(300), detalhe: curto(500), avisar: z.boolean() }))
+    .max(60, 'Respostas demais.'),
+});
+export type DadosChecklist = z.input<typeof checklistSchema>;
+
+export async function enviarChecklistAction(dados: DadosChecklist): Promise<{ ok: true; id: string; defeitos: number } | { ok: false; erro: string }> {
+  const ator = await requireManutencao();
+  const lido = checklistSchema.safeParse(dados);
+  if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o que foi preenchido.' };
+  const d = lido.data;
+  const r = await enviarChecklist(
+    {
+      clienteId: d.clienteId,
+      trilheiro: d.trilheiro,
+      camada: d.camada || null,
+      operadorLobster: d.operadorLobster || null,
+      operadorRumo: d.operadorRumo || null,
+      observacoes: d.observacoes || null,
+      respostas: d.respostas.map((x) => ({ perguntaId: x.perguntaId, valor: x.valor, detalhe: x.detalhe || null, avisar: x.avisar })),
+    },
+    ator,
+  );
+  if (r.ok) atualizar();
+  return r;
 }

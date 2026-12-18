@@ -6,6 +6,7 @@ import { listarAguardandoChegada } from '@/lib/services/remetido';
 import { FABRICANTE_REEMPREGO, SOLDAS_POR_TLS, buscarDia, horasDoDia, paradasDaLinha, paradasEmAndamento } from '@/lib/services/producao';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { defeitosAtuais, preventivas, situacaoDosTrilheiros } from '@/lib/services/manutencaoTrilheiro';
+import { tempoParadoDoMes } from '@/lib/services/manutencaoExtras';
 import { ehLobster, nomeDoDefeito, nomeDoItemLobster, rotuloGravidade, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
 import { periodoDoDia, saudacaoRotativa } from '@/lib/saudacao';
 import { FundoTrilhos } from '@/components/ui/FundoTrilhos';
@@ -73,8 +74,8 @@ export default async function AdminInicioPage() {
   const manutencao = await (async () => {
     try {
       const situacoes = await situacaoDosTrilheiros();
-      const [defeitos, prevs] = await Promise.all([defeitosAtuais(), preventivas(situacoes)]);
-      return { situacoes, defeitos, prevs };
+      const [defeitos, prevs, parado] = await Promise.all([defeitosAtuais(), preventivas(situacoes), tempoParadoDoMes()]);
+      return { situacoes, defeitos, prevs, parado };
     } catch {
       return null;
     }
@@ -170,6 +171,10 @@ export default async function AdminInicioPage() {
                     ? `Lobster: ${lobster.length} ${lobster.length === 1 ? 'aberto' : 'abertos'}${lobster[0]?.item ? ` · ${nomeDoItemLobster(lobster[0].item)}` : ''}`
                     : 'Lobster sem problema aberto',
                 },
+                ...(() => {
+                  const p = manutencao.parado.trilheiros.find((x) => x.trilheiro === s.trilheiro);
+                  return p && p.ms > 0 ? [{ texto: `Parado em ${manutencao.parado.mes}: ${p.texto}`, destaque: p.aindaParado }] : [];
+                })(),
                 ...(pendentes ? [{ texto: `${pendentes} ${pendentes === 1 ? 'preventiva pendente' : 'preventivas pendentes'}` }] : []),
               ];
               return (

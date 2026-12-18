@@ -7,6 +7,8 @@
 const CACHE_NAME = 'trilhos-app-shell-v5';
 // Telas do Pátio (HTML) guardadas para uso sem internet. NUNCA inclui /admin.
 const PATIO_CACHE = 'trilhos-patio-v1';
+// Tela de relatar da Manutenção, guardada para abrir sem sinal no pátio. Só formulários (sem painel).
+const MANUT_CACHE = 'trilhos-manut-v1';
 const APP_SHELL = [
   '/',
   '/patio/acesso',
@@ -30,7 +32,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME && cacheName !== PATIO_CACHE) {
+          if (cacheName !== CACHE_NAME && cacheName !== PATIO_CACHE && cacheName !== MANUT_CACHE) {
             return caches.delete(cacheName);
           }
         })
@@ -201,6 +203,84 @@ async function aquecerPatio(urls) {
 self.addEventListener('message', (event) => {
   if (!event.data || event.data.tipo !== 'aquecer-patio' || !Array.isArray(event.data.urls)) return;
   event.waitUntil(aquecerPatio(event.data.urls));
+});
+
+// ── Manutenção sem sinal ─────────────────────────────────────────────────────
+// Só a tela de relatar fica guardada. Sem sinal, qualquer tela da Manutenção abre o relatar guardado:
+// o relato fica no celular e é enviado quando o sinal volta.
+const TELAS_MANUT_GUARDADAS = ['/manutencao/relatar'];
+
+function ehNavegacaoManut(request, url) {
+  return (
+    request.mode === 'navigate' &&
+    url.origin === self.location.origin &&
+    (url.pathname === '/manutencao' || url.pathname.startsWith('/manutencao/')) &&
+    url.pathname !== '/manutencao/login'
+  );
+}
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (!ehNavegacaoManut(event.request, url)) return;
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(MANUT_CACHE);
+      const guardavel = TELAS_MANUT_GUARDADAS.includes(url.pathname);
+      try {
+        const resposta = await comLimite(fetch(event.request), 8000);
+        if (guardavel && resposta && resposta.status === 200 && resposta.type === 'basic' && !resposta.redirected) {
+          cache.put(url.pathname, resposta.clone());
+        }
+        return resposta;
+      } catch {
+        return (await cache.match(url.pathname)) || (await cache.match('/manutencao/relatar')) || (await caches.match('/offline.html')) || Response.error();
+      }
+    })(),
+  );
+});
+
+async function aquecerManut(urls) {
+  const telas = await caches.open(MANUT_CACHE);
+  const estaticos = await caches.open(CACHE_NAME);
+  for (const bruta of urls) {
+    try {
+      const url = new URL(bruta, self.location.origin);
+      if (url.origin !== self.location.origin || !TELAS_MANUT_GUARDADAS.includes(url.pathname)) continue;
+      const resposta = await fetch(url.pathname, { credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'text/html' } });
+      if (resposta.status !== 200 || resposta.type !== 'basic') continue;
+      const html = await resposta.clone().text();
+      await telas.put(url.pathname, resposta);
+      const ativos = new Set();
+      for (const achado of html.match(PADRAO_ATIVOS) || []) {
+        const caminho = achado.startsWith('/_next/') ? achado : '/_next/' + achado.replace(/^\//, '');
+        ativos.add(caminho);
+        ativos.add(caminho.replace(/\[/g, '%5B').replace(/\]/g, '%5D'));
+      }
+      for (const ativo of ativos) {
+        try {
+          if (await estaticos.match(ativo)) continue;
+          const r = await fetch(ativo);
+          if (r.ok) await estaticos.put(ativo, r);
+        } catch {
+          // Um arquivo que não baixou não impede o resto.
+        }
+      }
+    } catch {
+      // Sem rede agora: tenta de novo na próxima abertura.
+    }
+  }
+}
+
+self.addEventListener('message', (event) => {
+  if (!event.data || event.data.tipo !== 'aquecer-manutencao' || !Array.isArray(event.data.urls)) return;
+  event.waitUntil(aquecerManut(event.data.urls));
+});
+
+// Ao sair da conta, a tela guardada sai do celular.
+self.addEventListener('message', (event) => {
+  if (!event.data || event.data.tipo !== 'limpar-manutencao') return;
+  event.waitUntil(caches.delete(MANUT_CACHE));
 });
 
 // ── Avisos (push) ────────────────────────────────────────────────────────────

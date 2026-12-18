@@ -3,7 +3,8 @@ import { AtualizarAuto } from '@/components/AtualizarAuto';
 import { AtivarAvisos } from '@/components/patio/AtivarAvisos';
 import { AnelPrazo } from '@/components/manutencao/Anel';
 import { quandoFoi } from '@/components/manutencao/formato';
-import { IconeMais } from '@/components/icones/Icones';
+import { IconeChecklist, IconeMais, IconeRelogio, IconeReserva } from '@/components/icones/Icones';
+import { reservasAbaixoDoMinimo, tempoParadoDoMes } from '@/lib/services/manutencaoExtras';
 import { requireManutencao, podeAtender } from '@/lib/services/requireManutencao';
 import { chavePublicaPush } from '@/lib/services/push';
 import { defeitosAtuais, filaOrdenada, preventivas, situacaoDosTrilheiros, type Defeito, type SituacaoTrilheiro } from '@/lib/services/manutencaoTrilheiro';
@@ -74,6 +75,13 @@ export default async function InicioManutencao() {
             );
           })}
         </div>
+        <Link href="/manutencao/checklist" className="mt-atalho">
+          <IconeChecklist size={22} />
+          <span>
+            <b>Checklist da descarga</b>
+            <span>Depois de cada camada, preencha aqui</span>
+          </span>
+        </Link>
         <div className="mt-avisos-celular">
           <AtivarAvisos
             chavePublica={chave}
@@ -98,6 +106,7 @@ export default async function InicioManutencao() {
     );
   }
 
+  const [parado, abaixoMinimo] = await Promise.all([tempoParadoDoMes(), reservasAbaixoDoMinimo()]);
   const filaToda = filaOrdenada(defeitos, situacoes);
   const fila = filaToda.filter((d) => !ehLobster(d)).slice(0, 14);
   const filaLobster = filaToda.filter(ehLobster).slice(0, 14);
@@ -120,6 +129,41 @@ export default async function InicioManutencao() {
           <span className="mt-chip">{naFilaLobster === 0 ? 'Lobster sem fila' : `Lobster: ${naFilaLobster} na fila`}</span>
         </div>
       </div>
+
+      <nav className="mt-atalhos" aria-label="Atalhos da manutenção">
+        <Link href="/manutencao/reservas" className={`mt-atalho ${abaixoMinimo ? 'mt-atalho--alerta' : ''}`}>
+          <IconeReserva size={22} />
+          <span>
+            <b>Peças reserva</b>
+            <span>{abaixoMinimo ? `${abaixoMinimo} ${abaixoMinimo === 1 ? 'peça' : 'peças'} para repor` : 'Tudo em dia'}</span>
+          </span>
+        </Link>
+        <Link href="/manutencao/checklist" className="mt-atalho">
+          <IconeChecklist size={22} />
+          <span>
+            <b>Checklist da descarga</b>
+            <span>Preencher no celular</span>
+          </span>
+        </Link>
+      </nav>
+
+      <section className="mt-painel" aria-labelledby="parado">
+        <div className="mt-cabeca">
+          <h2 id="parado" className="mt-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <IconeRelogio size={20} /> Tempo parado em {parado.mes}
+          </h2>
+          <span className="mt-meta">Horas corridas, de quando relataram &ldquo;Parou&rdquo; até resolver</span>
+        </div>
+        <div className="mt-parado">
+          {parado.trilheiros.map((t) => (
+            <div key={t.trilheiro} className={`mt-parado-item ${t.aindaParado ? 'mt-parado-item--agora' : ''}`}>
+              <span className="mt-codigo" style={{ fontSize: 24 }}>{t.trilheiro}</span>
+              <b>{t.texto}</b>
+              <span className="mt-meta">{t.aindaParado ? 'Parado agora' : t.principal ? `Mais tempo: ${t.principal}` : 'Não parou no mês'}</span>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <div className="mt-grade-trilheiros">
         {situacoes.map((s) => (

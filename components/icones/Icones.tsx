@@ -428,3 +428,45 @@ export function IconeRelogio(props: Props) {
     </Base>
   );
 }
+
+/** Microfone, para gravar áudio no relato. */
+export function IconeMicrofone(props: Props) {
+  return (
+    <Base {...props}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
+    </Base>
+  );
+}
+
+/** Parar (quadrado), para encerrar a gravação. */
+export function IconeParar(props: Props) {
+  return (
+    <Base {...props}>
+      <rect x="6" y="6" width="12" height="12" rx="2" />
+    </Base>
+  );
+}
+
+/** Prancheta com marca, para o checklist. */
+export function IconeChecklist(props: Props) {
+  return (
+    <Base {...props}>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4h6v3H9zM9 12l2 2 4-4M9 17h6" />
+    </Base>
+  );
+}
+
+/** Prateleira com caixas, para as peças reserva. */
+export function IconeReserva(props: Props) {
+  return (
+    <Base {...props}>
+      <path d="M3 20h18M3 12h18" />
+      <rect x="5" y="5" width="6" height="7" rx="1" />
+      <rect x="13" y="7" width="5" height="5" rx="1" />
+      <rect x="6" y="14" width="5" height="6" rx="1" />
+      <rect x="13" y="15" width="6" height="5" rx="1" />
+    </Base>
+  );
+}

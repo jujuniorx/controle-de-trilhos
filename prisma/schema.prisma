@@ -1068,8 +1068,11 @@ model ManutDefeito {
   historico        Boolean          @default(false)
   /// Causa apontada no último registro de serviço (CAUSAS).
   causa            String?
+  /// Gerado no celular: o mesmo relato enviado de novo (depois de ficar sem sinal) não vira dois.
+  clienteId        String?          @unique
   fotos            ManutFoto[]
   servicos         ManutServico[]
+  audios           ManutAudio[]
 
   @@index([trilheiro, status])
   @@index([lancadoEm])
@@ -1156,4 +1159,83 @@ model ManutPreventivaFeita {
 
   @@index([planoId, data])
   @@index([trilheiro, data])
+}
+
+// Áudio gravado no celular junto do relato (no lugar de digitar).
+model ManutAudio {
+  id        String       @id @default(cuid())
+  defeitoId String
+  defeito   ManutDefeito @relation(fields: [defeitoId], references: [id], onDelete: Cascade)
+  mime      String
+  dados     String
+  segundos  Int
+  criadoEm  DateTime     @default(now())
+
+  @@index([defeitoId])
+}
+
+// Peças que a manutenção quer ter de reserva na usina: mínimo e quanto tem.
+model ManutReserva {
+  id                String            @id @default(cuid())
+  nome              String
+  unidade           String
+  minimo            Float
+  saldo             Float
+  ativo             Boolean           @default(true)
+  atualizadoEm      DateTime          @default(now())
+  atualizadoPorNome String?
+  movs              ManutReservaMov[]
+
+  @@index([ativo])
+}
+
+// Entrada, uso num serviço ou ajuste do saldo de uma peça reserva.
+model ManutReservaMov {
+  id        String       @id @default(cuid())
+  reservaId String
+  reserva   ManutReserva @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  delta     Float
+  motivo    String
+  defeitoId String?
+  porNome   String
+  em        DateTime     @default(now())
+
+  @@index([reservaId, em])
+}
+
+// Perguntas do checklist da descarga: o Administrativo edita (texto, ordem, tipo, se avisa a manutenção).
+model ChecklistPergunta {
+  id              String   @id @default(cuid())
+  ordem           Int
+  texto           String
+  grupo           String
+  tipo            String
+  dica            String?
+  avisaManutencao Boolean  @default(true)
+  parte           String?
+  item            String?
+  obrigatoria     Boolean  @default(true)
+  ativa           Boolean  @default(true)
+  criadoEm        DateTime @default(now())
+
+  @@index([ativa, ordem])
+}
+
+// Checklist enviado pela equipe do trilheiro. As respostas ficam como foram dadas (com o texto da pergunta da época).
+model ChecklistEnvio {
+  id              String       @id @default(cuid())
+  trilheiro       TrilheiroCod
+  camada          String?
+  operadorLobster String?
+  operadorRumo    String?
+  observacoes     String?
+  respostas       Json
+  problemas       Int
+  enviadoPorId    String?
+  enviadoPorNome  String
+  enviadoEm       DateTime     @default(now())
+  clienteId       String?      @unique
+
+  @@index([trilheiro, enviadoEm])
+  @@index([enviadoEm])
 }

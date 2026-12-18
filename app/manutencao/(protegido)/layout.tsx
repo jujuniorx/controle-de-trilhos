@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireManutencao } from '@/lib/services/requireManutencao';
-import { sairManutencaoAction } from './actions';
+import { SairManutencao } from '@/components/manutencao/SairManutencao';
+import { EnviarGuardados } from '@/components/manutencao/EnviarGuardados';
 import '../manutencao.css';
 
 export const metadata: Metadata = { title: 'Manutenção · Controle de Trilhos' };
@@ -37,11 +38,10 @@ export default async function ManutencaoLayout({ children }: { children: React.R
           <span className="mt-avatar" title={nome} aria-label={`Conectado como ${nome}`}>
             {iniciais(nome)}
           </span>
-          <form action={sairManutencaoAction} className="mt-sair">
-            <button type="submit">Sair</button>
-          </form>
+          <SairManutencao />
         </div>
       </header>
+      <EnviarGuardados />
       {children}
     </div>
   );

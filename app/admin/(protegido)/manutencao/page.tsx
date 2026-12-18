@@ -3,6 +3,7 @@ import { AtualizarAuto } from '@/components/AtualizarAuto';
 import { quandoFoi } from '@/components/manutencao/formato';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { defeitosAtuais, filaOrdenada, preventivas, situacaoDosTrilheiros, type Defeito } from '@/lib/services/manutencaoTrilheiro';
+import { tempoParadoDoMes } from '@/lib/services/manutencaoExtras';
 import { ehLobster, nomeDoDefeito, rotuloGravidade, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,7 @@ const COR_PRAZO = { OK: 'text-ok', PERTO: 'text-warn', ESTOUROU: 'text-bad' } as
 export default async function ManutencaoAdminPage() {
   await requireAdmin();
   const situacoes = await situacaoDosTrilheiros();
-  const [defeitos, prevs] = await Promise.all([defeitosAtuais({ diasConcluidos: 3 }), preventivas(situacoes)]);
+  const [defeitos, prevs, parado] = await Promise.all([defeitosAtuais({ diasConcluidos: 3 }), preventivas(situacoes), tempoParadoDoMes()]);
   const filaToda = filaOrdenada(defeitos, situacoes);
   const fila = filaToda.filter((d) => !ehLobster(d));
   const filaLobster = filaToda.filter(ehLobster);
@@ -24,6 +25,11 @@ export default async function ManutencaoAdminPage() {
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6">
       <AtualizarAuto segundos={30} />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link href="/admin/manutencao/checklists" className="btn h-11">
+          Checklists da descarga
+        </Link>
+      </div>
       <div>
         <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Manutenção dos trilheiros</h1>
         <p className="text-sm text-ink-muted">
@@ -42,6 +48,7 @@ export default async function ManutencaoAdminPage() {
               <th className="p-3 text-left">Defeitos abertos</th>
               <th className="p-3 text-left">Lobster</th>
               <th className="p-3 text-left">Preventivas pendentes</th>
+              <th className="p-3 text-left">Parado em {parado.mes}</th>
             </tr>
           </thead>
           <tbody>
@@ -55,6 +62,18 @@ export default async function ManutencaoAdminPage() {
                 <td data-label="Defeitos abertos" className="p-3 font-mono">{abertos(s.trilheiro)}</td>
                 <td data-label="Lobster" className="p-3 font-mono">{abertosLobster(s.trilheiro)}</td>
                 <td data-label="Preventivas pendentes" className="p-3 font-mono">{pendentes(s.trilheiro)}</td>
+                <td data-label={`Parado em ${parado.mes}`} className="p-3">
+                  {(() => {
+                    const p = parado.trilheiros.find((x) => x.trilheiro === s.trilheiro);
+                    if (!p || p.ms === 0) return '—';
+                    return (
+                      <span>
+                        <b className={p.aindaParado ? 'text-bad' : ''}>{p.texto}</b>
+                        {p.principal && <span className="block text-xs text-ink-muted">{p.aindaParado ? 'parado agora' : p.principal}</span>}
+                      </span>
+                    );
+                  })()}
+                </td>
               </tr>
             ))}
           </tbody>

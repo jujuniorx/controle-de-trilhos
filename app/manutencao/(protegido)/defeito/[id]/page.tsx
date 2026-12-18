@@ -56,6 +56,12 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
           {d.lancadoPorNome} · {diaHora(d.lancadoEm)}
           {d.fotos.length > 0 && ` · ${d.fotos.length} ${d.fotos.length === 1 ? 'foto' : 'fotos'}`}
         </span>
+        {d.audios.map((a) => (
+          <div key={a.id} className="mt-audio" style={{ marginTop: 10 }}>
+            <audio controls preload="metadata" src={`/manutencao/audio/${a.id}`} aria-label={`Áudio do relato, ${a.segundos} segundos`} />
+            <span className="mt-meta">Áudio · {a.segundos < 60 ? `${a.segundos} s` : `${Math.floor(a.segundos / 60)} min ${a.segundos % 60} s`}</span>
+          </div>
+        ))}
         {d.fotos.map((f) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={f.id} className="mt-foto" src={`/manutencao/foto/${f.id}`} alt={`Foto do defeito no ${nomeDoDefeito(d.parte, d.item)}`} style={{ marginTop: 10 }} />

@@ -5,6 +5,7 @@ import { painelTrilheiros } from '@/lib/services/usina';
 import { parametros } from '@/lib/services/configuracao';
 import { hojeSP } from '@/lib/services/relatorioSetor';
 import { conjuntoFeriados } from '@/lib/usina/diasUteis';
+import { avisarReservaBaixa, baixarPecasDaReserva } from '@/lib/services/manutencaoExtras';
 import { enviarAvisoPush } from '@/lib/services/push';
 import {
   PARTES_TRILHEIRO,
@@ -136,6 +137,7 @@ const selecaoDefeito = {
   concluidoPorNome: true,
   concluidoEm: true,
   causa: true,
+  audios: { select: { id: true, segundos: true } },
   fotos: { where: { servicoId: null }, select: { id: true }, orderBy: { criadoEm: 'asc' } },
 } satisfies Prisma.ManutDefeitoSelect;
 
@@ -175,9 +177,16 @@ export interface NovoDefeito {
   gravidade: GravidadeDefeito;
   descricao: string;
   foto?: { mime: string; dados: string } | null;
+  audio?: { mime: string; dados: string; segundos: number } | null;
+  /** Gerado no celular: o mesmo relato reenviado (depois de ficar sem sinal) não duplica. */
+  clienteId?: string | null;
 }
 
 export async function criarDefeito(d: NovoDefeito, ator: Ator): Promise<string> {
+  if (d.clienteId) {
+    const ja = await prisma.manutDefeito.findUnique({ where: { clienteId: d.clienteId }, select: { id: true } });
+    if (ja) return ja.id;
+  }
   const criado = await prisma.manutDefeito.create({
     data: {
       trilheiro: d.trilheiro as TrilheiroCod,
@@ -187,7 +196,9 @@ export async function criarDefeito(d: NovoDefeito, ator: Ator): Promise<string> 
       descricao: d.descricao,
       lancadoPorId: ator.userId,
       lancadoPorNome: ator.nome,
+      clienteId: d.clienteId ?? null,
       ...(d.foto ? { fotos: { create: { mime: d.foto.mime, dados: d.foto.dados } } } : {}),
+      ...(d.audio ? { audios: { create: { mime: d.audio.mime, dados: d.audio.dados, segundos: d.audio.segundos } } } : {}),
     },
     select: { id: true },
   });
@@ -252,7 +263,7 @@ export async function registrarServico(id: string, r: RegistroServico, ator: Ato
   const minutosSomados = [...atual.servicos.map((x) => x.minutos), r.minutos].reduce<number | null>((t, m) => (m == null ? t : (t ?? 0) + m), null);
   const pessoas = juntarPessoas(...atual.servicos.map((x) => x.pessoas), r.pessoas);
 
-  await prisma.$transaction(async (tx) => {
+  const abaixoDoMinimo = await prisma.$transaction(async (tx) => {
     const sv = await tx.manutServico.create({
       data: {
         defeitoId: id,
@@ -289,7 +300,9 @@ export async function registrarServico(id: string, r: RegistroServico, ator: Ato
         data: { trilheiro: atual.trilheiro, nome: r.preventiva.nome, intervaloDias: r.preventiva.intervaloDias, criadoPorNome: ator.nome },
       });
     }
+    return baixarPecasDaReserva(tx, r.pecas, id, ator.nome);
   });
+  await avisarReservaBaixa(abaixoDoMinimo);
 
   const nome = nomeDoDefeito(atual.parte, atual.item);
   const quem = pessoas.join(', ') || ator.nome;
@@ -353,6 +366,10 @@ export async function apagarDefeito(id: string, ator: Ator & { podeTudo: boolean
   });
   if (r.count === 0) return { ok: false, erro: 'Só dá para apagar enquanto ninguém assumiu, e só quem lançou.' };
   return { ok: true };
+}
+
+export async function audioPorId(id: string): Promise<{ mime: string; dados: string } | null> {
+  return prisma.manutAudio.findUnique({ where: { id }, select: { mime: true, dados: true } });
 }
 
 export async function fotoPorId(id: string): Promise<{ mime: string; dados: string } | null> {

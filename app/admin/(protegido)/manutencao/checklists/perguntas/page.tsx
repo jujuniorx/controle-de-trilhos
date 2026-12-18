@@ -1,0 +1,99 @@
+import Link from 'next/link';
+import { requireAdmin } from '@/lib/services/requireAdmin';
+import { perguntasDoChecklist } from '@/lib/services/manutencaoExtras';
+import { FormPergunta, LinhaPergunta } from '@/components/admin/EditorPerguntas';
+import { TIPOS_PERGUNTA } from '@/lib/domain/manutencaoExtras';
+import { nomeDoDefeito } from '@/lib/domain/manutencaoTrilheiro';
+import { IconeSeta } from '@/components/icones/Icones';
+import { ativarPerguntaAction, moverPerguntaAction } from '../../actions';
+
+export const dynamic = 'force-dynamic';
+
+function resumo(p: { tipo: string; avisaManutencao: boolean; parte: string | null; item: string | null; obrigatoria: boolean }): string {
+  const tipo = TIPOS_PERGUNTA.find((t) => t.id === p.tipo)?.nome ?? p.tipo;
+  return [tipo, p.avisaManutencao && p.parte ? `avisa a manutenção (${nomeDoDefeito(p.parte, p.item)})` : null, p.obrigatoria ? 'obrigatória' : 'opcional'].filter(Boolean).join(' · ');
+}
+
+/** Perguntas do checklist da descarga: o Administrativo edita, ordena, tira e põe de volta. */
+export default async function PerguntasChecklist() {
+  await requireAdmin();
+  const todas = await perguntasDoChecklist(false);
+  const ativas = todas.filter((p) => p.ativa);
+  const fora = todas.filter((p) => !p.ativa);
+  return (
+    <main className="mx-auto w-full max-w-4xl space-y-6">
+      <div>
+        <Link href="/admin/manutencao/checklists" className="text-sm underline">
+          ← Checklists
+        </Link>
+        <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Perguntas do checklist</h1>
+        <p className="text-sm text-ink-muted">Mudanças valem para os próximos checklists. Os já enviados ficam como foram respondidos.</p>
+      </div>
+
+      <section className="card overflow-hidden" aria-labelledby="ativas">
+        <h2 id="ativas" className="p-3 font-condensed text-sm font-bold uppercase tracking-wide text-ink-muted">
+          No checklist ({ativas.length})
+        </h2>
+        <ol className="divide-y divide-line">
+          {ativas.map((p, i) => (
+            <LinhaPergunta key={p.id} pergunta={p} resumo={`${i + 1}. ${resumo(p)}`}>
+              <form action={moverPerguntaAction}>
+                <input type="hidden" name="id" value={p.id} />
+                <input type="hidden" name="dir" value="SUBIR" />
+                <button type="submit" className="btn h-10" disabled={i === 0} aria-label={`Subir ${p.texto}`}>
+                  <IconeSeta size={16} style={{ transform: 'rotate(180deg)' }} />
+                </button>
+              </form>
+              <form action={moverPerguntaAction}>
+                <input type="hidden" name="id" value={p.id} />
+                <input type="hidden" name="dir" value="DESCER" />
+                <button type="submit" className="btn h-10" disabled={i === ativas.length - 1} aria-label={`Descer ${p.texto}`}>
+                  <IconeSeta size={16} />
+                </button>
+              </form>
+              <form action={ativarPerguntaAction}>
+                <input type="hidden" name="id" value={p.id} />
+                <input type="hidden" name="ativa" value="0" />
+                <button type="submit" className="btn h-10">
+                  Tirar
+                </button>
+              </form>
+            </LinhaPergunta>
+          ))}
+        </ol>
+      </section>
+
+      <section className="card space-y-3 p-4" aria-labelledby="nova">
+        <h2 id="nova" className="font-condensed text-lg font-bold uppercase tracking-wide">
+          Adicionar pergunta
+        </h2>
+        <FormPergunta />
+      </section>
+
+      {fora.length > 0 && (
+        <section className="card overflow-hidden" aria-labelledby="fora">
+          <h2 id="fora" className="p-3 font-condensed text-sm font-bold uppercase tracking-wide text-ink-muted">
+            Fora do checklist ({fora.length})
+          </h2>
+          <ul className="divide-y divide-line">
+            {fora.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                <span>
+                  <b>{p.texto}</b>
+                  <span className="block text-xs text-ink-muted">{resumo(p)}</span>
+                </span>
+                <form action={ativarPerguntaAction}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <input type="hidden" name="ativa" value="1" />
+                  <button type="submit" className="btn h-10">
+                    Pôr de volta
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </main>
+  );
+}

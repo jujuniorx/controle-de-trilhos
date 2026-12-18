@@ -1,9 +1,12 @@
 'use client';
 
-import { useActionState, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { IconeCamera } from '@/components/icones/Icones';
 import { reduzirFoto } from './foto';
-import { relatarDefeitoAction, type ResultadoManut } from '@/app/manutencao/(protegido)/actions';
+import { enviarRelatoAction, type DadosRelato } from '@/app/manutencao/(protegido)/actions';
+import { GravarAudio } from './GravarAudio';
+import { guardarRelato, novoClienteId } from './filaOffline';
 
 const GRAVIDADES = [
   { id: 'PAROU', nome: 'Parou o trilheiro' },
@@ -27,7 +30,14 @@ export function FormDefeito({
   parteInicial?: string | null;
   nome: string;
 }) {
-  const [estado, acao, enviando] = useActionState<ResultadoManut | null, FormData>(relatarDefeitoAction, null);
+  const router = useRouter();
+  const [clienteId, setClienteId] = useState(() => novoClienteId());
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [guardado, setGuardado] = useState(false);
+  const [descricao, setDescricao] = useState('');
+  const [audio, setAudio] = useState('');
+  const [segundos, setSegundos] = useState(0);
   const [trilheiro, setTrilheiro] = useState<string | null>(inicial);
   const [parte, setParte] = useState<string | null>(parteInicial);
   const [item, setItem] = useState<string | null>(null);
@@ -49,15 +59,97 @@ export function FormDefeito({
     }
   }
 
-  const falta = !trilheiro ? 'Escolha o trilheiro.' : !parte ? 'Escolha onde está o problema.' : lobster && !item ? 'Escolha o que deu na Lobster.' : !gravidade ? (lobster ? 'Diga como está a Lobster.' : 'Diga como está o trilheiro.') : null;
+  const falta = !trilheiro
+    ? 'Escolha o trilheiro.'
+    : !parte
+      ? 'Escolha onde está o problema.'
+      : lobster && !item
+        ? 'Escolha o que deu na Lobster.'
+        : !gravidade
+          ? lobster
+            ? 'Diga como está a Lobster.'
+            : 'Diga como está o trilheiro.'
+          : descricao.trim().length < 3 && !audio
+            ? 'Escreva o que aconteceu ou grave um áudio.'
+            : null;
+
+  /** Com sinal, envia na hora. Sem sinal (ou se o envio cair), guarda no celular e envia depois. */
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    if (falta || enviando || !trilheiro || !parte || !gravidade) return;
+    setErro('');
+    setEnviando(true);
+    const dados: DadosRelato = {
+      clienteId,
+      trilheiro: trilheiro as DadosRelato['trilheiro'],
+      parte,
+      item: lobster ? (item ?? '') : '',
+      gravidade: gravidade as DadosRelato['gravidade'],
+      descricao: descricao.trim(),
+      foto,
+      audio,
+      segundos,
+    };
+    const guardar = async () => {
+      try {
+        await guardarRelato({
+          clienteId,
+          dados,
+          resumo: `${trilheiro} · ${partes.find((p) => p.id === parte)?.nome ?? parte}`,
+          guardadoEm: Date.now(),
+        });
+        setGuardado(true);
+      } catch {
+        setErro('Sem sinal e não deu para guardar no celular. Tente de novo quando tiver sinal.');
+      }
+    };
+    try {
+      if (!navigator.onLine) {
+        await guardar();
+        return;
+      }
+      let r: Awaited<ReturnType<typeof enviarRelatoAction>>;
+      try {
+        r = await enviarRelatoAction(dados);
+      } catch {
+        await guardar();
+        return;
+      }
+      if (r.ok) router.push(`/manutencao/defeito/${r.id}?novo=1`);
+      else setErro(r.erro);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  function relatarOutro() {
+    setGuardado(false);
+    setClienteId(novoClienteId());
+    setParte(parteInicial);
+    setItem(null);
+    setGravidade(null);
+    setDescricao('');
+    setFoto('');
+    setAudio('');
+    setSegundos(0);
+  }
+
+  if (guardado) {
+    return (
+      <div className="mt-card mt-form" role="status" style={{ alignItems: 'center', textAlign: 'center' }}>
+        <b className="mt-h2">Guardado no celular</b>
+        <p className="mt-sub" style={{ margin: 0 }}>
+          Está sem sinal agora. O relato fica guardado e é enviado sozinho quando o sinal voltar, é só abrir o sistema de novo.
+        </p>
+        <button type="button" className="mt-btn mt-btn--cheio" onClick={relatarOutro}>
+          Relatar outro problema
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <form action={acao} className="mt-form">
-      <input type="hidden" name="trilheiro" value={trilheiro ?? ''} />
-      <input type="hidden" name="parte" value={parte ?? ''} />
-      <input type="hidden" name="item" value={lobster ? (item ?? '') : ''} />
-      <input type="hidden" name="gravidade" value={gravidade ?? ''} />
-      <input type="hidden" name="foto" value={foto} />
+    <form onSubmit={(e) => void enviar(e)} className="mt-form">
 
       <div>
         <p className="mt-passo">1. Qual trilheiro?</p>
@@ -110,8 +202,19 @@ export function FormDefeito({
       </div>
 
       <div className="mt-campo">
-        <label htmlFor="descricao">4. O que aconteceu?</label>
-        <textarea id="descricao" name="descricao" required minLength={3} maxLength={1000} placeholder={lobster ? 'Ex.: na última barra a Lobster começou a perder força e travar.' : 'Ex.: gerador não dá partida, faz barulho e apaga.'} />
+        <label htmlFor="descricao">4. O que aconteceu? Escreva ou grave um áudio</label>
+        <textarea id="descricao" name="descricao" maxLength={1000} value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder={lobster ? 'Ex.: na última barra a Lobster começou a perder força e travar.' : 'Ex.: gerador não dá partida, faz barulho e apaga.'} />
+        <GravarAudio
+          audio={audio}
+          onPronto={(a, seg) => {
+            setAudio(a);
+            setSegundos(seg);
+          }}
+          onApagar={() => {
+            setAudio('');
+            setSegundos(0);
+          }}
+        />
       </div>
 
       <input ref={arquivo} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void escolherFoto(e)} />
@@ -130,9 +233,9 @@ export function FormDefeito({
       )}
       {erroFoto && <p className="mt-erro">{erroFoto}</p>}
 
-      {estado?.erro && (
+      {erro && (
         <p role="alert" className="mt-erro">
-          {estado.erro}
+          {erro}
         </p>
       )}
       <div className="mt-rodape-fixo">
