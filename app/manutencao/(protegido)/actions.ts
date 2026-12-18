@@ -19,6 +19,7 @@ import {
 import { criarReserva, enviarChecklist, mexerNaReserva } from '@/lib/services/manutencaoExtras';
 import { CAUSAS, ITENS_LOBSTER, ORIGENS_PECA, PARTES_TRILHEIRO, RESULTADOS, TRILHEIROS_MANUT, UNIDADES, lerMinutos, minutosEntre } from '@/lib/domain/manutencaoTrilheiro';
 import { hojeSP } from '@/lib/services/relatorioSetor';
+import { lerAudioDataUrl } from '@/lib/domain/audioRelato';
 
 export interface ResultadoManut {
   ok: boolean;
@@ -56,7 +57,7 @@ const AUDIO_MAX = 2_800_000;
 const audioSchema = z
   .string()
   .max(AUDIO_MAX, 'O áudio ficou grande demais. Grave um mais curto.')
-  .regex(/^data:audio\/[a-z0-9.+-]+(;[a-z0-9=.,"+-]+)*;base64,[A-Za-z0-9+/=]+$/i, 'Áudio inválido.');
+  .refine((v) => lerAudioDataUrl(v) !== null, 'Áudio inválido.');
 
 const relatoSchema = z
   .object({
@@ -98,7 +99,8 @@ export async function enviarRelatoAction(dados: DadosRelato): Promise<ResultadoR
   }
   const d = { ...lido.data, descricao: lido.data.descricao + avisoAudio };
   const corpo = (dataUrl: string) => dataUrl.slice(dataUrl.indexOf(',') + 1);
-  const mimeAudio = d.audio ? d.audio.slice(5, d.audio.indexOf(';')) : '';
+  const audioLido = d.audio ? lerAudioDataUrl(d.audio) : null;
+  const mimeAudio = audioLido?.mime ?? '';
   const id = await criarDefeito(
     {
       trilheiro: d.trilheiro,
@@ -208,7 +210,7 @@ export async function concluirDefeitoAction(_prev: ResultadoManut | null, formDa
       pessoas: d.pessoas,
       pecas: d.pecas,
       foto: d.foto ? { mime: 'image/jpeg', dados: d.foto.slice(d.foto.indexOf(',') + 1) } : null,
-      audio: d.audio ? { mime: d.audio.slice(5, d.audio.indexOf(';')), dados: d.audio.slice(d.audio.indexOf(',') + 1), segundos: Math.max(1, d.segundos) } : null,
+      audio: lerAudioDataUrl(d.audio) ? { mime: lerAudioDataUrl(d.audio)!.mime, dados: lerAudioDataUrl(d.audio)!.base64, segundos: Math.max(1, d.segundos) } : null,
       preventiva,
     },
     ator,
