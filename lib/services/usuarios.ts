@@ -58,3 +58,15 @@ export async function salvarAcessosExtras(userId: string, extras: string[]): Pro
   const nomes = limpos.map((id) => SETORES_EXTRAS.find((s) => s.id === id)?.nome ?? id);
   return { nome: user.nome, resumo: nomes.length ? nomes.join(', ') : 'nenhum' };
 }
+
+const NOME_TIPO: Record<string, string> = { ADMIN: 'Administrativo', PORTARIA: 'Portaria', TRILHEIRO: 'Equipe do trilheiro', MANUTENCAO: 'Manutenção', DONO: 'Dono' };
+
+/** Troca o setor principal da conta. A conta do dono não muda. Devolve null se o tipo já era esse. */
+export async function trocarTipoDeConta(userId: string, tipo: 'ADMIN' | 'PORTARIA' | 'TRILHEIRO' | 'MANUTENCAO'): Promise<{ nome: string; de: string; para: string } | null> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { nome: true, role: true } });
+  if (!user) throw new ErroRegraNegocio('Usuário não encontrado.');
+  if (user.role === 'DONO') throw new ErroRegraNegocio('A conta do dono não muda de tipo.');
+  if (user.role === tipo) return null;
+  await prisma.user.update({ where: { id: userId }, data: { role: tipo } });
+  return { nome: user.nome, de: NOME_TIPO[user.role] ?? user.role, para: NOME_TIPO[tipo] };
+}

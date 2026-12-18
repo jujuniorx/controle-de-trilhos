@@ -3,10 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { registrarAuditoria } from '@/lib/services/auditoria';
-import { alterarAtivo, criarUsuario, redefinirSenha, salvarAcessosExtras } from '@/lib/services/usuarios';
+import { alterarAtivo, criarUsuario, redefinirSenha, salvarAcessosExtras, trocarTipoDeConta } from '@/lib/services/usuarios';
 import { ehSetorExtra } from '@/lib/domain/acessos';
 import { ErroRegraNegocio } from '@/lib/services/errors';
-import { novaSenhaSchema, novoUsuarioSchema } from '@/lib/validation/usuario';
+import { TIPOS_DE_CONTA, novaSenhaSchema, novoUsuarioSchema, type TipoDeConta } from '@/lib/validation/usuario';
 import { atualizarEsquema } from '@/lib/services/esquema';
 
 export interface EstadoUsuarios {
@@ -33,7 +33,7 @@ export async function criarUsuarioAction(_e: EstadoUsuarios, formData: FormData)
       nome: String(formData.get('nome') ?? ''),
       username: String(formData.get('username') ?? ''),
       senha: String(formData.get('senha') ?? ''),
-      perfil: String(formData.get('perfil') || 'ADMIN'),
+      perfil: String(formData.get('perfil') ?? ''),
     });
     if (!parsed.success) return { erro: parsed.error.issues[0]?.message ?? 'Dados inválidos.' };
     const criado = await criarUsuario(parsed.data);
@@ -85,16 +85,22 @@ export async function atualizarBancoAction(): Promise<EstadoUsuarios> {
 }
 
 /** Libera mais setores para a conta (o tipo da conta continua o mesmo). Só o dono. */
-export async function salvarAcessosAction(userId: string, setores: string[]): Promise<EstadoUsuarios> {
+export async function salvarAcessosAction(userId: string, setores: string[], tipo?: string): Promise<EstadoUsuarios> {
   try {
     const ator = await exigirDono();
     if (!Array.isArray(setores) || setores.length > 10 || !setores.every((s) => typeof s === 'string' && ehSetorExtra(s))) {
       return { erro: 'Acessos inválidos.' };
     }
+    if (tipo !== undefined) {
+      if (!(TIPOS_DE_CONTA as readonly string[]).includes(tipo)) return { erro: 'Tipo de conta inválido.' };
+      if (String(userId) === ator.userId) return { erro: 'Você não pode trocar o tipo da sua própria conta.' };
+      const troca = await trocarTipoDeConta(String(userId), tipo as TipoDeConta);
+      if (troca) await registrarAuditoria(ator, 'Tipo de conta alterado', `${troca.nome}: ${troca.de} → ${troca.para}`);
+    }
     const { nome, resumo } = await salvarAcessosExtras(String(userId), setores);
     await registrarAuditoria(ator, 'Acessos alterados', `${nome}: acessos extras ${resumo}`);
     revalidatePath('/admin/usuarios');
-    return { sucesso: `Acessos de ${nome} salvos.` };
+    return { sucesso: `Conta de ${nome} salva.` };
   } catch (e) {
     return { erro: mensagem(e) };
   }

@@ -4,14 +4,24 @@ import { useState, useTransition } from 'react';
 import { alterarAtivoAction, redefinirSenhaAction, salvarAcessosAction } from './actions';
 import { SETORES_EXTRAS, limparExtras, type Papel } from '@/lib/domain/acessos';
 
+const TIPOS = [
+  { id: 'ADMIN', nome: 'Administrativo' },
+  { id: 'PORTARIA', nome: 'Portaria' },
+  { id: 'TRILHEIRO', nome: 'Equipe do trilheiro' },
+  { id: 'MANUTENCAO', nome: 'Manutenção' },
+] as const;
+
 export function AcoesUsuario({ id, nome, ativo, ehVoce, papel, extras }: { id: string; nome: string; ativo: boolean; ehVoce: boolean; papel: Papel; extras: string[] }) {
   const [acessos, setAcessos] = useState(false);
   const [marcados, setMarcados] = useState<string[]>(extras);
-  // Setores que o próprio tipo da conta já dá não aparecem para marcar.
-  const opcoes = SETORES_EXTRAS.filter((s) => limparExtras(papel, [s.id]).length > 0);
+  const [tipo, setTipo] = useState<string>(papel);
+  const podeTrocarTipo = papel !== 'DONO' && !ehVoce;
+  // Setores que o tipo escolhido já dá não aparecem para marcar.
+  const opcoes = SETORES_EXTRAS.filter((s) => limparExtras(tipo as Papel, [s.id]).length > 0);
   function salvarAcessos() {
     iniciar(async () => {
-      const r = await salvarAcessosAction(id, marcados);
+      const extrasValidos = limparExtras(tipo as Papel, marcados);
+      const r = await salvarAcessosAction(id, extrasValidos, podeTrocarTipo && tipo !== papel ? tipo : undefined);
       if (r.erro) setMsg({ ok: false, texto: r.erro });
       else {
         setMsg({ ok: true, texto: r.sucesso ?? 'Feito.' });
@@ -46,7 +56,7 @@ export function AcoesUsuario({ id, nome, ativo, ehVoce, papel, extras }: { id: s
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="flex flex-wrap justify-end gap-2">
-        {opcoes.length > 0 && (
+        {(opcoes.length > 0 || podeTrocarTipo) && (
           <button type="button" className="btn h-10" disabled={pendente} onClick={() => setAcessos((v) => !v)} aria-expanded={acessos}>
             Acessos
           </button>
@@ -62,8 +72,20 @@ export function AcoesUsuario({ id, nome, ativo, ehVoce, papel, extras }: { id: s
       </div>
       {acessos && (
         <fieldset className="flex flex-col items-end gap-2 text-left">
-          <legend className="sr-only">Setores extras de {nome}</legend>
-          <p className="text-xs text-ink-muted">Além do tipo da conta, {nome.split(' ')[0]} também entra em:</p>
+          <legend className="sr-only">Tipo de conta e setores extras de {nome}</legend>
+          {podeTrocarTipo && (
+            <label className="flex items-center gap-2 text-sm">
+              Tipo de conta
+              <select className="h-10" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+                {TIPOS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <p className="text-xs text-ink-muted">O tipo é o setor principal. Os extras são além dele: {nome.split(' ')[0]} também entra em:</p>
           <div className="flex flex-wrap justify-end gap-3">
             {opcoes.map((s) => (
               <label key={s.id} className="flex items-center gap-2 text-sm">
@@ -78,7 +100,7 @@ export function AcoesUsuario({ id, nome, ativo, ehVoce, papel, extras }: { id: s
             ))}
           </div>
           <button type="button" className="btn btn-primary h-10" disabled={pendente} onClick={salvarAcessos}>
-            Salvar acessos
+            Salvar
           </button>
         </fieldset>
       )}

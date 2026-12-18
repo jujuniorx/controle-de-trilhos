@@ -22,8 +22,11 @@ export function NovoUsuarioForm() {
           <input id="senha" name="senha" type="text" required className="h-12" autoComplete="off" />
         </div>
         <div className="field">
-          <label htmlFor="perfil">Tipo de conta</label>
-          <select id="perfil" name="perfil" defaultValue="ADMIN" className="h-12">
+          <label htmlFor="perfil">Tipo de conta *</label>
+          <select id="perfil" name="perfil" defaultValue="" required className="h-12">
+            <option value="" disabled>
+              Escolha o setor da pessoa
+            </option>
             <option value="ADMIN">Administrativo</option>
             <option value="PORTARIA">Portaria (só libera carretas)</option>
             <option value="TRILHEIRO">Equipe do trilheiro (relata defeitos)</option>
