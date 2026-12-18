@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   diaNaUsina,
   avisoPreventivasNaChegada,
+  abaDoStatus,
+  lerAba,
+  tempoSugerido,
   avisoPreventivasVencidas,
   saidaPrevistaUtil,
   estadoDoPrazo,
@@ -208,5 +211,29 @@ describe('avisos de preventiva', () => {
     });
     expect(avisoPreventivasVencidas([{ trilheiro: 'E40', nome: 'X', texto: 'Vencida há 2 dias' }])?.titulo).toBe('1 preventiva vencida');
     expect(avisoPreventivasVencidas([])).toBeNull();
+  });
+});
+
+describe('fila da manutenção em abas', () => {
+  it('cada status cai numa aba', () => {
+    expect(abaDoStatus('ABERTO')).toBe('FAZER');
+    expect(abaDoStatus('ASSUMIDO')).toBe('SERVICO');
+    expect(abaDoStatus('AGUARDANDO_PECA')).toBe('PECA');
+    expect(abaDoStatus('CONCLUIDO')).toBe('FEITOS');
+  });
+  it('aba desconhecida volta para Para fazer', () => {
+    expect(lerAba('PECA')).toBe('PECA');
+    expect(lerAba('qualquer')).toBe('FAZER');
+    expect(lerAba(undefined)).toBe('FAZER');
+  });
+  it('sugere o tempo desde que pegou, só até 8 horas', () => {
+    const agora = new Date('2026-12-18T12:00:00Z');
+    expect(tempoSugerido(new Date('2026-12-18T11:15:00Z'), agora)).toBe('45 min');
+    expect(tempoSugerido(new Date('2026-12-18T10:00:00Z'), agora)).toBe('2h');
+    expect(tempoSugerido(new Date('2026-12-18T09:55:00Z'), agora)).toBe('2h05');
+    expect(tempoSugerido(new Date('2026-12-18T02:00:00Z'), agora)).toBe('');
+    expect(tempoSugerido(null, agora)).toBe('');
+    expect(lerMinutos(tempoSugerido(new Date('2026-12-18T09:55:00Z'), agora))).toBe(125);
+    expect(lerMinutos('45 min')).toBe(45);
   });
 });

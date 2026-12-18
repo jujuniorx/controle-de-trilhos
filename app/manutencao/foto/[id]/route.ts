@@ -7,7 +7,8 @@ import { fotoPorId } from '@/lib/services/manutencaoTrilheiro';
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const token = (await cookies()).get('sessao_admin')?.value;
   const sessao = token ? await validarSessao(token) : null;
-  if (!sessao || !podeEntrar(sessao.role, sessao.extras, 'MANUTENCAO')) return new Response('Sem acesso', { status: 401 });
+  // O Administrativo acompanha a manutenção: vê as fotos e ouve os áudios dos defeitos (só leitura).
+  if (!sessao || !(podeEntrar(sessao.role, sessao.extras, 'MANUTENCAO') || podeEntrar(sessao.role, sessao.extras, 'ADMIN'))) return new Response('Sem acesso', { status: 401 });
   const { id } = await params;
   if (!/^[a-z0-9]{10,40}$/i.test(id)) return new Response('Não encontrada', { status: 404 });
   const foto = await fotoPorId(id);

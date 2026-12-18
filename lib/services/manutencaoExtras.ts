@@ -10,6 +10,7 @@ import {
   cruzouOMinimo,
   formatarDuracao,
   janelaDoMes,
+  resumoDoMes,
   tempoParado,
   type RespostaChecklist,
 } from '@/lib/domain/manutencaoExtras';
@@ -63,6 +64,20 @@ export async function tempoParadoDoMes(hoje = hojeSP(), agora = new Date()): Pro
       };
     }),
   };
+}
+
+/** Números do mês para o Administrativo: defeitos do mês (e os ainda abertos) e as peças usadas nos serviços do mês. */
+export async function resumoManutencaoDoMes(hoje = hojeSP()) {
+  const { de, ate, nome } = janelaDoMes(hoje);
+  const noMes = { gte: de, lt: ate };
+  const [defeitos, pecas] = await Promise.all([
+    prisma.manutDefeito.findMany({
+      where: { historico: false, OR: [{ lancadoEm: noMes }, { assumidoEm: noMes }, { concluidoEm: noMes }, { status: { not: 'CONCLUIDO' } }] },
+      select: { gravidade: true, parte: true, item: true, status: true, lancadoEm: true, assumidoEm: true, concluidoEm: true },
+    }),
+    prisma.manutPeca.findMany({ where: { servico: { feitoEm: noMes } }, select: { nome: true, quantidade: true, unidade: true } }),
+  ]);
+  return { mes: nome, ...resumoDoMes(defeitos, pecas, de, ate) };
 }
 
 // ---------- Peças reserva ----------

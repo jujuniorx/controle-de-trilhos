@@ -3,11 +3,11 @@ import { notFound } from 'next/navigation';
 import { AtualizarAuto } from '@/components/AtualizarAuto';
 import { IconeCheck, IconeVoltar } from '@/components/icones/Icones';
 import { diaHora, quandoFoi } from '@/components/manutencao/formato';
-import { ConcluirDefeito } from '@/components/manutencao/ConcluirDefeito';
+import { TerminarServico } from '@/components/manutencao/TerminarServico';
 import { requireManutencao, podeAtender, podeTudo } from '@/lib/services/requireManutencao';
 import { defeitoPorId, historicoDaParte, pecasSugeridas, pessoasDaManutencao, servicosDoDefeito } from '@/lib/services/manutencaoTrilheiro';
-import { RESULTADOS, formatarMinutos, formatarQuantidade, nomeDaCausa, nomeDaOrigem, nomeDoDefeito, rotuloGravidade, type Gravidade, type TrilheiroManut } from '@/lib/domain/manutencaoTrilheiro';
-import { apagarDefeitoAction, assumirDefeitoAction } from '../../actions';
+import { RESULTADOS, formatarMinutos, formatarQuantidade, nomeDaCausa, nomeDaOrigem, nomeDoDefeito, rotuloGravidade, tempoSugerido, type Gravidade, type TrilheiroManut } from '@/lib/domain/manutencaoTrilheiro';
+import { apagarDefeitoAction, assumirDefeitoAction, pecaChegouAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +26,8 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
     atende && !concluido ? pessoasDaManutencao() : Promise.resolve([] as string[]),
     atende && !concluido ? pecasSugeridas() : Promise.resolve([] as string[]),
   ]);
+  // O tempo do serviço conta de quando pegou, ou de quando registrou a última parte do serviço.
+  const ultimoInicio = servicos.length ? servicos[servicos.length - 1].feitoEm : d.assumidoEm;
   const podeApagar = sessao.role === 'DONO' || (d.status === 'ABERTO' && (podeTudo(sessao.role) || d.lancadoPorId === sessao.userId));
 
   return (
@@ -33,7 +35,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
       {!concluido && <AtualizarAuto segundos={30} />}
       <div className="mt-cabeca">
         <div className="mt-cabeca-esq">
-          <Link href={`/manutencao/trilheiro/${d.trilheiro}`} className="mt-voltar" aria-label={`Voltar para o ${d.trilheiro}`}>
+          <Link href={atende ? '/manutencao' : `/manutencao/trilheiro/${d.trilheiro}`} className="mt-voltar" aria-label="Voltar">
             <IconeVoltar size={20} strokeWidth={2.4} />
           </Link>
           <div>
@@ -41,7 +43,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
             <h1 className="mt-titulo">{nomeDoDefeito(d.parte, d.item)}</h1>
           </div>
         </div>
-        <span className={`mt-pill mt-pill--${concluido ? 'CONCLUIDO' : aguardando ? 'AVISO' : d.gravidade}`}>{concluido ? 'Resolvido' : aguardando ? 'Aguardando peça' : rotuloGravidade(d.gravidade as Gravidade)}</span>
+        <span className={`mt-pill mt-pill--${concluido ? 'CONCLUIDO' : aguardando ? 'AVISO' : d.gravidade}`}>{concluido ? 'Arrumado' : aguardando ? 'Esperando peça' : rotuloGravidade(d.gravidade as Gravidade)}</span>
       </div>
 
       {novo && (
@@ -66,50 +68,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
           // eslint-disable-next-line @next/next/no-img-element
           <img key={f.id} className="mt-foto" src={`/manutencao/foto/${f.id}`} alt={`Foto do defeito no ${nomeDoDefeito(d.parte, d.item)}`} style={{ marginTop: 10 }} />
         ))}
-        <div className="mt-tempo">
-          <div className="mt-tempo-passo">
-            <div className="mt-tempo-trilho">
-              <span className="mt-tempo-bola" />
-              <span className={`mt-tempo-linha ${d.assumidoEm ? '' : 'mt-tempo-linha--cinza'}`} />
-            </div>
-            <span>
-              Recebido <span className="mt-txt--suave">· {quandoFoi(d.lancadoEm)}</span>
-            </span>
-          </div>
-          <div className="mt-tempo-passo">
-            <div className="mt-tempo-trilho">
-              <span className={`mt-tempo-bola ${d.assumidoEm ? '' : 'mt-tempo-bola--cinza'}`} />
-              <span className={`mt-tempo-linha ${concluido ? '' : 'mt-tempo-linha--cinza'}`} />
-            </div>
-            <span className={d.assumidoEm ? '' : 'mt-txt--suave'}>
-              {d.assumidoEm ? (
-                <>
-                  Assumido por <b>{d.assumidoPorNome}</b> <span className="mt-txt--suave">· {quandoFoi(d.assumidoEm)}</span>
-                </>
-              ) : (
-                'Ninguém assumiu ainda'
-              )}
-            </span>
-          </div>
-          <div className="mt-tempo-passo">
-            <div className="mt-tempo-trilho">
-              <span className={`mt-tempo-bola ${concluido ? '' : d.assumidoEm ? 'mt-tempo-bola--vazia' : 'mt-tempo-bola--cinza'}`} />
-            </div>
-            <span className={concluido ? '' : d.assumidoEm ? 'mt-txt--PERTO' : 'mt-txt--suave'}>
-              {concluido ? (
-                <>
-                  Resolvido por <b>{d.feitoPor}</b> <span className="mt-txt--suave">· {quandoFoi(d.concluidoEm)}</span>
-                </>
-              ) : aguardando ? (
-                'Aguardando peça'
-              ) : d.assumidoEm ? (
-                'Em serviço'
-              ) : (
-                'Resolvido'
-              )}
-            </span>
-          </div>
-        </div>
+        <LinhaDoTempo d={d} servicos={servicos} />
       </section>
 
       {servicos.length > 0 && (
@@ -130,6 +89,11 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
                 </span>
               </div>
               <p className="mt-citacao" style={{ margin: 0 }}>{sv.servico}</p>
+              {sv.audios.map((a) => (
+                <div key={a.id} className="mt-audio">
+                  <audio controls preload="metadata" src={`/manutencao/audio/${a.id}`} aria-label={`Áudio de quem arrumou, ${a.segundos} segundos`} />
+                </div>
+              ))}
               <span className="mt-meta">
                 Feito por <b className="mt-txt--OK">{sv.pessoas.join(', ')}</b>
                 {sv.causa ? ` · Causa: ${nomeDaCausa(sv.causa)}` : ''} · registrado por {sv.lancadoPorNome}
@@ -199,16 +163,31 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
       )}
 
       {atende && d.status === 'ABERTO' && (
-        <form action={assumirDefeitoAction}>
+        <form action={assumirDefeitoAction} className="mt-proximo">
           <input type="hidden" name="id" value={d.id} />
-          <button type="submit" className="mt-btn mt-btn--roxo mt-btn--cheio">
-            Assumir este defeito
+          <button type="submit" className="mt-btn mt-btn--cheio">
+            Vou arrumar
           </button>
+          <span className="mt-meta" style={{ textAlign: 'center' }}>
+            Quem relatou recebe o aviso de que você está cuidando.
+          </span>
         </form>
       )}
 
-      {atende && !concluido && (
-        <ConcluirDefeito
+      {atende && aguardando && (
+        <form action={pecaChegouAction} className="mt-proximo">
+          <input type="hidden" name="id" value={d.id} />
+          <button type="submit" className="mt-btn mt-btn--cheio">
+            Chegou a peça
+          </button>
+          <span className="mt-meta" style={{ textAlign: 'center' }}>
+            O defeito volta para em serviço, e você registra o que fez quando terminar.
+          </span>
+        </form>
+      )}
+
+      {atende && d.status === 'ASSUMIDO' && (
+        <TerminarServico
           id={d.id}
           parte={d.parte}
           item={d.item}
@@ -216,7 +195,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
           assumidoPor={d.assumidoPorNome}
           pessoas={pessoas}
           pecasSugeridas={sugestoes}
-          jaTemServico={servicos.length > 0}
+          tempo={tempoSugerido(ultimoInicio, new Date())}
         />
       )}
 
@@ -229,5 +208,39 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
         </form>
       )}
     </main>
+  );
+}
+
+type Servicos = Awaited<ReturnType<typeof servicosDoDefeito>>;
+type DefeitoTela = NonNullable<Awaited<ReturnType<typeof defeitoPorId>>>;
+
+/** O caminho do defeito: quem relatou, quem pegou, se está esperando peça e quem arrumou. */
+function LinhaDoTempo({ d, servicos }: { d: DefeitoTela; servicos: Servicos }) {
+  const concluido = d.status === 'CONCLUIDO';
+  const esperando = d.status === 'AGUARDANDO_PECA' ? [...servicos].reverse().find((s) => s.resultado === 'AGUARDANDO_PECA') : undefined;
+  const passos: { titulo: React.ReactNode; quando?: string; estado: 'feito' | 'agora' | 'depois' }[] = [
+    { titulo: <>Relatado por <b>{d.lancadoPorNome}</b></>, quando: quandoFoi(d.lancadoEm), estado: 'feito' },
+    d.assumidoEm
+      ? { titulo: <><b>{d.assumidoPorNome}</b> pegou para arrumar</>, quando: quandoFoi(d.assumidoEm), estado: 'feito' }
+      : { titulo: 'Esperando alguém da manutenção pegar', estado: 'agora' },
+  ];
+  if (d.status === 'AGUARDANDO_PECA') passos.push({ titulo: 'Esperando peça', quando: esperando ? `desde ${quandoFoi(esperando.feitoEm)}` : undefined, estado: 'agora' });
+  else if (d.status === 'ASSUMIDO') passos.push({ titulo: 'Em serviço', quando: servicos.length ? `${servicos.length} ${servicos.length === 1 ? 'registro' : 'registros'} até agora` : undefined, estado: 'agora' });
+  passos.push(concluido ? { titulo: <>Arrumado por <b>{d.feitoPor ?? d.concluidoPorNome}</b></>, quando: quandoFoi(d.concluidoEm), estado: 'feito' } : { titulo: 'Arrumado', estado: 'depois' });
+  return (
+    <div className="mt-linha-tempo">
+      {passos.map((p, i) => (
+        <div key={i} className="mt-lt-passo">
+          <div className="mt-lt-trilho">
+            <span className={`mt-lt-bola ${p.estado === 'agora' ? 'mt-lt-bola--agora' : p.estado === 'depois' ? 'mt-lt-bola--depois' : ''}`} />
+            {i < passos.length - 1 && <span className={`mt-lt-linha ${passos[i + 1].estado === 'feito' ? '' : 'mt-lt-linha--cinza'}`} />}
+          </div>
+          <div className={`mt-lt-texto ${p.estado === 'depois' ? 'mt-txt--suave' : p.estado === 'agora' ? 'mt-txt--RESTRICAO' : ''}`}>
+            <div>{p.titulo}</div>
+            {p.quando && <span>{p.quando}</span>}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

@@ -3043,3 +3043,4 @@ a.cfg-ano-seta:hover { background: var(--surface-2); }
 .cfg-historico-texto { font-size: .82rem; margin: 0; line-height: 1.4; }
 .cfg-historico-quem { font-size: .72rem; color: var(--ink-dim); margin: 2px 0 0; }
 @media (prefers-reduced-motion: reduce) { .cfg-aba, .cfg-chave-bola, .cfg-chave-trilho, .meta-mes-barra > span { transition: none; } }
+.chip-filtro[aria-current='true'] { background: var(--primary); border-color: var(--primary); color: #fff; }

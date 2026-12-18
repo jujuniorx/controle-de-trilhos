@@ -130,6 +130,7 @@ const selecaoDefeito = {
   lancadoPorId: true,
   lancadoPorNome: true,
   lancadoEm: true,
+  assumidoPorId: true,
   assumidoPorNome: true,
   assumidoEm: true,
   servico: true,
@@ -139,7 +140,7 @@ const selecaoDefeito = {
   concluidoPorNome: true,
   concluidoEm: true,
   causa: true,
-  audios: { select: { id: true, segundos: true } },
+  audios: { where: { servicoId: null }, select: { id: true, segundos: true } },
   fotos: { where: { servicoId: null }, select: { id: true }, orderBy: { criadoEm: 'asc' } },
 } satisfies Prisma.ManutDefeitoSelect;
 
@@ -243,6 +244,8 @@ export interface RegistroServico {
   pessoas: string[];
   pecas: PecaUsada[];
   foto: { mime: string; dados: string } | null;
+  /** Áudio de quem arrumou, contando o que fez. */
+  audio?: { mime: string; dados: string; segundos: number } | null;
   /** "Fazer isso a cada X dias": vira preventiva do trilheiro. */
   preventiva: { nome: string; intervaloDias: number } | null;
 }
@@ -284,6 +287,7 @@ export async function registrarServico(id: string, r: RegistroServico, ator: Ato
       select: { id: true },
     });
     if (r.foto) await tx.manutFoto.create({ data: { defeitoId: id, servicoId: sv.id, mime: r.foto.mime, dados: r.foto.dados } });
+    if (r.audio) await tx.manutAudio.create({ data: { defeitoId: id, servicoId: sv.id, mime: r.audio.mime, dados: r.audio.dados, segundos: r.audio.segundos } });
     await tx.manutDefeito.update({
       where: { id },
       data: {
@@ -352,8 +356,21 @@ export async function servicosDoDefeito(id: string) {
       feitoEm: true,
       pecas: { select: { id: true, nome: true, quantidade: true, unidade: true, origem: true } },
       fotos: { select: { id: true } },
+      audios: { select: { id: true, segundos: true } },
     },
   });
+}
+
+/** A peça que faltava chegou: o defeito volta para "em serviço" (com quem pegou, ou com quem apertou). */
+export async function retomarDefeito(id: string, ator: Ator): Promise<ResultadoAcao> {
+  const atual = await prisma.manutDefeito.findUnique({ where: { id }, select: { status: true, assumidoEm: true } });
+  if (!atual) return { ok: false, erro: 'Defeito não encontrado.' };
+  if (atual.status !== 'AGUARDANDO_PECA') return { ok: false, erro: 'Esse defeito não está esperando peça.' };
+  await prisma.manutDefeito.update({
+    where: { id },
+    data: { status: 'ASSUMIDO', ...(atual.assumidoEm ? {} : { assumidoPorId: ator.userId, assumidoPorNome: ator.nome, assumidoEm: new Date() }) },
+  });
+  return { ok: true };
 }
 
 /**

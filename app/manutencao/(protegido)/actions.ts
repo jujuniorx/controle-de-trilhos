@@ -10,6 +10,7 @@ import {
   apagarDefeito,
   assumirDefeito,
   registrarServico,
+  retomarDefeito,
   criarDefeito,
   criarPlano,
   desativarPlano,
@@ -49,12 +50,13 @@ const fotoSchema = z
   .max(FOTO_MAX, 'A foto ficou grande demais. Tente de novo.')
   .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, 'Foto inválida.');
 
-// Áudio gravado no celular (webm/opus ou mp4/aac), até ~90 s: base64 de no máximo ~1,2 MB.
-const AUDIO_MAX = 1_300_000;
+// Áudio gravado no celular, até 90 s. O iPhone ignora a taxa pedida e grava AAC mais pesado: até ~2 MB (2,8 MB em base64).
+// Qualquer formato de áudio do celular (webm, mp4, m4a, aac, ogg, 3gpp...): só o tipo "audio/..." é conferido.
+const AUDIO_MAX = 2_800_000;
 const audioSchema = z
   .string()
   .max(AUDIO_MAX, 'O áudio ficou grande demais. Grave um mais curto.')
-  .regex(/^data:audio\/(webm|mp4|ogg|mpeg|aac)(;[a-z0-9=.,-]+)*;base64,[A-Za-z0-9+/=]+$/i, 'Áudio inválido.');
+  .regex(/^data:audio\/[a-z0-9.+-]+(;[a-z0-9=.,"+-]+)*;base64,[A-Za-z0-9+/=]+$/i, 'Áudio inválido.');
 
 const relatoSchema = z
   .object({
@@ -80,9 +82,21 @@ export type ResultadoRelato = { ok: true; id: string } | { ok: false; erro: stri
  */
 export async function enviarRelatoAction(dados: DadosRelato): Promise<ResultadoRelato> {
   const ator = await requireManutencao();
+  // Áudio com problema não derruba o relato: se o texto basta, o relato entra sem o áudio e avisa no texto.
+  let avisoAudio = '';
+  if (typeof dados?.audio === 'string' && dados.audio && !audioSchema.safeParse(dados.audio).success) {
+    console.warn('[manutencao] áudio do relato recusado', { tamanho: dados.audio.length, inicio: dados.audio.slice(0, 40) });
+    if (String(dados.descricao ?? '').trim().length >= 3) {
+      avisoAudio = ' (o áudio gravado não pôde ser enviado)';
+      dados = { ...dados, audio: '', segundos: 0 };
+    }
+  }
   const lido = relatoSchema.safeParse(dados);
-  if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o que foi preenchido.' };
-  const d = lido.data;
+  if (!lido.success) {
+    console.warn('[manutencao] relato recusado', lido.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`));
+    return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o que foi preenchido.' };
+  }
+  const d = { ...lido.data, descricao: lido.data.descricao + avisoAudio };
   const corpo = (dataUrl: string) => dataUrl.slice(dataUrl.indexOf(',') + 1);
   const mimeAudio = d.audio ? d.audio.slice(5, d.audio.indexOf(';')) : '';
   const id = await criarDefeito(
@@ -109,8 +123,10 @@ export async function assumirDefeitoAction(formData: FormData): Promise<void> {
   if (!podeAtender(ator.role)) return;
   const id = idSchema.safeParse(formData.get('id'));
   if (!id.success) return;
-  await assumirDefeito(id.data, ator);
+  const r = await assumirDefeito(id.data, ator);
   atualizar();
+  // Da fila, "Vou arrumar" já abre o defeito para quem pegou.
+  if (r.ok && formData.get('abrir') === '1') redirect(`/manutencao/defeito/${id.data}`);
 }
 
 const hora = z.union([z.literal(''), z.string().regex(/^\d{1,2}:\d{2}$/, 'Hora inválida.')]);
@@ -123,7 +139,9 @@ const pecaSchema = z.object({
 const servicoSchema = z.object({
   id: idSchema,
   resultado: z.enum(RESULTADOS.map((r) => r.id) as [string, ...string[]], 'Diga como ficou.'),
-  servico: z.string().trim().min(3, 'Escreva o que foi feito.').max(1000, 'Texto muito longo.'),
+  servico: z.string().trim().max(1000, 'Texto muito longo.'),
+  audio: z.union([z.literal(''), audioSchema]),
+  segundos: z.coerce.number().int().min(0).max(600),
   causa: z.union([z.literal(''), z.enum(CAUSAS.map((c) => c.id) as [string, ...string[]])]),
   tempo: z.string().trim().max(20),
   inicio: hora,
@@ -152,6 +170,8 @@ export async function concluirDefeitoAction(_prev: ResultadoManut | null, formDa
     id: texto('id'),
     resultado: texto('resultado'),
     servico: texto('servico'),
+    audio: texto('audio'),
+    segundos: texto('segundos') || '0',
     causa: texto('causa'),
     tempo: texto('tempo'),
     inicio: texto('inicio'),
@@ -165,6 +185,7 @@ export async function concluirDefeitoAction(_prev: ResultadoManut | null, formDa
   });
   if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o que foi preenchido.' };
   const d = lido.data;
+  if (d.servico.length < 3 && !d.audio) return { ok: false, erro: 'Diga o que foi feito: escreva, escolha uma opção ou grave um áudio.' };
   let minutos = lerMinutos(d.tempo);
   if (minutos !== null && (Number.isNaN(minutos) || minutos > 24 * 60 * 7)) return { ok: false, erro: 'Tempo inválido. Escreva como 2h30, 45 ou 1h.' };
   if (minutos === null) minutos = minutosEntre(d.inicio, d.fim);
@@ -179,7 +200,7 @@ export async function concluirDefeitoAction(_prev: ResultadoManut | null, formDa
     d.id,
     {
       resultado: d.resultado as 'RESOLVIDO' | 'PARCIAL' | 'AGUARDANDO_PECA',
-      servico: d.servico,
+      servico: d.servico.length >= 3 ? d.servico : 'Contado em áudio.',
       causa: d.causa || null,
       minutos,
       inicio: d.inicio || null,
@@ -187,6 +208,7 @@ export async function concluirDefeitoAction(_prev: ResultadoManut | null, formDa
       pessoas: d.pessoas,
       pecas: d.pecas,
       foto: d.foto ? { mime: 'image/jpeg', dados: d.foto.slice(d.foto.indexOf(',') + 1) } : null,
+      audio: d.audio ? { mime: d.audio.slice(5, d.audio.indexOf(';')), dados: d.audio.slice(d.audio.indexOf(',') + 1), segundos: Math.max(1, d.segundos) } : null,
       preventiva,
     },
     ator,
@@ -195,11 +217,21 @@ export async function concluirDefeitoAction(_prev: ResultadoManut | null, formDa
   atualizar();
   const msg =
     d.resultado === 'RESOLVIDO'
-      ? 'Defeito concluído. A equipe do trilheiro foi avisada.'
+      ? 'Defeito fechado. A equipe do trilheiro foi avisada.'
       : d.resultado === 'AGUARDANDO_PECA'
-        ? 'Registrado. O defeito ficou como aguardando peça.'
-        : 'Registrado. O defeito continua em serviço com o que falta.';
+        ? 'Salvo. O defeito ficou esperando peça.'
+        : 'Salvo. O defeito continua aberto com o que falta.';
   return { ok: true, mensagem: preventiva ? `${msg} A preventiva foi criada.` : msg, quando: Date.now() };
+}
+
+/** A peça chegou: o defeito volta para "em serviço" e quem arruma continua de onde parou. */
+export async function pecaChegouAction(formData: FormData): Promise<void> {
+  const ator = await requireManutencao();
+  if (!podeAtender(ator.role)) return;
+  const id = idSchema.safeParse(formData.get('id'));
+  if (!id.success) return;
+  await retomarDefeito(id.data, ator);
+  atualizar();
 }
 
 export async function apagarDefeitoAction(formData: FormData): Promise<void> {

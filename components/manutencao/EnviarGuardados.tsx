@@ -29,7 +29,7 @@ export function EnviarGuardados() {
       setMsg(
         [
           r.enviados ? `${r.enviados} ${r.enviados === 1 ? 'relato guardado foi enviado' : 'relatos guardados foram enviados'}.` : '',
-          r.recusados ? `${r.recusados} não ${r.recusados === 1 ? 'foi aceito' : 'foram aceitos'} (faltava informação): relate de novo.` : '',
+          r.recusados ? `${r.recusados} não ${r.recusados === 1 ? 'foi aceito' : 'foram aceitos'}, relate de novo. ${r.motivos.join(' ')}` : '',
         ]
           .filter(Boolean)
           .join(' '),

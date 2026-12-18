@@ -4,8 +4,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   // Redeploy attempt
   agentRules: false,
-  // Relato da manutenção leva foto e áudio juntos (já reduzidos no celular): passa de 1 MB.
-  experimental: { serverActions: { bodySizeLimit: '3mb' } },
+  // Relato da manutenção leva foto e áudio juntos (o áudio do iPhone chega a ~2 MB): passa de 1 MB. Abaixo dos 4,5 MB da Vercel.
+  experimental: { serverActions: { bodySizeLimit: '4mb' } },
   // Os pedaços do Mapa da Rumo são lidos do disco pela rota /mapa-rumo (só com login): vão junto no deploy.
   outputFileTracingIncludes: {
     '/mapa-rumo/[nivel]/[pedaco]': ['./dados/mapa-rumo/**/*'],

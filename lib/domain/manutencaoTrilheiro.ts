@@ -59,9 +59,9 @@ export type StatusDefeito = 'ABERTO' | 'ASSUMIDO' | 'AGUARDANDO_PECA' | 'CONCLUI
 
 /** Como ficou depois do serviço. Só "Resolvido" fecha o defeito. */
 export const RESULTADOS = [
-  { id: 'RESOLVIDO', nome: 'Resolvido', sub: 'Fecha o defeito' },
-  { id: 'PARCIAL', nome: 'Resolvido em parte', sub: 'Continua aberto com o que falta' },
-  { id: 'AGUARDANDO_PECA', nome: 'Aguardando peça', sub: 'Parado esperando material' },
+  { id: 'RESOLVIDO', nome: 'Arrumado', sub: 'Fecha o defeito' },
+  { id: 'PARCIAL', nome: 'Falta terminar', sub: 'Continua aberto com o que falta' },
+  { id: 'AGUARDANDO_PECA', nome: 'Esperando peça', sub: 'Fica marcado até a peça chegar' },
 ] as const;
 export type ResultadoServico = (typeof RESULTADOS)[number]['id'];
 
@@ -360,4 +360,38 @@ export function avisoPreventivasVencidas(itens: { trilheiro: string; nome: strin
     corpo: [...porTrilheiro.entries()].map(([t, l]) => `${t}: ${l.join(', ')}.`).join(' '),
     url: '/manutencao',
   };
+}
+
+// ---------- Fila da manutenção em abas ----------
+
+export type Aba = 'FAZER' | 'SERVICO' | 'PECA' | 'FEITOS';
+
+export const ABAS: { id: Aba; nome: string; vazio: string }[] = [
+  { id: 'FAZER', nome: 'Para fazer', vazio: 'Nada esperando. Quando a equipe do trilheiro relatar um defeito, ele aparece aqui.' },
+  { id: 'SERVICO', nome: 'Em serviço', vazio: 'Ninguém está com defeito em mãos agora.' },
+  { id: 'PECA', nome: 'Esperando peça', vazio: 'Nenhum defeito esperando peça.' },
+  { id: 'FEITOS', nome: 'Feitos', vazio: 'Nenhum defeito fechado nos últimos dias.' },
+];
+
+/** Em qual aba da fila o defeito aparece. */
+export function abaDoStatus(status: string): Aba {
+  if (status === 'ASSUMIDO') return 'SERVICO';
+  if (status === 'AGUARDANDO_PECA') return 'PECA';
+  if (status === 'CONCLUIDO') return 'FEITOS';
+  return 'FAZER';
+}
+
+export function lerAba(v: string | undefined): Aba {
+  return ABAS.some((a) => a.id === v) ? (v as Aba) : 'FAZER';
+}
+
+/** Tempo do serviço já preenchido: de quando pegou até agora, só se for até 8 horas (senão a pessoa escreve). */
+export function tempoSugerido(desde: Date | null, agora: Date): string {
+  if (!desde) return '';
+  const min = Math.floor((agora.getTime() - desde.getTime()) / 60_000);
+  if (min < 1 || min > 8 * 60) return '';
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`;
 }

@@ -1,4 +1,5 @@
 // Manutenção dos trilheiros: tempo parado, peças reserva e checklist. Regras puras (sem banco).
+import { nomeDoDefeito } from '@/lib/domain/manutencaoTrilheiro';
 
 // ---------- Tempo parado ----------
 
@@ -118,4 +119,61 @@ export interface RespostaChecklist {
 
 export function contarProblemas(respostas: readonly Pick<RespostaChecklist, 'tipo' | 'valor'>[]): number {
   return respostas.filter((r) => r.tipo === 'OK_PROBLEMA' && r.valor === 'PROBLEMA').length;
+}
+
+// ---------- Resumo do mês (Administrativo) ----------
+
+export interface DefeitoDoMes {
+  gravidade: string;
+  parte: string;
+  item: string | null;
+  status: string;
+  lancadoEm: Date;
+  assumidoEm: Date | null;
+  concluidoEm: Date | null;
+}
+
+export interface ResumoDoMes {
+  relatados: number;
+  relatadosParou: number;
+  arrumados: number;
+  abertos: number;
+  /** Média de quanto o defeito esperou alguém pegar (dos pegos no mês). */
+  mediaPegarMs: number | null;
+  /** Média de quanto levou do relato até arrumar (dos arrumados no mês). */
+  mediaArrumarMs: number | null;
+  partes: { nome: string; n: number }[];
+  pecas: { nome: string; unidade: string; quantidade: number }[];
+}
+
+const dentro = (d: Date | null, de: Date, ate: Date) => !!d && d >= de && d < ate;
+const media = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+/** Números do mês: relatados, arrumados, médias para pegar e para arrumar, partes que mais deram defeito e peças usadas. */
+export function resumoDoMes(defeitos: DefeitoDoMes[], pecas: { nome: string; quantidade: number; unidade: string }[], de: Date, ate: Date): ResumoDoMes {
+  const relatados = defeitos.filter((d) => dentro(d.lancadoEm, de, ate));
+  const arrumados = defeitos.filter((d) => d.status === 'CONCLUIDO' && dentro(d.concluidoEm, de, ate));
+  const pegos = defeitos.filter((d) => dentro(d.assumidoEm, de, ate));
+  const partes = new Map<string, number>();
+  for (const d of relatados) {
+    const nome = nomeDoDefeito(d.parte, d.item);
+    partes.set(nome, (partes.get(nome) ?? 0) + 1);
+  }
+  const somadas = new Map<string, { nome: string; unidade: string; quantidade: number }>();
+  for (const p of pecas) {
+    const chave = `${chaveDePeca(p.nome)}|${p.unidade}`;
+    const atual = somadas.get(chave);
+    if (atual) atual.quantidade += p.quantidade;
+    else somadas.set(chave, { nome: p.nome.trim(), unidade: p.unidade, quantidade: p.quantidade });
+  }
+  return {
+    relatados: relatados.length,
+    relatadosParou: relatados.filter((d) => d.gravidade === 'PAROU').length,
+    arrumados: arrumados.length,
+    abertos: defeitos.filter((d) => d.status !== 'CONCLUIDO').length,
+    mediaPegarMs: media(pegos.map((d) => (d.assumidoEm as Date).getTime() - d.lancadoEm.getTime())),
+    mediaArrumarMs: media(arrumados.map((d) => (d.concluidoEm as Date).getTime() - d.lancadoEm.getTime())),
+    partes: [...partes.entries()].map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome)).slice(0, 5),
+    pecas: [...somadas.values()].sort((a, b) => b.quantidade - a.quantidade).slice(0, 8),
+  };
 }

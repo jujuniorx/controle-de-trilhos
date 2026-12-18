@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import { AtualizarAuto } from '@/components/AtualizarAuto';
 import { AtivarAvisos } from '@/components/patio/AtivarAvisos';
-import { AnelPrazo } from '@/components/manutencao/Anel';
 import { quandoFoi } from '@/components/manutencao/formato';
-import { IconeChecklist, IconeMais, IconeRelogio, IconeReserva } from '@/components/icones/Icones';
-import { reservasAbaixoDoMinimo, tempoParadoDoMes } from '@/lib/services/manutencaoExtras';
+import { IconeChecklist, IconeMais } from '@/components/icones/Icones';
+import { MenuManutencao } from '@/components/manutencao/MenuManutencao';
+import { reservasAbaixoDoMinimo } from '@/lib/services/manutencaoExtras';
 import { requireManutencao, podeAtender } from '@/lib/services/requireManutencao';
 import { chavePublicaPush } from '@/lib/services/push';
-import { defeitosAtuais, filaOrdenada, preventivas, situacaoDosTrilheiros, type Defeito, type SituacaoTrilheiro } from '@/lib/services/manutencaoTrilheiro';
-import { ehLobster, nomeDoDefeito, nomeDoItemLobster, rotuloGravidade, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
-import { assumirDefeitoAction } from './actions';
+import { defeitosAtuais, filaOrdenada, preventivas, situacaoDosTrilheiros, type Defeito } from '@/lib/services/manutencaoTrilheiro';
+import { ABAS, abaDoStatus, ehLobster, lerAba, nomeDoDefeito, rotuloGravidade, type Aba, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
+import { assumirDefeitoAction, pecaChegouAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +24,7 @@ function primeiroNome(nome: string) {
   return nome.split(' ')[0] ?? nome;
 }
 
-export default async function InicioManutencao() {
+export default async function InicioManutencao({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const sessao = await requireManutencao();
   const situacoes = await situacaoDosTrilheiros();
   const [defeitos, prevs] = await Promise.all([defeitosAtuais({ diasConcluidos: 3 }), preventivas(situacoes)]);
@@ -106,219 +106,111 @@ export default async function InicioManutencao() {
     );
   }
 
-  const [parado, abaixoMinimo] = await Promise.all([tempoParadoDoMes(), reservasAbaixoDoMinimo()]);
+  const { aba: abaTexto } = await searchParams;
+  const aba = lerAba(abaTexto);
+  const abaixoMinimo = await reservasAbaixoDoMinimo();
   const filaToda = filaOrdenada(defeitos, situacoes);
-  const fila = filaToda.filter((d) => !ehLobster(d)).slice(0, 14);
-  const filaLobster = filaToda.filter(ehLobster).slice(0, 14);
-  const pendentes = prevs.filter((p) => p.situacao.estado !== 'EM_DIA');
-  const proximas = prevs.filter((p) => p.situacao.estado === 'EM_DIA').slice(0, Math.max(0, 6 - pendentes.length));
-  const naFila = defeitos.filter((d) => d.status === 'ABERTO' && !ehLobster(d)).length;
-  const naFilaLobster = defeitos.filter((d) => d.status === 'ABERTO' && ehLobster(d)).length;
+  const daAba = (a: Aba) => filaToda.filter((d) => abaDoStatus(d.status) === a);
+  const contagem = Object.fromEntries(ABAS.map((a) => [a.id, daAba(a.id).length])) as Record<Aba, number>;
+  let lista = daAba(aba);
+  if (aba === 'SERVICO') lista = [...lista.filter((d) => d.assumidoPorId === sessao.userId), ...lista.filter((d) => d.assumidoPorId !== sessao.userId)];
+  if (aba === 'FEITOS') lista = [...lista].sort((a, b) => (b.concluidoEm?.getTime() ?? 0) - (a.concluidoEm?.getTime() ?? 0));
+  const meus = daAba('SERVICO').filter((d) => d.assumidoPorId === sessao.userId).length;
+  const vazio = ABAS.find((a) => a.id === aba)?.vazio ?? '';
 
   return (
-    <main className="mt-corpo">
+    <main className="mt-corpo mt-corpo--estreito mt-com-menu">
       <AtualizarAuto segundos={20} />
-      <div className="mt-cabeca">
-        <div>
-          <span className="mt-kicker mt-kicker--roxo">Painel da manutenção</span>
-          <h1 className="mt-titulo mt-titulo--grande">Trilheiros na usina</h1>
-        </div>
-        <div className="mt-chips">
-          <span className="mt-chip">Prazo na usina: {situacoes[0]?.prazo ?? 6} dias</span>
-          <span className="mt-chip">{naFila === 0 ? 'Fila vazia' : `${naFila} na fila`}</span>
-          <span className="mt-chip">{naFilaLobster === 0 ? 'Lobster sem fila' : `Lobster: ${naFilaLobster} na fila`}</span>
-        </div>
+      <div>
+        <h1 className="mt-titulo">Meu trabalho</h1>
+        <p className="mt-sub">
+          {contagem.FAZER === 0 && meus === 0
+            ? `Olá, ${primeiroNome(sessao.nome)}. Nada esperando por você agora.`
+            : `Olá, ${primeiroNome(sessao.nome)}. ${contagem.FAZER === 0 ? 'Nenhum defeito novo' : `${contagem.FAZER} ${contagem.FAZER === 1 ? 'defeito esperando alguém' : 'defeitos esperando alguém'}`}${meus ? `, ${meus} com você` : ''}.`}
+        </p>
       </div>
 
-      <nav className="mt-atalhos" aria-label="Atalhos da manutenção">
-        <Link href="/manutencao/reservas" className={`mt-atalho ${abaixoMinimo ? 'mt-atalho--alerta' : ''}`}>
-          <IconeReserva size={22} />
-          <span>
-            <b>Peças reserva</b>
-            <span>{abaixoMinimo ? `${abaixoMinimo} ${abaixoMinimo === 1 ? 'peça' : 'peças'} para repor` : 'Tudo em dia'}</span>
-          </span>
-        </Link>
-        <Link href="/manutencao/checklist" className="mt-atalho">
-          <IconeChecklist size={22} />
-          <span>
-            <b>Checklist da descarga</b>
-            <span>Preencher no celular</span>
-          </span>
-        </Link>
+      <nav className="mt-abas" aria-label="Situação dos defeitos">
+        {ABAS.map((a) => (
+          <Link key={a.id} href={a.id === 'FAZER' ? '/manutencao' : `/manutencao?aba=${a.id}`} className="mt-aba" aria-current={aba === a.id ? 'page' : undefined}>
+            <span className="mt-aba-num">{contagem[a.id]}</span>
+            {a.nome}
+          </Link>
+        ))}
       </nav>
 
-      <section className="mt-painel" aria-labelledby="parado">
-        <div className="mt-cabeca">
-          <h2 id="parado" className="mt-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <IconeRelogio size={20} /> Tempo parado em {parado.mes}
-          </h2>
-          <span className="mt-meta">Horas corridas, de quando relataram &ldquo;Parou&rdquo; até resolver</span>
-        </div>
-        <div className="mt-parado">
-          {parado.trilheiros.map((t) => (
-            <div key={t.trilheiro} className={`mt-parado-item ${t.aindaParado ? 'mt-parado-item--agora' : ''}`}>
-              <span className="mt-codigo" style={{ fontSize: 24 }}>{t.trilheiro}</span>
-              <b>{t.texto}</b>
-              <span className="mt-meta">{t.aindaParado ? 'Parado agora' : t.principal ? `Mais tempo: ${t.principal}` : 'Não parou no mês'}</span>
-            </div>
+      {lista.length === 0 ? (
+        <p className="mt-vazio">{vazio}</p>
+      ) : (
+        <div className="mt-lista-trabalho">
+          {lista.map((d) => (
+            <CartaoTrabalho key={d.id} d={d} eu={sessao.userId} />
           ))}
         </div>
-      </section>
+      )}
 
-      <div className="mt-grade-trilheiros">
-        {situacoes.map((s) => (
-          <CartaoAnel key={s.trilheiro} s={s} defeitos={defeitos.filter((d) => d.trilheiro === s.trilheiro)} pendentes={prevs.filter((p) => p.trilheiro === s.trilheiro && p.situacao.estado !== 'EM_DIA').length} />
-        ))}
-      </div>
-
-      <div className="mt-colunas">
-        <section className="mt-painel mt-col-grande" aria-labelledby="fila">
-          <div className="mt-cabeca">
-            <h2 id="fila" className="mt-h2">
-              Fila de defeitos
-            </h2>
-            <span className="mt-meta">Parou primeiro, depois quem está há mais tempo na usina</span>
-          </div>
-          {fila.length === 0 ? (
-            <p className="mt-vazio">Nenhum defeito aberto. Quando a equipe do trilheiro relatar um, ele aparece aqui e chega aviso no celular de quem ligou os avisos.</p>
-          ) : (
-            fila.map((d) => <LinhaFila key={d.id} d={d} />)
-          )}
-        </section>
-
-        <section className="mt-painel mt-col-lado" aria-labelledby="prev">
-          <h2 id="prev" className="mt-h2">
-            Preventivas
-          </h2>
-          <span className="mt-meta">Por dias, sem horímetro. &quot;Nesta passagem&quot; vence antes do trilheiro sair.</span>
-          {prevs.length === 0 ? (
-            <p className="mt-vazio">Nenhuma preventiva cadastrada. Abra um trilheiro e cadastre as dele: troca de óleo, filtros, revisão, conferências.</p>
-          ) : (
-            [...pendentes, ...proximas].map((p) => (
-              <Link key={p.id} href={`/manutencao/trilheiro/${p.trilheiro}#preventivas`} className="mt-prev-linha">
-                <span className={`mt-ponto mt-cor--${p.situacao.estado}`} />
-                <span className="mt-prev-texto">
-                  <b>
-                    {p.trilheiro} · {p.nome}
-                  </b>
-                  <span>{p.ultima ? `Última em ${p.ultima.slice(8, 10)}/${p.ultima.slice(5, 7)}` : 'Nunca registrada'}</span>
-                </span>
-                <span className={`mt-prev-quando mt-txt--${p.situacao.estado}`}>{p.situacao.texto}</span>
-              </Link>
-            ))
-          )}
-          {pendentes.length === 0 && prevs.length > 0 && <p className="mt-ok">Nada vencido nem pendente nesta passagem.</p>}
-        </section>
-      </div>
-
-      <section className="mt-painel" aria-labelledby="lobster">
-        <div className="mt-cabeca">
-          <h2 id="lobster" className="mt-h2">
-            Lobster
-          </h2>
-          <span className="mt-meta">A escavadeira de cada trilheiro. O operador lança aqui o que deu nela.</span>
-        </div>
-        <div className="mt-chips" style={{ marginBottom: 10 }}>
-          {situacoes.map((s) => {
-            const n = defeitos.filter((d) => d.trilheiro === s.trilheiro && ehLobster(d) && d.status !== 'CONCLUIDO').length;
-            return (
-              <span key={s.trilheiro} className="mt-chip">
-                Lobster {s.trilheiro}: {n === 0 ? 'ok' : `${n} ${n === 1 ? 'aberto' : 'abertos'}`}
-              </span>
-            );
-          })}
-        </div>
-        {filaLobster.length === 0 ? (
-          <p className="mt-vazio">Nenhum problema da Lobster aberto. Quando o operador lançar um, ele aparece aqui.</p>
-        ) : (
-          filaLobster.map((d) => <LinhaFila key={d.id} d={d} />)
-        )}
-      </section>
-
-      <div className="mt-colunas">
-        <div className="mt-col-grande">
-          <AtivarAvisos
-            chavePublica={chave}
-            aparencia="manutencao"
-            area="manutencao"
-            titulo="Avisos no celular"
-            descricao="Receba um aviso quando a equipe do trilheiro relatar um defeito."
-            ocultarQuandoLigado
-          />
-        </div>
-      </div>
-
-      <div className="mt-rodape-fixo">
-        <Link href="/manutencao/relatar" className="mt-btn mt-btn--sec">
-          <IconeMais size={20} strokeWidth={2.6} /> Relatar defeito
-        </Link>
-      </div>
+      <MenuManutencao ativo="trabalho" alerta={{ mais: abaixoMinimo }} />
     </main>
   );
 }
 
-function CartaoAnel({ s, defeitos, pendentes }: { s: SituacaoTrilheiro; defeitos: Defeito[]; pendentes: number }) {
-  const abertos = defeitos.filter((d) => d.status !== 'CONCLUIDO' && !ehLobster(d));
-  const daLobster = defeitos.filter((d) => d.status !== 'CONCLUIDO' && ehLobster(d));
-  const parou = abertos.filter((d) => d.gravidade === 'PAROU').length;
-  const borda = s.estado === 'ESTOUROU' ? 'mt-card--parou' : s.estado === 'PERTO' ? 'mt-card--perto' : s.estado === 'OK' ? 'mt-card--ok' : '';
+const ROTULO_GRAVIDADE: Record<string, string> = { PAROU: 'Parou', RESTRICAO: 'Com restrição', AVISO: 'Só aviso' };
+
+function CartaoTrabalho({ d, eu }: { d: Defeito; eu: string }) {
+  const concluido = d.status === 'CONCLUIDO';
+  const cor = concluido ? 'CONCLUIDO' : d.gravidade;
+  const comigo = d.assumidoPorId === eu;
+  const situacao = concluido
+    ? `Arrumado por ${d.feitoPor ?? d.concluidoPorNome ?? '—'} · ${quandoFoi(d.concluidoEm)}`
+    : d.status === 'AGUARDANDO_PECA'
+      ? `Esperando peça · ${comigo ? 'com você' : `com ${d.assumidoPorNome ?? '—'}`}`
+      : d.status === 'ASSUMIDO'
+        ? `${comigo ? 'Com você' : `Com ${d.assumidoPorNome}`} · desde ${quandoFoi(d.assumidoEm)}`
+        : null;
   return (
-    <Link href={`/manutencao/trilheiro/${s.trilheiro}`} className={`mt-card mt-card-link mt-anel-cartao ${borda}`}>
-      <AnelPrazo dia={s.dia} prazo={s.prazo} estado={s.estado} />
-      <div className="mt-anel-info">
-        <span className="mt-codigo">{s.trilheiro}</span>
-        <span className={`mt-parte-estado ${s.estado ? `mt-txt--${s.estado}` : 'mt-txt--suave'}`}>{s.frase}</span>
-        <span className="mt-meta">{s.chegada ? `Chegou em ${s.chegada.slice(8, 10)}/${s.chegada.slice(5, 7)}` : (s.local ?? 'Sem chegada lançada')}</span>
-        <div className="mt-chips">
-          <span className="mt-chip">
-            {abertos.length === 0 ? 'Sem defeitos' : `${abertos.length} ${abertos.length === 1 ? 'defeito' : 'defeitos'}${parou ? ` · ${parou} parou` : ''}`}
-          </span>
-          <span className="mt-chip">{pendentes === 0 ? 'Preventivas em dia' : `${pendentes} ${pendentes === 1 ? 'preventiva' : 'preventivas'}`}</span>
-          <span className="mt-chip">
-            {daLobster.length === 0 ? 'Lobster ok' : `Lobster: ${daLobster.length}${daLobster[0]?.item ? ` · ${nomeDoItemLobster(daLobster[0].item)}` : ''}`}
+    <article className={`mt-trab mt-trab--${cor}`}>
+      <Link href={`/manutencao/defeito/${d.id}`} className="mt-trab-corpo">
+        <div className="mt-trab-topo">
+          <span className="mt-trab-cod">{d.trilheiro}</span>
+          <span className="mt-trab-tags">
+            {ehLobster(d) && <span className="mt-pill mt-pill--neutro">Lobster</span>}
+            {!concluido && <span className={`mt-pill mt-pill--${d.gravidade}`}>{ROTULO_GRAVIDADE[d.gravidade] ?? d.gravidade}</span>}
+            {concluido && <span className="mt-pill mt-pill--CONCLUIDO">Arrumado</span>}
           </span>
         </div>
-      </div>
-    </Link>
-  );
-}
-
-const COR_BARRA: Record<string, string> = { PAROU: '#e5534b', RESTRICAO: '#f0a531', AVISO: '#4c9be6', CONCLUIDO: '#2fb878' };
-
-function LinhaFila({ d }: { d: Defeito }) {
-  const concluido = d.status === 'CONCLUIDO';
-  const status = concluido
-    ? `Feito · ${d.feitoPor ?? d.concluidoPorNome ?? ''}`
-    : d.status === 'AGUARDANDO_PECA'
-      ? `Aguardando peça · ${d.assumidoPorNome ?? ''}`
-      : d.status === 'ASSUMIDO'
-      ? `Em serviço · ${d.assumidoPorNome ?? ''}`
-      : `Na fila · ${quandoFoi(d.lancadoEm)}`;
-  return (
-    <div className="mt-fila-linha">
-      <span className="mt-fila-barra" style={{ background: COR_BARRA[concluido ? 'CONCLUIDO' : d.gravidade] }} />
-      <span className="mt-fila-cod">{d.trilheiro}</span>
-      <Link href={`/manutencao/defeito/${d.id}`} className="mt-fila-texto">
-        <b>{d.descricao}</b>
-        <span>
-          {nomeDoDefeito(d.parte, d.item)} · {d.lancadoPorNome}
+        <b className="mt-trab-parte">{nomeDoDefeito(d.parte, d.item)}</b>
+        <p className="mt-trab-desc">{d.descricao}</p>
+        <span className="mt-meta">
+          {d.lancadoPorNome} · {quandoFoi(d.lancadoEm)}
+          {d.audios.length > 0 && ' · áudio'}
+          {d.fotos.length > 0 && ` · ${d.fotos.length === 1 ? 'foto' : `${d.fotos.length} fotos`}`}
         </span>
+        {situacao && <span className={`mt-trab-situacao ${d.status === 'AGUARDANDO_PECA' ? 'mt-txt--RESTRICAO' : concluido ? 'mt-txt--CONCLUIDO' : 'mt-txt--roxo'}`}>{situacao}</span>}
       </Link>
-      <div className="mt-fila-acoes">
-        <span className={`mt-fila-status ${concluido ? 'mt-txt--CONCLUIDO' : d.status === 'AGUARDANDO_PECA' ? 'mt-txt--AVISO' : d.status === 'ASSUMIDO' ? 'mt-txt--roxo' : 'mt-txt--suave'}`}>{status}</span>
-        {d.status === 'ABERTO' ? (
-          <form action={assumirDefeitoAction}>
-            <input type="hidden" name="id" value={d.id} />
-            <button type="submit" className="mt-btn mt-btn--pequeno">
-              Assumir
-            </button>
-          </form>
-        ) : (
-          <Link href={`/manutencao/defeito/${d.id}`} className="mt-btn mt-btn--sec mt-btn--pequeno">
-            {concluido ? 'Ver' : 'Abrir'}
-          </Link>
-        )}
-      </div>
-    </div>
+      {d.status === 'ABERTO' ? (
+        <form action={assumirDefeitoAction}>
+          <input type="hidden" name="id" value={d.id} />
+          <input type="hidden" name="abrir" value="1" />
+          <button type="submit" className="mt-btn mt-btn--cheio">
+            Vou arrumar
+          </button>
+        </form>
+      ) : d.status === 'AGUARDANDO_PECA' ? (
+        <form action={pecaChegouAction}>
+          <input type="hidden" name="id" value={d.id} />
+          <button type="submit" className="mt-btn mt-btn--cheio">
+            Chegou a peça
+          </button>
+        </form>
+      ) : d.status === 'ASSUMIDO' ? (
+        <Link href={`/manutencao/defeito/${d.id}`} className="mt-btn mt-btn--roxo mt-btn--cheio">
+          {comigo ? 'Continuar' : 'Abrir'}
+        </Link>
+      ) : (
+        <Link href={`/manutencao/defeito/${d.id}`} className="mt-btn mt-btn--sec mt-btn--cheio">
+          Ver o que foi feito
+        </Link>
+      )}
+    </article>
   );
 }

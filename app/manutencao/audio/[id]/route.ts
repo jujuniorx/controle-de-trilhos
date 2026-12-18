@@ -12,7 +12,8 @@ const TIPOS = new Set(['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'au
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const token = (await cookies()).get('sessao_admin')?.value;
   const sessao = token ? await validarSessao(token) : null;
-  if (!sessao || !podeEntrar(sessao.role, sessao.extras, 'MANUTENCAO')) return new Response('Sem acesso', { status: 401 });
+  // O Administrativo acompanha a manutenção: vê as fotos e ouve os áudios dos defeitos (só leitura).
+  if (!sessao || !(podeEntrar(sessao.role, sessao.extras, 'MANUTENCAO') || podeEntrar(sessao.role, sessao.extras, 'ADMIN'))) return new Response('Sem acesso', { status: 401 });
   const { id } = await params;
   if (!/^[a-z0-9]{10,40}$/i.test(id)) return new Response('Não encontrado', { status: 404 });
   const a = await audioPorId(id);

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { IconeMicrofone, IconeParar } from '@/components/icones/Icones';
 
 const MAXIMO_S = 90;
+/** Mesmo limite do servidor (base64): acima disso o áudio não seria aceito. */
+const TAMANHO_MAX = 2_800_000;
 
 function tipoSuportado(): string {
   if (typeof MediaRecorder === 'undefined') return '';
@@ -64,7 +66,16 @@ export function GravarAudio({ audio, onPronto, onApagar }: { audio: string; onPr
           setErro('O áudio ficou vazio. Tente de novo.');
           return;
         }
-        onPronto(await paraDataUrl(blob), dur);
+        try {
+          const dataUrl = await paraDataUrl(blob);
+          if (dataUrl.length > TAMANHO_MAX) {
+            setErro('O áudio ficou longo demais para enviar. Grave de novo, mais curto (até 1 minuto).');
+            return;
+          }
+          onPronto(dataUrl, dur);
+        } catch {
+          setErro('Não consegui guardar o áudio. Tente gravar de novo.');
+        }
       };
       gravador.current = g;
       inicio.current = Date.now();

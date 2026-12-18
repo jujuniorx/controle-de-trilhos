@@ -67,11 +67,12 @@ let enviando = false;
  * Tenta enviar os relatos guardados, do mais antigo ao mais novo. Para no primeiro erro de rede
  * (continua sem sinal). Um relato recusado pelo servidor (dado inválido) sai da fila e é contado.
  */
-export async function enviarGuardados(): Promise<{ enviados: number; recusados: number; restam: number }> {
-  if (enviando) return { enviados: 0, recusados: 0, restam: (await relatosGuardados()).length };
+export async function enviarGuardados(): Promise<{ enviados: number; recusados: number; restam: number; motivos: string[] }> {
+  if (enviando) return { enviados: 0, recusados: 0, restam: (await relatosGuardados()).length, motivos: [] };
   enviando = true;
   let enviados = 0;
   let recusados = 0;
+  const motivos: string[] = [];
   try {
     for (const r of await relatosGuardados()) {
       if (!navigator.onLine) break;
@@ -83,12 +84,15 @@ export async function enviarGuardados(): Promise<{ enviados: number; recusados: 
       }
       await tirar(r.clienteId);
       if (resultado.ok) enviados++;
-      else recusados++;
+      else {
+        recusados++;
+        motivos.push(`${r.resumo}: ${resultado.erro}`);
+      }
     }
   } finally {
     enviando = false;
   }
   const restam = (await relatosGuardados()).length;
   if (enviados || recusados) window.dispatchEvent(new Event(EVENTO_FILA));
-  return { enviados, recusados, restam };
+  return { enviados, recusados, restam, motivos };
 }

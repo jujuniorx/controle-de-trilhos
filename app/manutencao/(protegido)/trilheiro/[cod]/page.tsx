@@ -240,7 +240,7 @@ function CartaoDefeito({ d }: { d: Defeito }) {
         {d.fotos.length > 0 ? ' · com foto' : ''}
       </span>
       <span className={`mt-parte-estado ${d.status === 'ASSUMIDO' ? 'mt-txt--roxo' : d.status === 'AGUARDANDO_PECA' ? 'mt-txt--AVISO' : 'mt-txt--suave'}`} style={{ marginTop: 4 }}>
-        {d.status === 'ASSUMIDO' ? `Em serviço · ${d.assumidoPorNome}` : d.status === 'AGUARDANDO_PECA' ? `Aguardando peça · ${d.assumidoPorNome ?? ''}` : 'Na fila · ninguém assumiu ainda'}
+        {d.status === 'ASSUMIDO' ? `Em serviço · ${d.assumidoPorNome}` : d.status === 'AGUARDANDO_PECA' ? `Esperando peça · ${d.assumidoPorNome ?? ''}` : 'Na fila · ninguém assumiu ainda'}
       </span>
     </Link>
   );

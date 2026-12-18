@@ -98,7 +98,7 @@
 .mt-txt--roxo { color: var(--mt-roxo-claro); }
 
 .mt-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 20px;
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 20px;
   border-radius: 14px; border: 0; background: var(--mt-verde); color: #0d1014 !important; font-weight: 800; font-size: 17px;
   cursor: pointer; font-family: inherit; text-align: center;
 }
@@ -357,3 +357,82 @@
 .mt-ck-detalhe { min-height: 70px; padding: 10px; resize: vertical; }
 .mt-ck-avisar { font-size: 14px; color: var(--mt-roxo-claro); }
 .mt-feito-icone { width: 76px; height: 76px; border-radius: 50%; background: var(--mt-verde-fundo); color: var(--mt-verde); display: flex; align-items: center; justify-content: center; }
+
+/* Menu de baixo de quem arruma (Trabalho, Trilheiros, Mais) */
+.mt-com-menu { padding-bottom: 110px; }
+.mt-menu {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 16;
+  background: rgba(13, 16, 20, .97); border-top: 1px solid var(--mt-linha-2);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.mt-menu-itens { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); }
+.mt-menu-item {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 4px 10px;
+  font-size: 13px; font-weight: 700; color: var(--mt-fraco) !important;
+}
+.mt-menu-item[aria-current='page'] { color: var(--mt-roxo-claro) !important; }
+.mt-menu-icone { position: relative; display: inline-flex; }
+.mt-menu-ponto { position: absolute; top: -2px; right: -5px; width: 9px; height: 9px; border-radius: 5px; background: var(--mt-vermelho); }
+.mt-mais { display: flex; flex-direction: column; gap: 10px; }
+
+/* Abas da fila: quatro quadros com o número grande */
+.mt-abas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.mt-aba {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 8px 4px;
+  border-radius: 14px; background: var(--mt-card); border: 1px solid var(--mt-linha); text-align: center;
+  font-size: 13px; font-weight: 700; line-height: 1.15; color: var(--mt-suave) !important;
+}
+.mt-aba-num { font-family: var(--font-barlow-cond), sans-serif; font-size: 26px; font-weight: 800; line-height: 1; color: var(--mt-texto); }
+.mt-aba[aria-current='page'] { background: rgba(166, 140, 242, .14); border: 2px solid var(--mt-roxo); color: var(--mt-roxo-claro) !important; }
+.mt-aba[aria-current='page'] .mt-aba-num { color: var(--mt-roxo-claro); }
+
+/* Cartão do trabalho: um defeito, um botão */
+.mt-lista-trabalho { display: flex; flex-direction: column; gap: 12px; }
+.mt-trab {
+  display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px;
+  background: var(--mt-card); border: 1px solid var(--mt-linha-2); border-left: 5px solid var(--mt-linha);
+}
+.mt-trab--PAROU { border-left-color: var(--mt-vermelho); }
+.mt-trab--RESTRICAO { border-left-color: var(--mt-amarelo); }
+.mt-trab--AVISO { border-left-color: var(--mt-azul); }
+.mt-trab--CONCLUIDO { border-left-color: var(--mt-verde); }
+.mt-trab-corpo { display: flex; flex-direction: column; gap: 4px; }
+.mt-trab-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mt-trab-cod { font-family: var(--font-barlow-cond), sans-serif; font-size: 28px; font-weight: 800; line-height: 1; }
+.mt-trab-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.mt-trab-parte { font-size: 17px; margin-top: 4px; }
+.mt-trab-desc { margin: 0; font-size: 15px; color: var(--mt-suave); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mt-trab-situacao { font-size: 14px; font-weight: 700; margin-top: 2px; }
+
+/* Defeito: linha do tempo maior e botão do próximo passo */
+.mt-linha-tempo { display: flex; flex-direction: column; margin-top: 12px; }
+.mt-lt-passo { display: flex; gap: 12px; }
+.mt-lt-trilho { display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
+.mt-lt-bola { width: 14px; height: 14px; border-radius: 7px; background: var(--mt-verde); flex: none; }
+.mt-lt-bola--agora { background: transparent; border: 3px solid var(--mt-amarelo); }
+.mt-lt-bola--depois { background: var(--mt-linha); }
+.mt-lt-linha { width: 2px; flex: 1; min-height: 18px; background: var(--mt-verde); margin: 2px 0; }
+.mt-lt-linha--cinza { background: var(--mt-linha); }
+.mt-lt-texto { display: flex; flex-direction: column; padding-bottom: 12px; font-size: 15px; line-height: 1.3; }
+.mt-lt-texto span { font-size: 13px; color: var(--mt-suave); }
+.mt-proximo { display: flex; flex-direction: column; gap: 6px; }
+
+/* Terminar em passos */
+.mt-passos-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mt-passos-barra { display: flex; gap: 6px; }
+.mt-passos-barra span { width: 28px; height: 5px; border-radius: 3px; background: var(--mt-linha); }
+.mt-passos-barra span[data-feito='1'] { background: var(--mt-roxo); }
+.mt-grande { display: flex; flex-direction: column; gap: 10px; }
+.mt-grande button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 64px; padding: 12px 16px; border-radius: 14px;
+  background: var(--mt-card-2); border: 2px solid var(--mt-linha); color: var(--mt-texto); font-family: inherit; text-align: left; cursor: pointer;
+}
+.mt-grande button b { font-size: 18px; }
+.mt-grande button span { font-size: 14px; color: var(--mt-suave); }
+.mt-grande button[aria-pressed='true'] { border-color: var(--mt-roxo); background: rgba(166, 140, 242, .12); }
+.mt-grande button.mt-grande--RESOLVIDO[aria-pressed='true'] { border-color: var(--mt-verde); background: var(--mt-verde-fundo); }
+.mt-grande button.mt-grande--AGUARDANDO_PECA[aria-pressed='true'] { border-color: var(--mt-amarelo); background: var(--mt-amarelo-fundo); }
+.mt-sim-nao { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mt-resumo { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--mt-card-2); font-size: 15px; }
+.mt-resumo span { color: var(--mt-suave); font-size: 13px; }
+.mt-botoes-passo { display: grid; grid-template-columns: auto 1fr; gap: 10px; }

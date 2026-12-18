@@ -6,6 +6,7 @@ import {
   estadoReserva,
   formatarDuracao,
   janelaDoMes,
+  resumoDoMes,
   tempoParado,
 } from '@/lib/domain/manutencaoExtras';
 
@@ -76,5 +77,50 @@ describe('checklist', () => {
         { tipo: 'TEXTO', valor: 'PROBLEMA' },
       ]),
     ).toBe(1);
+  });
+});
+
+describe('resumo do mês para o administrativo', () => {
+  const de = new Date('2026-12-01T03:00:00Z');
+  const ate = new Date('2027-01-01T03:00:00Z');
+  const h = (s: string) => new Date(s);
+  const defeitos = [
+    { gravidade: 'PAROU', parte: 'GERADOR', item: null, status: 'CONCLUIDO', lancadoEm: h('2026-12-10T10:00:00Z'), assumidoEm: h('2026-12-10T11:00:00Z'), concluidoEm: h('2026-12-10T14:00:00Z') },
+    { gravidade: 'RESTRICAO', parte: 'GERADOR', item: null, status: 'ASSUMIDO', lancadoEm: h('2026-12-12T10:00:00Z'), assumidoEm: h('2026-12-12T13:00:00Z'), concluidoEm: null },
+    { gravidade: 'AVISO', parte: 'LOBSTER', item: 'GARRA', status: 'ABERTO', lancadoEm: h('2026-12-15T10:00:00Z'), assumidoEm: null, concluidoEm: null },
+    // relatado no mês passado, arrumado neste
+    { gravidade: 'RESTRICAO', parte: 'ELETRICA', item: null, status: 'CONCLUIDO', lancadoEm: h('2026-11-28T10:00:00Z'), assumidoEm: h('2026-11-28T12:00:00Z'), concluidoEm: h('2026-12-02T10:00:00Z') },
+  ];
+  const pecas = [
+    { nome: 'Filtro de diesel', quantidade: 2, unidade: 'un' },
+    { nome: 'filtro de diesel ', quantidade: 1, unidade: 'un' },
+    { nome: 'Óleo hidráulico', quantidade: 1.5, unidade: 'L' },
+  ];
+  it('conta relatados, arrumados e abertos', () => {
+    const r = resumoDoMes(defeitos, pecas, de, ate);
+    expect(r.relatados).toBe(3);
+    expect(r.relatadosParou).toBe(1);
+    expect(r.arrumados).toBe(2);
+    expect(r.abertos).toBe(2);
+  });
+  it('calcula as médias para pegar e para arrumar', () => {
+    const r = resumoDoMes(defeitos, pecas, de, ate);
+    // pegos no mês: 1h e 3h; o de novembro foi pego em novembro
+    expect(r.mediaPegarMs).toBe(2 * 3_600_000);
+    // arrumados no mês: 4h e 4 dias
+    expect(r.mediaArrumarMs).toBe((4 * 3_600_000 + 4 * 86_400_000) / 2);
+  });
+  it('lista as partes que mais deram defeito e soma as peças pelo nome', () => {
+    const r = resumoDoMes(defeitos, pecas, de, ate);
+    expect(r.partes[0]).toEqual({ nome: 'Gerador', n: 2 });
+    expect(r.partes[1].nome).toContain('Lobster');
+    expect(r.pecas[0]).toEqual({ nome: 'Filtro de diesel', unidade: 'un', quantidade: 3 });
+    expect(r.pecas).toHaveLength(2);
+  });
+  it('sem nada no mês, médias vazias', () => {
+    const r = resumoDoMes([], [], de, ate);
+    expect(r.mediaPegarMs).toBeNull();
+    expect(r.mediaArrumarMs).toBeNull();
+    expect(r.partes).toEqual([]);
   });
 });

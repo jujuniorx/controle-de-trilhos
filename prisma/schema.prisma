@@ -1111,6 +1111,7 @@ model ManutServico {
   feitoEm        DateTime     @default(now())
   pecas          ManutPeca[]
   fotos          ManutFoto[]
+  audios         ManutAudio[]
 
   @@index([defeitoId])
 }
@@ -1170,8 +1171,12 @@ model ManutAudio {
   dados     String
   segundos  Int
   criadoEm  DateTime     @default(now())
+  /// Áudio de quem arrumou: ligado ao registro de serviço. Sem ele, é o áudio do relato.
+  servicoId String?
+  servico   ManutServico? @relation(fields: [servicoId], references: [id], onDelete: Cascade)
 
   @@index([defeitoId])
+  @@index([servicoId])
 }
 
 // Peças que a manutenção quer ter de reserva na usina: mínimo e quanto tem.
