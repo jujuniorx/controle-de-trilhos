@@ -55,7 +55,11 @@ export function middleware(request: NextRequest) {
   const ehDesenvolvimento = process.env.NODE_ENV === 'development';
   const csp = [
     "default-src 'self'",
-    "img-src 'self' data:",
+    // blob: é a foto tirada no celular, lida para ser reduzida antes de subir; data: é a foto/áudio já reduzidos.
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
     "style-src 'self' 'unsafe-inline'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${ehDesenvolvimento ? " 'unsafe-eval'" : ''}`,
     // Sem fallback via default-src: precisam ser declarados explicitamente.

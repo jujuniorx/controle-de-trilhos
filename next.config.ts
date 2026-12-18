@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
     return [
       // Páginas autenticadas nunca ficam em cache (botão Voltar depois de sair não mostra dados).
       {
-        source: "/(admin|portaria|patio)/:path*",
+        source: "/(admin|portaria|patio|manutencao)/:path*",
         headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
       },
       {

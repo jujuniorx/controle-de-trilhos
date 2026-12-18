@@ -297,9 +297,12 @@ self.addEventListener('push', (event) => {
       body: aviso.corpo,
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      tag: 'carreta-liberada',
+      // Cada aviso fica na barra de notificações: um novo só substitui outro igual (mesmo texto e tela)
+      // ou do mesmo assunto, quando o servidor manda a marcação (tag).
+      tag: aviso.tag || [aviso.titulo, aviso.corpo, aviso.url].join('|').slice(0, 200),
       renotify: true,
       requireInteraction: true,
+      vibrate: [250, 120, 250, 120, 400],
       data: { url: aviso.url },
     }),
   );

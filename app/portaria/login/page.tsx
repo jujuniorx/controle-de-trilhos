@@ -36,6 +36,9 @@ export default function LoginPortariaPage() {
         <Link href="/" className="btn btn-ghost mt-6 h-12 w-full">
           Voltar ao início (trocar de setor)
         </Link>
+        <Link href="/privacidade" className="mt-3 block text-center text-xs text-ink-dim underline hover:text-ink">
+          Privacidade e cookies
+        </Link>
       </div>
     </TelaEntrada>
   );

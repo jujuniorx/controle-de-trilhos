@@ -5,6 +5,8 @@ export interface AvisoPush {
   corpo: string;
   /** Tela que abre ao tocar no aviso. */
   url: string;
+  /** Assunto do aviso: um novo com a mesma marcação substitui o anterior. Sem ela, só um aviso igual substitui. */
+  tag?: string;
 }
 
 /** Chaves VAPID (web push). Sem elas o aviso no tablet fica desligado, mas o resto do sistema funciona. */
