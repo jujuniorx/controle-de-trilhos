@@ -6,7 +6,7 @@ import { diaHora, quandoFoi } from '@/components/manutencao/formato';
 import { ConcluirDefeito } from '@/components/manutencao/ConcluirDefeito';
 import { requireManutencao, podeAtender, podeTudo } from '@/lib/services/requireManutencao';
 import { defeitoPorId, historicoDaParte } from '@/lib/services/manutencaoTrilheiro';
-import { formatarMinutos, nomeDaParte, rotuloGravidade, type Gravidade, type TrilheiroManut } from '@/lib/domain/manutencaoTrilheiro';
+import { formatarMinutos, nomeDoDefeito, rotuloGravidade, type Gravidade, type TrilheiroManut } from '@/lib/domain/manutencaoTrilheiro';
 import { apagarDefeitoAction, assumirDefeitoAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
   const d = await defeitoPorId(id);
   if (!d) notFound();
   const atende = podeAtender(sessao.role);
-  const hist = atende ? await historicoDaParte(d.trilheiro as TrilheiroManut, d.parte, d.id) : null;
+  const hist = atende ? await historicoDaParte(d.trilheiro as TrilheiroManut, d.parte, d.id, d.item) : null;
   const concluido = d.status === 'CONCLUIDO';
   const podeApagar = sessao.role === 'DONO' || (d.status === 'ABERTO' && (podeTudo(sessao.role) || d.lancadoPorId === sessao.userId));
 
@@ -32,7 +32,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
           </Link>
           <div>
             <span className={`mt-kicker ${atende ? 'mt-kicker--roxo' : ''}`}>Defeito · {d.trilheiro}</span>
-            <h1 className="mt-titulo">{nomeDaParte(d.parte)}</h1>
+            <h1 className="mt-titulo">{nomeDoDefeito(d.parte, d.item)}</h1>
           </div>
         </div>
         <span className={`mt-pill mt-pill--${concluido ? 'CONCLUIDO' : d.gravidade}`}>{concluido ? 'Resolvido' : rotuloGravidade(d.gravidade as Gravidade)}</span>
@@ -52,7 +52,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
         </span>
         {d.fotos.map((f) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={f.id} className="mt-foto" src={`/manutencao/foto/${f.id}`} alt={`Foto do defeito no ${nomeDaParte(d.parte)}`} style={{ marginTop: 10 }} />
+          <img key={f.id} className="mt-foto" src={`/manutencao/foto/${f.id}`} alt={`Foto do defeito no ${nomeDoDefeito(d.parte, d.item)}`} style={{ marginTop: 10 }} />
         ))}
         <div className="mt-tempo">
           <div className="mt-tempo-passo">
@@ -123,7 +123,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
       {hist && (
         <div className="mt-aviso mt-aviso--roxo">
           <span>
-            <b>{nomeDaParte(d.parte)} do {d.trilheiro}:</b> {hist.total} {hist.total === 1 ? 'defeito' : 'defeitos'} em {hist.ano}.
+            <b>{nomeDoDefeito(d.parte, d.item)} do {d.trilheiro}:</b> {hist.total} {hist.total === 1 ? 'defeito' : 'defeitos'} em {hist.ano}.
             {hist.ultimo
               ? ` Antes deste: ${diaHora(hist.ultimo.lancadoEm)}, "${hist.ultimo.descricao.slice(0, 80)}"${hist.ultimo.feitoPor ? `, feito por ${hist.ultimo.feitoPor}` : ''}.`
               : ' É o primeiro registro desta parte.'}

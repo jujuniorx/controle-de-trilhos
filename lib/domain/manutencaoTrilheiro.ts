@@ -7,7 +7,7 @@ export type TrilheiroManut = (typeof TRILHEIROS_MANUT)[number];
 
 export const PARTES_TRILHEIRO = [
   { id: 'GERADOR', nome: 'Gerador', sub: 'Partida, bateria, carga' },
-  { id: 'LOBSTER', nome: 'Lobster', sub: 'Lança, garra, cabine' },
+  { id: 'LOBSTER', nome: 'Lobster', sub: 'A escavadeira: garra, motor, cabine' },
   { id: 'HIDRAULICA', nome: 'Hidráulica', sub: 'Bomba, mangueiras, cilindros' },
   { id: 'MOTOR', nome: 'Motor', sub: 'Óleo, partida, filtros' },
   { id: 'VAGOES', nome: 'Vagões e rolos', sub: 'Estrutura, rolos, elevador' },
@@ -20,6 +20,32 @@ export type ParteTrilheiro = (typeof PARTES_TRILHEIRO)[number]['id'];
 export function nomeDaParte(id: string): string {
   return PARTES_TRILHEIRO.find((p) => p.id === id)?.nome ?? id;
 }
+
+/** O que deu na Lobster (a escavadeira): o operador lança os problemas dela por aqui. Tirado dos grupos de WhatsApp. */
+export const ITENS_LOBSTER = [
+  { id: 'GARRA', nome: 'Garra', sub: 'Pinos, solda, mangueiras da garra' },
+  { id: 'MOTOR', nome: 'Motor e força', sub: 'Perde força, afoga, trava, rotação' },
+  { id: 'HIDRAULICA', nome: 'Hidráulica', sub: 'Vazamento, filtros, mangueiras' },
+  { id: 'ELETRICA', nome: 'Elétrica', sub: 'Faróis, câmera de ré, bateria, módulo' },
+  { id: 'TRAVAMENTO', nome: 'Travamento e berço', sub: 'Correntes, trava no berço' },
+  { id: 'MOVIMENTO', nome: 'Movimento', sub: 'Patins, trilhos, lubrificação' },
+  { id: 'CABINE', nome: 'Cabine', sub: 'Banco, vidros, tanque, limpeza' },
+  { id: 'OUTRO', nome: 'Outro', sub: 'Escreva na descrição' },
+] as const;
+export type ItemLobster = (typeof ITENS_LOBSTER)[number]['id'];
+
+export function nomeDoItemLobster(id: string | null | undefined): string | null {
+  if (!id) return null;
+  return ITENS_LOBSTER.find((i) => i.id === id)?.nome ?? id;
+}
+
+/** "Gerador" ou "Lobster · Garra". */
+export function nomeDoDefeito(parte: string, item?: string | null): string {
+  const i = parte === 'LOBSTER' ? nomeDoItemLobster(item) : null;
+  return i ? `${nomeDaParte(parte)} · ${i}` : nomeDaParte(parte);
+}
+
+export const ehLobster = (d: { parte: string }) => d.parte === 'LOBSTER';
 
 export const GRAVIDADES = [
   { id: 'PAROU', nome: 'Parou o trilheiro', curto: 'Parou' },

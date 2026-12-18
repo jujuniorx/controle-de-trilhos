@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { AtualizarAuto } from '@/components/AtualizarAuto';
 import { quandoFoi } from '@/components/manutencao/formato';
 import { requireAdmin } from '@/lib/services/requireAdmin';
-import { defeitosAtuais, filaOrdenada, preventivas, situacaoDosTrilheiros } from '@/lib/services/manutencaoTrilheiro';
-import { nomeDaParte, rotuloGravidade, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
+import { defeitosAtuais, filaOrdenada, preventivas, situacaoDosTrilheiros, type Defeito } from '@/lib/services/manutencaoTrilheiro';
+import { ehLobster, nomeDoDefeito, rotuloGravidade, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,8 +14,11 @@ export default async function ManutencaoAdminPage() {
   await requireAdmin();
   const situacoes = await situacaoDosTrilheiros();
   const [defeitos, prevs] = await Promise.all([defeitosAtuais({ diasConcluidos: 3 }), preventivas(situacoes)]);
-  const fila = filaOrdenada(defeitos, situacoes);
-  const abertos = (cod: string) => defeitos.filter((d) => d.trilheiro === cod && d.status !== 'CONCLUIDO').length;
+  const filaToda = filaOrdenada(defeitos, situacoes);
+  const fila = filaToda.filter((d) => !ehLobster(d));
+  const filaLobster = filaToda.filter(ehLobster);
+  const abertos = (cod: string) => defeitos.filter((d) => d.trilheiro === cod && d.status !== 'CONCLUIDO' && !ehLobster(d)).length;
+  const abertosLobster = (cod: string) => defeitos.filter((d) => d.trilheiro === cod && d.status !== 'CONCLUIDO' && ehLobster(d)).length;
   const pendentes = (cod: string) => prevs.filter((p) => p.trilheiro === cod && p.situacao.estado !== 'EM_DIA').length;
 
   return (
@@ -37,6 +40,7 @@ export default async function ManutencaoAdminPage() {
               <th className="p-3 text-left">Situação</th>
               <th className="p-3 text-left">Dia na usina</th>
               <th className="p-3 text-left">Defeitos abertos</th>
+              <th className="p-3 text-left">Lobster</th>
               <th className="p-3 text-left">Preventivas pendentes</th>
             </tr>
           </thead>
@@ -49,6 +53,7 @@ export default async function ManutencaoAdminPage() {
                   {s.dia ? `${s.dia} de ${s.prazo}` : '—'}
                 </td>
                 <td data-label="Defeitos abertos" className="p-3 font-mono">{abertos(s.trilheiro)}</td>
+                <td data-label="Lobster" className="p-3 font-mono">{abertosLobster(s.trilheiro)}</td>
                 <td data-label="Preventivas pendentes" className="p-3 font-mono">{pendentes(s.trilheiro)}</td>
               </tr>
             ))}
@@ -57,44 +62,13 @@ export default async function ManutencaoAdminPage() {
       </div>
 
       <section className="space-y-3" aria-labelledby="defeitos">
-        <h2 id="defeitos" className="section-title">Defeitos</h2>
-        <div className="card tbl-cards overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr>
-                <th className="p-3 text-left">Trilheiro</th>
-                <th className="p-3 text-left">Parte</th>
-                <th className="p-3 text-left">Gravidade</th>
-                <th className="p-3 text-left">O que é</th>
-                <th className="p-3 text-left">Lançado</th>
-                <th className="p-3 text-left">Situação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fila.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="p-4 text-ink-muted">Nenhum defeito aberto nem concluído nos últimos 3 dias.</td>
-                </tr>
-              )}
-              {fila.map((d) => (
-                <tr key={d.id}>
-                  <td data-label="Trilheiro" className="p-3 font-semibold">{d.trilheiro}</td>
-                  <td data-label="Parte" className="p-3">{nomeDaParte(d.parte)}</td>
-                  <td data-label="Gravidade" className={`p-3 font-semibold ${(d.gravidade as Gravidade) === 'PAROU' ? 'text-bad' : ''}`}>
-                    {rotuloGravidade(d.gravidade as Gravidade)}
-                  </td>
-                  <td data-label="O que é" className="p-3">{d.descricao}</td>
-                  <td data-label="Lançado" className="p-3">{d.lancadoPorNome}, {quandoFoi(d.lancadoEm)}</td>
-                  <td data-label="Situação" className="p-3">
-                    {d.status === 'ABERTO' && 'Na fila'}
-                    {d.status === 'ASSUMIDO' && `Em atendimento${d.assumidoPorNome ? ` (${d.assumidoPorNome})` : ''}`}
-                    {d.status === 'CONCLUIDO' && `Concluído${d.feitoPor ? ` por ${d.feitoPor}` : ''}, ${quandoFoi(d.concluidoEm)}`}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <h2 id="defeitos" className="section-title">Defeitos do trilheiro</h2>
+        <TabelaDefeitos lista={fila} vazio="Nenhum defeito aberto nem concluído nos últimos 3 dias." />
+      </section>
+
+      <section className="space-y-3" aria-labelledby="lobster">
+        <h2 id="lobster" className="section-title">Lobster</h2>
+        <TabelaDefeitos lista={filaLobster} vazio="Nenhum problema da Lobster aberto nem concluído nos últimos 3 dias." />
       </section>
 
       <section className="space-y-3" aria-labelledby="preventivas">
@@ -133,5 +107,47 @@ export default async function ManutencaoAdminPage() {
         <Link href="/admin" className="underline">Voltar ao início</Link>
       </p>
     </main>
+  );
+}
+
+function TabelaDefeitos({ lista, vazio }: { lista: Defeito[]; vazio: string }) {
+  return (
+<div className="card tbl-cards overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr>
+                <th className="p-3 text-left">Trilheiro</th>
+                <th className="p-3 text-left">Parte</th>
+                <th className="p-3 text-left">Gravidade</th>
+                <th className="p-3 text-left">O que é</th>
+                <th className="p-3 text-left">Lançado</th>
+                <th className="p-3 text-left">Situação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lista.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="p-4 text-ink-muted">{vazio}</td>
+                </tr>
+              )}
+              {lista.map((d) => (
+                <tr key={d.id}>
+                  <td data-label="Trilheiro" className="p-3 font-semibold">{d.trilheiro}</td>
+                  <td data-label="Parte" className="p-3">{nomeDoDefeito(d.parte, d.item)}</td>
+                  <td data-label="Gravidade" className={`p-3 font-semibold ${(d.gravidade as Gravidade) === 'PAROU' ? 'text-bad' : ''}`}>
+                    {rotuloGravidade(d.gravidade as Gravidade)}
+                  </td>
+                  <td data-label="O que é" className="p-3">{d.descricao}</td>
+                  <td data-label="Lançado" className="p-3">{d.lancadoPorNome}, {quandoFoi(d.lancadoEm)}</td>
+                  <td data-label="Situação" className="p-3">
+                    {d.status === 'ABERTO' && 'Na fila'}
+                    {d.status === 'ASSUMIDO' && `Em atendimento${d.assumidoPorNome ? ` (${d.assumidoPorNome})` : ''}`}
+                    {d.status === 'CONCLUIDO' && `Concluído${d.feitoPor ? ` por ${d.feitoPor}` : ''}, ${quandoFoi(d.concluidoEm)}`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
   );
 }

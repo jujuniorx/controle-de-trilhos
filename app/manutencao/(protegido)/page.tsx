@@ -7,7 +7,7 @@ import { IconeMais } from '@/components/icones/Icones';
 import { requireManutencao, podeAtender } from '@/lib/services/requireManutencao';
 import { chavePublicaPush } from '@/lib/services/push';
 import { defeitosAtuais, filaOrdenada, preventivas, situacaoDosTrilheiros, type Defeito, type SituacaoTrilheiro } from '@/lib/services/manutencaoTrilheiro';
-import { nomeDaParte, rotuloGravidade, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
+import { ehLobster, nomeDoDefeito, nomeDoItemLobster, rotuloGravidade, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
 import { assumirDefeitoAction } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -85,18 +85,26 @@ export default async function InicioManutencao() {
           />
         </div>
         <div className="mt-rodape-fixo">
-          <Link href="/manutencao/relatar" className="mt-btn">
-            <IconeMais size={20} strokeWidth={2.6} /> Relatar defeito
-          </Link>
+          <div className="mt-botoes-duplos">
+            <Link href="/manutencao/relatar" className="mt-btn">
+              <IconeMais size={20} strokeWidth={2.6} /> Relatar defeito
+            </Link>
+            <Link href="/manutencao/relatar?p=LOBSTER" className="mt-btn mt-btn--sec">
+              <IconeMais size={20} strokeWidth={2.6} /> Problema da Lobster
+            </Link>
+          </div>
         </div>
       </main>
     );
   }
 
-  const fila = filaOrdenada(defeitos, situacoes).slice(0, 14);
+  const filaToda = filaOrdenada(defeitos, situacoes);
+  const fila = filaToda.filter((d) => !ehLobster(d)).slice(0, 14);
+  const filaLobster = filaToda.filter(ehLobster).slice(0, 14);
   const pendentes = prevs.filter((p) => p.situacao.estado !== 'EM_DIA');
   const proximas = prevs.filter((p) => p.situacao.estado === 'EM_DIA').slice(0, Math.max(0, 6 - pendentes.length));
-  const naFila = defeitos.filter((d) => d.status === 'ABERTO').length;
+  const naFila = defeitos.filter((d) => d.status === 'ABERTO' && !ehLobster(d)).length;
+  const naFilaLobster = defeitos.filter((d) => d.status === 'ABERTO' && ehLobster(d)).length;
 
   return (
     <main className="mt-corpo">
@@ -109,6 +117,7 @@ export default async function InicioManutencao() {
         <div className="mt-chips">
           <span className="mt-chip">Prazo na usina: {situacoes[0]?.prazo ?? 6} dias</span>
           <span className="mt-chip">{naFila === 0 ? 'Fila vazia' : `${naFila} na fila`}</span>
+          <span className="mt-chip">{naFilaLobster === 0 ? 'Lobster sem fila' : `Lobster: ${naFilaLobster} na fila`}</span>
         </div>
       </div>
 
@@ -158,6 +167,30 @@ export default async function InicioManutencao() {
         </section>
       </div>
 
+      <section className="mt-painel" aria-labelledby="lobster">
+        <div className="mt-cabeca">
+          <h2 id="lobster" className="mt-h2">
+            Lobster
+          </h2>
+          <span className="mt-meta">A escavadeira de cada trilheiro. O operador lança aqui o que deu nela.</span>
+        </div>
+        <div className="mt-chips" style={{ marginBottom: 10 }}>
+          {situacoes.map((s) => {
+            const n = defeitos.filter((d) => d.trilheiro === s.trilheiro && ehLobster(d) && d.status !== 'CONCLUIDO').length;
+            return (
+              <span key={s.trilheiro} className="mt-chip">
+                Lobster {s.trilheiro}: {n === 0 ? 'ok' : `${n} ${n === 1 ? 'aberto' : 'abertos'}`}
+              </span>
+            );
+          })}
+        </div>
+        {filaLobster.length === 0 ? (
+          <p className="mt-vazio">Nenhum problema da Lobster aberto. Quando o operador lançar um, ele aparece aqui.</p>
+        ) : (
+          filaLobster.map((d) => <LinhaFila key={d.id} d={d} />)
+        )}
+      </section>
+
       <div className="mt-colunas">
         <div className="mt-col-grande">
           <AtivarAvisos
@@ -181,7 +214,8 @@ export default async function InicioManutencao() {
 }
 
 function CartaoAnel({ s, defeitos, pendentes }: { s: SituacaoTrilheiro; defeitos: Defeito[]; pendentes: number }) {
-  const abertos = defeitos.filter((d) => d.status !== 'CONCLUIDO');
+  const abertos = defeitos.filter((d) => d.status !== 'CONCLUIDO' && !ehLobster(d));
+  const daLobster = defeitos.filter((d) => d.status !== 'CONCLUIDO' && ehLobster(d));
   const parou = abertos.filter((d) => d.gravidade === 'PAROU').length;
   const borda = s.estado === 'ESTOUROU' ? 'mt-card--parou' : s.estado === 'PERTO' ? 'mt-card--perto' : s.estado === 'OK' ? 'mt-card--ok' : '';
   return (
@@ -196,6 +230,9 @@ function CartaoAnel({ s, defeitos, pendentes }: { s: SituacaoTrilheiro; defeitos
             {abertos.length === 0 ? 'Sem defeitos' : `${abertos.length} ${abertos.length === 1 ? 'defeito' : 'defeitos'}${parou ? ` · ${parou} parou` : ''}`}
           </span>
           <span className="mt-chip">{pendentes === 0 ? 'Preventivas em dia' : `${pendentes} ${pendentes === 1 ? 'preventiva' : 'preventivas'}`}</span>
+          <span className="mt-chip">
+            {daLobster.length === 0 ? 'Lobster ok' : `Lobster: ${daLobster.length}${daLobster[0]?.item ? ` · ${nomeDoItemLobster(daLobster[0].item)}` : ''}`}
+          </span>
         </div>
       </div>
     </Link>
@@ -218,7 +255,7 @@ function LinhaFila({ d }: { d: Defeito }) {
       <Link href={`/manutencao/defeito/${d.id}`} className="mt-fila-texto">
         <b>{d.descricao}</b>
         <span>
-          {nomeDaParte(d.parte)} · {d.lancadoPorNome}
+          {nomeDoDefeito(d.parte, d.item)} · {d.lancadoPorNome}
         </span>
       </Link>
       <div className="mt-fila-acoes">

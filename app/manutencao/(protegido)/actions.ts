@@ -15,7 +15,7 @@ import {
   desativarPlano,
   registrarPreventiva,
 } from '@/lib/services/manutencaoTrilheiro';
-import { PARTES_TRILHEIRO, TRILHEIROS_MANUT, lerMinutos } from '@/lib/domain/manutencaoTrilheiro';
+import { ITENS_LOBSTER, PARTES_TRILHEIRO, TRILHEIROS_MANUT, lerMinutos } from '@/lib/domain/manutencaoTrilheiro';
 import { hojeSP } from '@/lib/services/relatorioSetor';
 
 export interface ResultadoManut {
@@ -51,24 +51,26 @@ const fotoSchema = z
 const defeitoSchema = z.object({
   trilheiro: z.enum(TRILHEIROS_MANUT, 'Escolha o trilheiro.'),
   parte: z.enum(PARTES_TRILHEIRO.map((p) => p.id) as [string, ...string[]], 'Escolha onde está o problema.'),
+  item: z.union([z.literal(''), z.enum(ITENS_LOBSTER.map((i) => i.id) as [string, ...string[]])]).optional(),
   gravidade: z.enum(['PAROU', 'RESTRICAO', 'AVISO'], 'Diga como está o trilheiro.'),
   descricao: z.string().trim().min(3, 'Escreva o que aconteceu.').max(1000, 'Texto muito longo.'),
   foto: z.union([z.literal(''), fotoSchema]).optional(),
-});
+}).refine((d) => d.parte !== 'LOBSTER' || !!d.item, { message: 'Escolha o que deu na Lobster.' });
 
 export async function relatarDefeitoAction(_prev: ResultadoManut | null, formData: FormData): Promise<ResultadoManut> {
   const ator = await requireManutencao();
   const lido = defeitoSchema.safeParse({
     trilheiro: formData.get('trilheiro'),
     parte: formData.get('parte'),
+    item: formData.get('item') ?? '',
     gravidade: formData.get('gravidade'),
     descricao: formData.get('descricao'),
     foto: formData.get('foto') ?? '',
   });
   if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o que foi preenchido.' };
-  const { foto, ...d } = lido.data;
+  const { foto, item, ...d } = lido.data;
   const id = await criarDefeito(
-    { ...d, foto: foto ? { mime: 'image/jpeg', dados: foto.slice(foto.indexOf(',') + 1) } : null },
+    { ...d, item: item || null, foto: foto ? { mime: 'image/jpeg', dados: foto.slice(foto.indexOf(',') + 1) } : null },
     ator,
   );
   atualizar();

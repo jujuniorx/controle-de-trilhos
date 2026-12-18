@@ -6,7 +6,7 @@ import { listarAguardandoChegada } from '@/lib/services/remetido';
 import { FABRICANTE_REEMPREGO, SOLDAS_POR_TLS, buscarDia, horasDoDia, paradasDaLinha, paradasEmAndamento } from '@/lib/services/producao';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { defeitosAtuais, preventivas, situacaoDosTrilheiros } from '@/lib/services/manutencaoTrilheiro';
-import { nomeDaParte, rotuloGravidade, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
+import { ehLobster, nomeDoDefeito, nomeDoItemLobster, rotuloGravidade, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
 import { periodoDoDia, saudacaoRotativa } from '@/lib/saudacao';
 import { FundoTrilhos } from '@/components/ui/FundoTrilhos';
 import { ICONES_NAV } from '@/components/admin/navItens';
@@ -153,15 +153,22 @@ export default async function AdminInicioPage() {
           <h2 id="inicio-manutencao" className="section-title">Manutenção</h2>
           <div className="inicio-resumos">
             {manutencao.situacoes.map((s) => {
-              const abertos = manutencao.defeitos.filter((d) => d.trilheiro === s.trilheiro && d.status !== 'CONCLUIDO');
-              const parou = abertos.filter((d) => (d.gravidade as Gravidade) === 'PAROU');
+              const todosAbertos = manutencao.defeitos.filter((d) => d.trilheiro === s.trilheiro && d.status !== 'CONCLUIDO');
+              const abertos = todosAbertos.filter((d) => !ehLobster(d));
+              const lobster = todosAbertos.filter(ehLobster);
+              const parou = todosAbertos.filter((d) => (d.gravidade as Gravidade) === 'PAROU');
               const pendentes = manutencao.prevs.filter((p) => p.trilheiro === s.trilheiro && p.situacao.estado !== 'EM_DIA').length;
               const itens = [
-                ...(parou.length ? [{ texto: `Parado: ${parou.map((d) => nomeDaParte(d.parte)).join(', ')}`, destaque: true }] : []),
+                ...(parou.length ? [{ texto: `Parado: ${parou.map((d) => nomeDoDefeito(d.parte, d.item)).join(', ')}`, destaque: true }] : []),
                 {
                   texto: abertos.length
                     ? `${abertos.length} ${abertos.length === 1 ? 'defeito aberto' : 'defeitos abertos'}${!parou.length && abertos[0] ? ` · ${rotuloGravidade(abertos[0].gravidade as Gravidade)}` : ''}`
                     : 'Sem defeito aberto',
+                },
+                {
+                  texto: lobster.length
+                    ? `Lobster: ${lobster.length} ${lobster.length === 1 ? 'aberto' : 'abertos'}${lobster[0]?.item ? ` · ${nomeDoItemLobster(lobster[0].item)}` : ''}`
+                    : 'Lobster sem problema aberto',
                 },
                 ...(pendentes ? [{ texto: `${pendentes} ${pendentes === 1 ? 'preventiva pendente' : 'preventivas pendentes'}` }] : []),
               ];

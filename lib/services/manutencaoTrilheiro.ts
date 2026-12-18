@@ -13,6 +13,7 @@ import {
   estadoDoPrazo,
   fraseDoPrazo,
   nomeDaParte,
+  nomeDoDefeito,
   ordenarFila,
   pesoPreventiva,
   rotuloGravidade,
@@ -112,6 +113,8 @@ const selecaoDefeito = {
   id: true,
   trilheiro: true,
   parte: true,
+  item: true,
+  historico: true,
   gravidade: true,
   descricao: true,
   status: true,
@@ -137,6 +140,7 @@ export async function defeitosAtuais(opcoes: { trilheiro?: TrilheiroManut; diasC
   return prisma.manutDefeito.findMany({
     where: {
       ...(opcoes.trilheiro ? { trilheiro: opcoes.trilheiro } : {}),
+      historico: false,
       OR: [{ status: { not: 'CONCLUIDO' } }, { concluidoEm: { gte: desde } }],
     },
     select: selecaoDefeito,
@@ -160,6 +164,7 @@ export async function defeitoPorId(id: string): Promise<Defeito | null> {
 export interface NovoDefeito {
   trilheiro: TrilheiroManut;
   parte: string;
+  item?: string | null;
   gravidade: GravidadeDefeito;
   descricao: string;
   foto?: { mime: string; dados: string } | null;
@@ -170,6 +175,7 @@ export async function criarDefeito(d: NovoDefeito, ator: Ator): Promise<string> 
     data: {
       trilheiro: d.trilheiro as TrilheiroCod,
       parte: d.parte,
+      item: d.parte === 'LOBSTER' ? (d.item ?? null) : null,
       gravidade: d.gravidade,
       descricao: d.descricao,
       lancadoPorId: ator.userId,
@@ -181,7 +187,7 @@ export async function criarDefeito(d: NovoDefeito, ator: Ator): Promise<string> 
   await enviarAvisoPush(
     {
       titulo: `${d.trilheiro} · ${rotuloGravidade(d.gravidade as Gravidade)}`,
-      corpo: `${nomeDaParte(d.parte)}: ${d.descricao.slice(0, 120)} (${ator.nome})`,
+      corpo: `${nomeDoDefeito(d.parte, d.item)}: ${d.descricao.slice(0, 120)} (${ator.nome})`,
       url: `/manutencao/defeito/${criado.id}`,
     },
     'MANUTENCAO',
@@ -197,10 +203,10 @@ export async function assumirDefeito(id: string, ator: Ator): Promise<ResultadoA
     data: { status: 'ASSUMIDO', assumidoPorId: ator.userId, assumidoPorNome: ator.nome, assumidoEm: new Date() },
   });
   if (r.count === 0) return { ok: false, erro: 'Esse defeito já foi assumido por outra pessoa. A tela foi atualizada.' };
-  const d = await prisma.manutDefeito.findUnique({ where: { id }, select: { trilheiro: true, parte: true } });
+  const d = await prisma.manutDefeito.findUnique({ where: { id }, select: { trilheiro: true, parte: true, item: true } });
   if (d) {
     await enviarAvisoPush(
-      { titulo: `${d.trilheiro} · defeito assumido`, corpo: `${nomeDaParte(d.parte)}: ${ator.nome} está cuidando.`, url: `/manutencao/defeito/${id}` },
+      { titulo: `${d.trilheiro} · defeito assumido`, corpo: `${nomeDoDefeito(d.parte, d.item)}: ${ator.nome} está cuidando.`, url: `/manutencao/defeito/${id}` },
       'TRILHEIRO',
     );
   }
@@ -215,7 +221,7 @@ export interface Conclusao {
 }
 
 export async function concluirDefeito(id: string, c: Conclusao, ator: Ator): Promise<ResultadoAcao> {
-  const atual = await prisma.manutDefeito.findUnique({ where: { id }, select: { status: true, assumidoEm: true, trilheiro: true, parte: true } });
+  const atual = await prisma.manutDefeito.findUnique({ where: { id }, select: { status: true, assumidoEm: true, trilheiro: true, parte: true, item: true } });
   if (!atual) return { ok: false, erro: 'Defeito não encontrado.' };
   if (atual.status === 'CONCLUIDO') return { ok: false, erro: 'Esse defeito já foi concluído.' };
   const agora = new Date();
@@ -234,7 +240,7 @@ export async function concluirDefeito(id: string, c: Conclusao, ator: Ator): Pro
     },
   });
   await enviarAvisoPush(
-    { titulo: `${atual.trilheiro} · defeito resolvido`, corpo: `${nomeDaParte(atual.parte)}: feito por ${c.feitoPor}.`, url: `/manutencao/defeito/${id}` },
+    { titulo: `${atual.trilheiro} · defeito resolvido`, corpo: `${nomeDoDefeito(atual.parte, atual.item)}: feito por ${c.feitoPor}.`, url: `/manutencao/defeito/${id}` },
     'TRILHEIRO',
   );
   return { ok: true };
@@ -259,12 +265,14 @@ export async function fotoPorId(id: string): Promise<{ mime: string; dados: stri
 }
 
 /** Quantos defeitos a parte teve no ano e o último antes deste. */
-export async function historicoDaParte(trilheiro: TrilheiroManut, parte: string, ignorarId: string) {
+/** Na Lobster, o histórico é do mesmo item (ex.: garra da Lobster do E40). Conta também o que veio dos grupos. */
+export async function historicoDaParte(trilheiro: TrilheiroManut, parte: string, ignorarId: string, item?: string | null) {
   const ano = new Date().getUTCFullYear();
+  const filtro = { trilheiro, parte, ...(parte === 'LOBSTER' && item ? { item } : {}) };
   const [total, ultimo] = await Promise.all([
-    prisma.manutDefeito.count({ where: { trilheiro, parte, lancadoEm: { gte: new Date(Date.UTC(ano, 0, 1)) } } }),
+    prisma.manutDefeito.count({ where: { ...filtro, lancadoEm: { gte: new Date(Date.UTC(ano, 0, 1)) } } }),
     prisma.manutDefeito.findFirst({
-      where: { trilheiro, parte, id: { not: ignorarId } },
+      where: { ...filtro, id: { not: ignorarId } },
       orderBy: { lancadoEm: 'desc' },
       select: { lancadoEm: true, descricao: true, feitoPor: true, status: true },
     }),
@@ -384,7 +392,7 @@ export async function fichaDoTrilheiro(trilheiro: TrilheiroManut) {
       where: { trilheiro },
       orderBy: { lancadoEm: 'desc' },
       take: 40,
-      select: { id: true, lancadoEm: true, parte: true, descricao: true, status: true, lancadoPorNome: true, feitoPor: true, assumidoPorNome: true, minutos: true },
+      select: { id: true, lancadoEm: true, parte: true, item: true, descricao: true, status: true, lancadoPorNome: true, feitoPor: true, assumidoPorNome: true, minutos: true },
     }),
     prisma.manutPreventivaFeita.findMany({
       where: { trilheiro },
@@ -411,7 +419,7 @@ export async function fichaDoTrilheiro(trilheiro: TrilheiroManut) {
     ...ultimosDefeitos.map((d) => ({
       quando: d.lancadoEm,
       tipo: 'DEFEITO' as const,
-      oque: `${nomeDaParte(d.parte)}: ${d.descricao}`,
+      oque: `${nomeDoDefeito(d.parte, d.item)}: ${d.descricao}`,
       status: d.status,
       lancou: d.lancadoPorNome,
       fez: d.feitoPor ?? (d.status === 'ASSUMIDO' ? d.assumidoPorNome : null),

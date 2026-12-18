@@ -6,6 +6,7 @@ import {
   fraseDoPrazo,
   formatarMinutos,
   lerMinutos,
+  nomeDoDefeito,
   ordenarFila,
   situacaoPreventiva,
 } from '@/lib/domain/manutencaoTrilheiro';
@@ -130,5 +131,13 @@ describe('tempo do serviço', () => {
     expect(formatarMinutos(60)).toBe('1h');
     expect(formatarMinutos(50)).toBe('50 min');
     expect(formatarMinutos(null)).toBe('—');
+  });
+});
+
+describe('Lobster', () => {
+  it('mostra o item da Lobster junto da parte', () => {
+    expect(nomeDoDefeito('LOBSTER', 'GARRA')).toBe('Lobster · Garra');
+    expect(nomeDoDefeito('LOBSTER', null)).toBe('Lobster');
+    expect(nomeDoDefeito('GERADOR', 'GARRA')).toBe('Gerador');
   });
 });

@@ -40,17 +40,24 @@ async function reduzirFoto(arquivo: File): Promise<string> {
 export function FormDefeito({
   trilheiros,
   partes,
+  itensLobster,
   inicial,
+  parteInicial = null,
   nome,
 }: {
   trilheiros: { cod: string; sub: string }[];
   partes: { id: string; nome: string; sub: string }[];
+  itensLobster: { id: string; nome: string; sub: string }[];
   inicial: string | null;
+  /** Veio do botão "Problema da Lobster": já abre com a Lobster escolhida. */
+  parteInicial?: string | null;
   nome: string;
 }) {
   const [estado, acao, enviando] = useActionState<ResultadoManut | null, FormData>(relatarDefeitoAction, null);
   const [trilheiro, setTrilheiro] = useState<string | null>(inicial);
-  const [parte, setParte] = useState<string | null>(null);
+  const [parte, setParte] = useState<string | null>(parteInicial);
+  const [item, setItem] = useState<string | null>(null);
+  const lobster = parte === 'LOBSTER';
   const [gravidade, setGravidade] = useState<string | null>(null);
   const [foto, setFoto] = useState('');
   const [erroFoto, setErroFoto] = useState('');
@@ -68,12 +75,13 @@ export function FormDefeito({
     }
   }
 
-  const falta = !trilheiro ? 'Escolha o trilheiro.' : !parte ? 'Escolha onde está o problema.' : !gravidade ? 'Diga como está o trilheiro.' : null;
+  const falta = !trilheiro ? 'Escolha o trilheiro.' : !parte ? 'Escolha onde está o problema.' : lobster && !item ? 'Escolha o que deu na Lobster.' : !gravidade ? (lobster ? 'Diga como está a Lobster.' : 'Diga como está o trilheiro.') : null;
 
   return (
     <form action={acao} className="mt-form">
       <input type="hidden" name="trilheiro" value={trilheiro ?? ''} />
       <input type="hidden" name="parte" value={parte ?? ''} />
+      <input type="hidden" name="item" value={lobster ? (item ?? '') : ''} />
       <input type="hidden" name="gravidade" value={gravidade ?? ''} />
       <input type="hidden" name="foto" value={foto} />
 
@@ -93,7 +101,7 @@ export function FormDefeito({
         <p className="mt-passo">2. Onde está o problema?</p>
         <div className="mt-opcoes">
           {partes.map((p) => (
-            <button key={p.id} type="button" className="mt-opcao" aria-pressed={parte === p.id} onClick={() => setParte(p.id)}>
+            <button key={p.id} type="button" className="mt-opcao" aria-pressed={parte === p.id} onClick={() => { setParte(p.id); if (p.id !== 'LOBSTER') setItem(null); }}>
               <b>{p.nome}</b>
               <span>{p.sub}</span>
             </button>
@@ -101,13 +109,27 @@ export function FormDefeito({
         </div>
       </div>
 
+      {lobster && (
+        <div>
+          <p className="mt-passo">O que deu na Lobster?</p>
+          <div className="mt-opcoes">
+            {itensLobster.map((i) => (
+              <button key={i.id} type="button" className="mt-opcao" aria-pressed={item === i.id} onClick={() => setItem(i.id)}>
+                <b>{i.nome}</b>
+                <span>{i.sub}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div>
-        <p className="mt-passo">3. Como está o trilheiro?</p>
+        <p className="mt-passo">3. {lobster ? 'Como está a Lobster?' : 'Como está o trilheiro?'}</p>
         <div className="mt-opcoes mt-opcoes--3">
           {GRAVIDADES.map((g) => (
             <button key={g.id} type="button" className={`mt-opcao mt-opcao--${g.id}`} aria-pressed={gravidade === g.id} onClick={() => setGravidade(g.id)}>
               <span className={`mt-ponto mt-cor--${g.id}`} />
-              <b>{g.nome}</b>
+              <b>{lobster && g.id === 'PAROU' ? 'Parou a Lobster' : g.nome}</b>
             </button>
           ))}
         </div>
@@ -115,7 +137,7 @@ export function FormDefeito({
 
       <div className="mt-campo">
         <label htmlFor="descricao">4. O que aconteceu?</label>
-        <textarea id="descricao" name="descricao" required minLength={3} maxLength={1000} placeholder="Ex.: gerador não dá partida, faz barulho e apaga." />
+        <textarea id="descricao" name="descricao" required minLength={3} maxLength={1000} placeholder={lobster ? 'Ex.: na última barra a Lobster começou a perder força e travar.' : 'Ex.: gerador não dá partida, faz barulho e apaga.'} />
       </div>
 
       <input ref={arquivo} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void escolherFoto(e)} />

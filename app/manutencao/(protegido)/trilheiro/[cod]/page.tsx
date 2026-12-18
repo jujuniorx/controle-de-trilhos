@@ -7,7 +7,7 @@ import { NovoPlano, RegistrarFeita } from '@/components/manutencao/Preventivas';
 import { requireManutencao, podeAtender } from '@/lib/services/requireManutencao';
 import { hojeSP } from '@/lib/services/relatorioSetor';
 import { defeitosAtuais, ehTrilheiro, fichaDoTrilheiro, preventivas, situacaoDosTrilheiros, type Defeito } from '@/lib/services/manutencaoTrilheiro';
-import { formatarMinutos, nomeDaParte, regraDoPlano, rotuloGravidade, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
+import { formatarMinutos, nomeDoDefeito, regraDoPlano, rotuloGravidade, type Gravidade } from '@/lib/domain/manutencaoTrilheiro';
 import { desativarPlanoAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -63,9 +63,14 @@ export default async function PaginaTrilheiro({ params }: { params: Promise<{ co
             <h2 id="abertos" className="mt-h2">
               {abertos.length === 0 ? 'Nenhum defeito aberto' : `${abertos.length} ${abertos.length === 1 ? 'defeito aberto' : 'defeitos abertos'}`}
             </h2>
-            <Link href={`/manutencao/relatar?t=${cod}`} className="mt-btn mt-btn--pequeno">
-              <IconeMais size={16} strokeWidth={2.6} /> Relatar defeito
-            </Link>
+            <div className="mt-chips">
+              <Link href={`/manutencao/relatar?t=${cod}`} className="mt-btn mt-btn--pequeno">
+                <IconeMais size={16} strokeWidth={2.6} /> Relatar defeito
+              </Link>
+              <Link href={`/manutencao/relatar?t=${cod}&p=LOBSTER`} className="mt-btn mt-btn--sec mt-btn--pequeno">
+                <IconeMais size={16} strokeWidth={2.6} /> Lobster
+              </Link>
+            </div>
           </div>
           {abertos.length === 0 && <p className="mt-vazio">Tudo certo com o {cod}. Viu algum problema? Toque em Relatar defeito.</p>}
           {abertos.map((d) => (
@@ -82,7 +87,7 @@ export default async function PaginaTrilheiro({ params }: { params: Promise<{ co
                   <span style={{ display: 'flex', flexDirection: 'column' }}>
                     <b>{d.descricao}</b>
                     <span className="mt-meta">
-                      {nomeDaParte(d.parte)} · feito por {d.feitoPor} em {diaHora(d.concluidoEm)}
+                      {nomeDoDefeito(d.parte, d.item)} · feito por {d.feitoPor} em {diaHora(d.concluidoEm)}
                       {d.minutos ? ` · ${formatarMinutos(d.minutos)}` : ''}
                     </span>
                   </span>
@@ -230,7 +235,7 @@ function CartaoDefeito({ d }: { d: Defeito }) {
         <span className={`mt-pill mt-pill--${g}`}>{rotuloGravidade(g, true)}</span>
       </div>
       <span className="mt-meta">
-        {nomeDaParte(d.parte)} · lançado por {d.lancadoPorNome}, {quandoFoi(d.lancadoEm)}
+        {nomeDoDefeito(d.parte, d.item)} · lançado por {d.lancadoPorNome}, {quandoFoi(d.lancadoEm)}
         {d.fotos.length > 0 ? ' · com foto' : ''}
       </span>
       <span className={`mt-parte-estado ${d.status === 'ASSUMIDO' ? 'mt-txt--roxo' : 'mt-txt--suave'}`} style={{ marginTop: 4 }}>

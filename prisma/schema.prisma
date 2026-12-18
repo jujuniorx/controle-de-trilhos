@@ -1045,6 +1045,8 @@ model ManutDefeito {
   id               String           @id @default(cuid())
   trilheiro        TrilheiroCod
   parte            String
+  /// Só na Lobster: o que deu nela (GARRA, MOTOR, HIDRAULICA, ELETRICA, TRAVAMENTO, MOVIMENTO, CABINE, OUTRO).
+  item             String?
   gravidade        GravidadeDefeito
   descricao        String
   status           StatusDefeito    @default(ABERTO)
@@ -1061,10 +1063,13 @@ model ManutDefeito {
   concluidoPorId   String?
   concluidoPorNome String?
   concluidoEm      DateTime?
+  /// Veio do histórico dos grupos de WhatsApp: não entra na fila, só no histórico e nos problemas que mais aparecem.
+  historico        Boolean          @default(false)
   fotos            ManutFoto[]
 
   @@index([trilheiro, status])
   @@index([lancadoEm])
+  @@index([historico])
 }
 
 // Foto do defeito, já reduzida no celular (JPEG em base64): pequena e servida só para quem está logado.

@@ -255,3 +255,7 @@
 .mt-tabela a { text-decoration: underline; text-decoration-color: var(--mt-linha); text-underline-offset: 3px; }
 
 .mt-avisos-celular .ct-avisos, .mt-avisos-celular > * { max-width: 100%; }
+
+/* Dois botões no rodapé da equipe: defeito do trilheiro e problema da Lobster */
+.mt-botoes-duplos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 380px) { .mt-botoes-duplos { grid-template-columns: 1fr; } }
