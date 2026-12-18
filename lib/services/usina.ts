@@ -687,8 +687,17 @@ export async function salvarTrilheiroDoDia(
   trilheiro: (typeof TRILHEIROS)[number],
   data: string,
   v: { chegada: string | null; bo: string | null; partida: string | null; local: string | null; carregado: number | null; observacao: string | null; descargas: Record<string, number | null>; motivo?: { motivo: string | null; fatores: string[]; auto: boolean | null } },
-): Promise<{ ok: true } | { ok: false; erro: string }> {
+): Promise<{ ok: true; chegouAgora: boolean } | { ok: false; erro: string }> {
   const ciclo = ajustarCiclo({ chegada: v.chegada, bo: v.bo, partida: v.partida });
+  // Chegada nova na usina (não a mesma de antes, sem partida depois dela, lançada até 3 dias depois): vira aviso de preventivas.
+  const anterior = await prisma.trilheiroDia.findFirst({ where: { trilheiro, data: { lte: dataBanco(data) } }, orderBy: { data: 'desc' }, select: { chegadaUsinaEm: true } });
+  const diasDesdeChegada = ciclo.chegada ? (Date.parse(data) - Date.parse(ciclo.chegada)) / 86_400_000 : -1;
+  const chegouAgora =
+    !!ciclo.chegada &&
+    iso(anterior?.chegadaUsinaEm) !== ciclo.chegada &&
+    (!ciclo.partida || ciclo.partida < ciclo.chegada) &&
+    diasDesdeChegada >= 0 &&
+    diasDesdeChegada <= 3;
   const carregado = v.carregado ?? (await parametros()).barrasPorTrilheiro;
   const temBarras = Object.values(v.descargas).some((n) => n !== null);
   if (temBarras && !ciclo.bo) return { ok: false, erro: `${trilheiro}: lance o B.O. antes das barras descarregadas.` };
@@ -753,7 +762,7 @@ export async function salvarTrilheiroDoDia(
     } else ops.push(prisma.trilheiroMotivoDia.deleteMany({ where: { data: dataBanco(data), trilheiro } }));
   }
   await prisma.$transaction(ops);
-  return { ok: true };
+  return { ok: true, chegouAgora };
 }
 
 export async function salvarTrilheiroDia(

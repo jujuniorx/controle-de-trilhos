@@ -15,6 +15,8 @@ import {
   fraseDoPrazo,
   nomeDaParte,
   nomeDoDefeito,
+  avisoPreventivasNaChegada,
+  avisoPreventivasVencidas,
   ordenarFila,
   pesoPreventiva,
   PECAS_COMUNS,
@@ -563,4 +565,22 @@ export async function fichaDoTrilheiro(trilheiro: TrilheiroManut) {
     },
     historico,
   };
+}
+
+// ---------- Avisos de preventiva ----------
+
+/** Quando o trilheiro chega na usina: avisa a manutenção das preventivas desta passagem (vencidas ou que vencem antes da saída). */
+export async function avisarPreventivasNaChegada(trilheiro: string): Promise<void> {
+  if (!(TRILHEIROS_MANUT as readonly string[]).includes(trilheiro)) return;
+  const lista = (await preventivas(await situacaoDosTrilheiros(), trilheiro as TrilheiroManut)).filter((p) => p.situacao.estado !== 'EM_DIA');
+  const aviso = avisoPreventivasNaChegada(trilheiro, lista.map((p) => p.nome));
+  if (aviso) await enviarAvisoPush(aviso, 'MANUTENCAO');
+}
+
+/** Aviso do dia (cron da manhã): todas as preventivas vencidas, num aviso só. Devolve quantas eram. */
+export async function avisarPreventivasVencidas(): Promise<number> {
+  const vencidas = (await preventivas(await situacaoDosTrilheiros())).filter((p) => p.situacao.estado === 'VENCIDA');
+  const aviso = avisoPreventivasVencidas(vencidas.map((p) => ({ trilheiro: p.trilheiro, nome: p.nome, texto: p.situacao.texto })));
+  if (aviso) await enviarAvisoPush(aviso, 'MANUTENCAO');
+  return vencidas.length;
 }

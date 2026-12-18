@@ -328,3 +328,36 @@ export function lerMinutos(texto: string): number | null {
   if (m) return Number(m[1]);
   return Number.NaN;
 }
+
+// ---------- Avisos de preventiva ----------
+
+interface AvisoTexto {
+  titulo: string;
+  corpo: string;
+  url: string;
+}
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const minuscula = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/** Aviso à manutenção quando o trilheiro chega: as preventivas que precisam ser feitas nesta passagem. */
+export function avisoPreventivasNaChegada(trilheiro: string, nomes: string[]): AvisoTexto | null {
+  if (!nomes.length) return null;
+  return {
+    titulo: `${trilheiro} chegou na usina`,
+    corpo: `${plural(nomes.length, 'preventiva', 'preventivas')} para fazer nesta passagem: ${nomes.join(', ')}.`,
+    url: '/manutencao',
+  };
+}
+
+/** Aviso do dia: as preventivas vencidas, juntas por trilheiro. */
+export function avisoPreventivasVencidas(itens: { trilheiro: string; nome: string; texto: string }[]): AvisoTexto | null {
+  if (!itens.length) return null;
+  const porTrilheiro = new Map<string, string[]>();
+  for (const i of itens) porTrilheiro.set(i.trilheiro, [...(porTrilheiro.get(i.trilheiro) ?? []), `${i.nome} (${minuscula(i.texto)})`]);
+  return {
+    titulo: plural(itens.length, 'preventiva vencida', 'preventivas vencidas'),
+    corpo: [...porTrilheiro.entries()].map(([t, l]) => `${t}: ${l.join(', ')}.`).join(' '),
+    url: '/manutencao',
+  };
+}

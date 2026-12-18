@@ -1,4 +1,10 @@
 {
   "buildCommand": "bash prebuild.sh && npm run build",
-  "outputDirectory": ".next"
+  "outputDirectory": ".next",
+  "crons": [
+    {
+      "path": "/api/cron/preventivas",
+      "schedule": "0 10 * * *"
+    }
+  ]
 }

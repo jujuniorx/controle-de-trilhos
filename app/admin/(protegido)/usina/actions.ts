@@ -9,6 +9,7 @@ import { parametros } from '@/lib/services/configuracao';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
 import { ajustarCiclo, acumularDescargas } from '@/lib/domain/cicloTrilheiro';
+import { avisarPreventivasNaChegada } from '@/lib/services/manutencaoTrilheiro';
 import { salvarComposicao, salvarComposicoesDias, salvarCaminhao, salvarTrilheiroDoDia, trilheirosDaSemana, descargasAntesDaSemana, lancarDescargaDoDia, BARRAS_POR_TRILHEIRO, salvarTrilheirosDias, salvarManutencaoTrilheiro, apagarGiroTrilheiro, apagarManutencaoTrilheiro, zerarTrilheiro, LIDERES, COMPOSICOES, CAMINHOES_ATIVOS, salvarNomeEquipe, TRILHEIROS, type LiderValor, type CarretaGeracaoValor } from '@/lib/services/usina';
 import { PERFIS } from '@/lib/validation/recebimento';
 import { ehIsoValido } from '@/lib/usina/periodo';
@@ -531,6 +532,13 @@ export async function salvarTrilheiroDoDiaAction(_: ResultadoUsina | undefined, 
     descargas,
   });
   if (!r.ok) return { ok: false, erro: r.erro };
+  if (r.chegouAgora) {
+    try {
+      await avisarPreventivasNaChegada(trilheiro);
+    } catch (erro) {
+      console.error('[preventivas] falha ao avisar a chegada', erro);
+    }
+  }
   atualizar();
   revalidatePath('/admin/estoque');
   return { ok: true };

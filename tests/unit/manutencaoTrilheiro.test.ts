@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   diaNaUsina,
+  avisoPreventivasNaChegada,
+  avisoPreventivasVencidas,
   saidaPrevistaUtil,
   estadoDoPrazo,
   fraseDoPrazo,
@@ -179,5 +181,32 @@ describe('registro do serviço', () => {
     expect(servicosRapidos('LOBSTER', 'GARRA')).toContain('Troca do pino');
     expect(servicosRapidos('GERADOR')).toContain('Troca de bateria');
     expect(servicosRapidos('OUTRO')).toContain('Reaperto');
+  });
+});
+
+describe('avisos de preventiva', () => {
+  it('lista as preventivas da passagem na chegada', () => {
+    expect(avisoPreventivasNaChegada('E42', ['Troca de óleo do motor', 'Lubrificação da lança'])).toEqual({
+      titulo: 'E42 chegou na usina',
+      corpo: '2 preventivas para fazer nesta passagem: Troca de óleo do motor, Lubrificação da lança.',
+      url: '/manutencao',
+    });
+    expect(avisoPreventivasNaChegada('E40', ['Filtros'])?.corpo).toBe('1 preventiva para fazer nesta passagem: Filtros.');
+    expect(avisoPreventivasNaChegada('E40', [])).toBeNull();
+  });
+  it('junta as vencidas por trilheiro no aviso do dia', () => {
+    expect(
+      avisoPreventivasVencidas([
+        { trilheiro: 'E42', nome: 'Troca de óleo do motor', texto: 'Vencida há 5 dias' },
+        { trilheiro: 'E46', nome: 'Filtros', texto: 'Vencida há 1 dia' },
+        { trilheiro: 'E42', nome: 'Mangueiras', texto: 'Nunca registrada' },
+      ]),
+    ).toEqual({
+      titulo: '3 preventivas vencidas',
+      corpo: 'E42: Troca de óleo do motor (vencida há 5 dias), Mangueiras (nunca registrada). E46: Filtros (vencida há 1 dia).',
+      url: '/manutencao',
+    });
+    expect(avisoPreventivasVencidas([{ trilheiro: 'E40', nome: 'X', texto: 'Vencida há 2 dias' }])?.titulo).toBe('1 preventiva vencida');
+    expect(avisoPreventivasVencidas([])).toBeNull();
   });
 });
