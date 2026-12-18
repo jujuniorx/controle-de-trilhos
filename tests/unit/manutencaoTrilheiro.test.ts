@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   diaNaUsina,
+  saidaPrevistaUtil,
   estadoDoPrazo,
   fraseDoPrazo,
   formatarMinutos,
@@ -13,7 +14,26 @@ describe('prazo do trilheiro na usina', () => {
   it('o dia da chegada é o dia 1', () => {
     expect(diaNaUsina('2026-12-14', '2026-12-14')).toBe(1);
     expect(diaNaUsina('2026-12-14', '2026-12-17')).toBe(4);
-    expect(diaNaUsina('2026-12-11', '2026-12-17')).toBe(7);
+    // sexta 11, depois segunda 14 a quinta 17: sábado e domingo não contam
+    expect(diaNaUsina('2026-12-11', '2026-12-17')).toBe(5);
+  });
+
+  it('sábado, domingo e feriado não contam', () => {
+    // E46: chegou segunda 14/12; sexta 18/12 é o dia 5
+    expect(diaNaUsina('2026-12-14', '2026-12-18')).toBe(5);
+    // no fim de semana o número fica o da sexta
+    expect(diaNaUsina('2026-12-14', '2026-12-20')).toBe(5);
+    // Natal (sexta 25/12) não conta: segunda 21 a quinta 24 são os dias 6 a 9
+    const natal = new Set(['2026-12-25']);
+    expect(diaNaUsina('2026-12-14', '2026-12-24', natal)).toBe(9);
+    expect(diaNaUsina('2026-12-14', '2026-12-28', natal)).toBe(10);
+  });
+
+  it('a saída prevista é o 6º dia útil, pulando fim de semana e feriado', () => {
+    expect(saidaPrevistaUtil('2026-12-14', 6)).toBe('2026-12-21');
+    expect(saidaPrevistaUtil('2026-12-22', 6, new Set(['2026-12-25']))).toBe('2026-12-30');
+    // chegou no sábado: o dia 1 é a segunda
+    expect(saidaPrevistaUtil('2026-12-19', 6)).toBe('2026-12-28');
   });
 
   it('verde, amarelo nos dois últimos dias e vermelho depois do prazo', () => {

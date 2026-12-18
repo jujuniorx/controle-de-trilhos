@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { painelTrilheiros } from '@/lib/services/usina';
 import { parametros } from '@/lib/services/configuracao';
 import { hojeSP } from '@/lib/services/relatorioSetor';
+import { conjuntoFeriados } from '@/lib/usina/diasUteis';
 import { enviarAvisoPush } from '@/lib/services/push';
 import {
   PARTES_TRILHEIRO,
@@ -16,7 +17,7 @@ import {
   pesoPreventiva,
   rotuloGravidade,
   situacaoPreventiva,
-  somarDiasIso,
+  saidaPrevistaUtil,
   type EstadoPrazo,
   type Gravidade,
   type SituacaoPreventiva,
@@ -40,6 +41,8 @@ export function ehTrilheiro(t: string): t is TrilheiroManut {
 export interface SituacaoTrilheiro {
   trilheiro: TrilheiroManut;
   naUsina: boolean;
+  /** Está em ZTP mas ninguém lançou a chegada: o dia na usina não dá para contar. */
+  faltaChegada: boolean;
   chegada: string | null;
   dia: number | null;
   prazo: number;
@@ -50,38 +53,57 @@ export interface SituacaoTrilheiro {
   local: string | null;
 }
 
-/** Na usina = chegou e ainda não partiu (antes ou depois do B.O.). O dia conta da chegada que o sistema já tem. */
+/**
+ * Na usina = a chegada foi lançada e a partida ainda não. A chegada vale até o dia em que a partida for registrada,
+ * mesmo nos dias seguintes em que o campo não foi preenchido de novo. O prazo conta só dia útil.
+ * Trilheiro em ZTP sem chegada lançada aparece como "falta lançar a chegada" (o dia não é chutado).
+ */
 export async function situacaoDosTrilheiros(hoje = hojeSP()): Promise<SituacaoTrilheiro[]> {
   const [painel, p] = await Promise.all([painelTrilheiros(hoje), parametros()]);
   const prazo = p.prazoUsinaTrilheiro;
-  return painel.map((x) => {
-    const naUsina = !!x.chegada && (x.situacao.fase === 'NA_USINA' || x.situacao.fase === 'LIBERADO');
-    if (!naUsina || !x.chegada) {
+  const feriados = conjuntoFeriados();
+  const fim = new Date(`${hoje}T00:00:00Z`);
+  return Promise.all(
+    painel.map(async (x) => {
+      const [comChegada, comPartida, comLocal] = await Promise.all([
+        prisma.trilheiroDia.findFirst({ where: { trilheiro: x.trilheiro, data: { lte: fim }, chegadaUsinaEm: { not: null, lte: fim } }, orderBy: { chegadaUsinaEm: 'desc' }, select: { chegadaUsinaEm: true } }),
+        prisma.trilheiroDia.findFirst({ where: { trilheiro: x.trilheiro, data: { lte: fim }, partidaEm: { not: null, lte: fim } }, orderBy: { partidaEm: 'desc' }, select: { partidaEm: true } }),
+        prisma.trilheiroDia.findFirst({ where: { trilheiro: x.trilheiro, data: { lte: fim }, local: { notIn: ['-', ''] } }, orderBy: { data: 'desc' }, select: { local: true } }),
+      ]);
+      const chegada = iso(comChegada?.chegadaUsinaEm);
+      const partida = iso(comPartida?.partidaEm);
+      const local = comLocal?.local ?? x.local;
+      const naUsina = !!chegada && (!partida || partida < chegada);
+      if (!naUsina || !chegada) {
+        const faltaChegada = local === 'ZTP';
+        return {
+          trilheiro: x.trilheiro,
+          naUsina: false,
+          faltaChegada,
+          chegada: null,
+          dia: null,
+          prazo,
+          estado: null,
+          frase: faltaChegada ? 'Em ZTP · falta lançar a chegada' : 'Fora da usina',
+          saidaPrevista: null,
+          local,
+        };
+      }
+      const dia = diaNaUsina(chegada, hoje, feriados);
       return {
         trilheiro: x.trilheiro,
-        naUsina: false,
-        chegada: null,
-        dia: null,
+        naUsina: true,
+        faltaChegada: false,
+        chegada,
+        dia,
         prazo,
-        estado: null,
-        frase: x.situacao.fase === 'SEM_GIRO' ? 'Fora da usina' : x.situacao.rotulo,
-        saidaPrevista: null,
-        local: x.local,
+        estado: estadoDoPrazo(dia, prazo),
+        frase: fraseDoPrazo(dia, prazo),
+        saidaPrevista: saidaPrevistaUtil(chegada, prazo, feriados),
+        local,
       };
-    }
-    const dia = diaNaUsina(x.chegada, hoje);
-    return {
-      trilheiro: x.trilheiro,
-      naUsina: true,
-      chegada: x.chegada,
-      dia,
-      prazo,
-      estado: estadoDoPrazo(dia, prazo),
-      frase: fraseDoPrazo(dia, prazo),
-      saidaPrevista: somarDiasIso(x.chegada, prazo - 1),
-      local: x.local,
-    };
-  });
+    }),
+  );
 }
 
 // ---------- Defeitos ----------

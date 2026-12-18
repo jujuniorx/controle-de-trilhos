@@ -1,5 +1,7 @@
 // Manutenção dos trilheiros: regras puras (partes, gravidade, prazo na usina, fila e preventivas). Datas 'AAAA-MM-DD'.
 
+import { ehDiaUtil } from '@/lib/usina/diasUteis';
+
 export const TRILHEIROS_MANUT = ['E40', 'E42', 'E46'] as const;
 export type TrilheiroManut = (typeof TRILHEIROS_MANUT)[number];
 
@@ -37,9 +39,25 @@ const paraDia = (s: string) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5,
 export const somarDiasIso = (s: string, n: number) => new Date(paraDia(s) + n * DIA_MS).toISOString().slice(0, 10);
 export const diferencaDias = (de: string, ate: string) => Math.round((paraDia(ate) - paraDia(de)) / DIA_MS);
 
-/** Dia na usina contando o da chegada como dia 1 (chegou hoje = dia 1). */
-export function diaNaUsina(chegada: string, hoje: string): number {
-  return Math.max(1, diferencaDias(chegada, hoje) + 1);
+/**
+ * Dia na usina, contando só dia útil (sábado, domingo e feriado não entram) e o da chegada como dia 1.
+ * Em fim de semana ou feriado o número fica o do último dia útil.
+ */
+export function diaNaUsina(chegada: string, hoje: string, feriados: ReadonlySet<string> = new Set()): number {
+  let dia = 0;
+  for (let d = chegada; d <= hoje; d = somarDiasIso(d, 1)) if (ehDiaUtil(d, feriados)) dia++;
+  return Math.max(1, dia);
+}
+
+/** Último dia dentro do prazo: o dia útil de número `prazo` contando da chegada. */
+export function saidaPrevistaUtil(chegada: string, prazo: number, feriados: ReadonlySet<string> = new Set()): string {
+  let d = chegada;
+  let dia = ehDiaUtil(d, feriados) ? 1 : 0;
+  while (dia < prazo) {
+    d = somarDiasIso(d, 1);
+    if (ehDiaUtil(d, feriados)) dia++;
+  }
+  return d;
 }
 
 export type EstadoPrazo = 'OK' | 'PERTO' | 'ESTOUROU';

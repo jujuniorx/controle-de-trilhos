@@ -24,6 +24,25 @@ export const FERIADOS_2026: { data: string; nome: string }[] = [
   { data: '2026-12-25', nome: 'Natal' },
 ];
 
+// 2027: nacionais, estaduais de SP e municipal de Bauru (1º de agosto cai no domingo). Páscoa em 28/03.
+export const FERIADOS_2027: { data: string; nome: string }[] = [
+  { data: '2027-01-01', nome: 'Confraternização Universal' },
+  { data: '2027-02-08', nome: 'Carnaval (ponto facultativo)' },
+  { data: '2027-02-09', nome: 'Carnaval (ponto facultativo)' },
+  { data: '2027-03-26', nome: 'Sexta-feira Santa' },
+  { data: '2027-04-21', nome: 'Tiradentes' },
+  { data: '2027-05-01', nome: 'Dia do Trabalho' },
+  { data: '2027-05-27', nome: 'Corpus Christi' },
+  { data: '2027-07-09', nome: 'Revolução Constitucionalista (SP)' },
+  { data: '2027-08-01', nome: 'Aniversário da Cidade de Bauru (municipal)' },
+  { data: '2027-09-07', nome: 'Independência do Brasil' },
+  { data: '2027-10-12', nome: 'Nossa Senhora Aparecida' },
+  { data: '2027-11-02', nome: 'Finados' },
+  { data: '2027-11-15', nome: 'Proclamação da República' },
+  { data: '2027-11-20', nome: 'Consciência Negra' },
+  { data: '2027-12-25', nome: 'Natal' },
+];
+
 export function ehFimDeSemana(iso: string): boolean {
   const dia = new Date(`${iso}T12:00:00Z`).getUTCDay();
   return dia === 0 || dia === 6;
@@ -57,7 +76,7 @@ export function diasUteisNaUsina(
 }
 
 export function conjuntoFeriados(extras: string[] = []): Set<string> {
-  return new Set([...FERIADOS_2026.map((f) => f.data), ...extras]);
+  return new Set([...FERIADOS_2026.map((f) => f.data), ...FERIADOS_2027.map((f) => f.data), ...extras]);
 }
 
 // Próximo dia útil depois de `iso` (pula fim de semana e feriado).
