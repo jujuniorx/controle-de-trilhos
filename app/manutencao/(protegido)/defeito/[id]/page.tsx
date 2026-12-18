@@ -20,7 +20,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
   const atende = podeAtender(sessao.role);
   const hist = atende ? await historicoDaParte(d.trilheiro as TrilheiroManut, d.parte, d.id) : null;
   const concluido = d.status === 'CONCLUIDO';
-  const podeApagar = d.status === 'ABERTO' && (podeTudo(sessao.role) || d.lancadoPorId === sessao.userId);
+  const podeApagar = sessao.role === 'DONO' || (d.status === 'ABERTO' && (podeTudo(sessao.role) || d.lancadoPorId === sessao.userId));
 
   return (
     <main className="mt-corpo mt-corpo--estreito">

@@ -115,7 +115,7 @@ export async function apagarDefeitoAction(formData: FormData): Promise<void> {
   const ator = await requireManutencao();
   const id = idSchema.safeParse(formData.get('id'));
   if (!id.success) return;
-  const r = await apagarDefeito(id.data, { ...ator, podeTudo: podeTudo(ator.role) });
+  const r = await apagarDefeito(id.data, { ...ator, podeTudo: podeTudo(ator.role), ehDono: ator.role === 'DONO' });
   if (!r.ok) return;
   atualizar();
   redirect('/manutencao');

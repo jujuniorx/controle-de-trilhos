@@ -218,10 +218,15 @@ export async function concluirDefeito(id: string, c: Conclusao, ator: Ator): Pro
   return { ok: true };
 }
 
-/** Lançou errado: quem lançou (ou o escritório) apaga enquanto ninguém assumiu. */
-export async function apagarDefeito(id: string, ator: Ator & { podeTudo: boolean }): Promise<ResultadoAcao> {
+/**
+ * Lançou errado: quem lançou (ou o escritório) apaga enquanto ninguém assumiu.
+ * O dono apaga em qualquer fase (aberto, assumido ou concluído), para limpar testes.
+ */
+export async function apagarDefeito(id: string, ator: Ator & { podeTudo: boolean; ehDono?: boolean }): Promise<ResultadoAcao> {
   const r = await prisma.manutDefeito.deleteMany({
-    where: { id, status: 'ABERTO', ...(ator.podeTudo ? {} : { lancadoPorId: ator.userId }) },
+    where: ator.ehDono
+      ? { id }
+      : { id, status: 'ABERTO', ...(ator.podeTudo ? {} : { lancadoPorId: ator.userId }) },
   });
   if (r.count === 0) return { ok: false, erro: 'Só dá para apagar enquanto ninguém assumiu, e só quem lançou.' };
   return { ok: true };
