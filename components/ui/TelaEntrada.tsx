@@ -19,7 +19,7 @@ export function TelaEntrada({
           <LogoAnimada size={76} />
           <h2 className="entrada-marca-nome">Controle de Trilhos</h2>
           <CordaoTls />
-          <p className="entrada-marca-frase">Recebimento, remessa e conferência de trilhos.</p>
+          <p className="entrada-marca-frase">Carga, descarga e conferência de trilhos.</p>
         </div>
       </section>
       <section className="entrada-form">

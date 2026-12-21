@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { IconeFechar } from '@/components/icones/Icones';
 
 export type Estacao = { href: string; nome: string; frase: string; descricao: string; icone: ReactNode };
@@ -19,6 +20,8 @@ const FAISCAS = Array.from({ length: 40 }, (_, i) => {
  * e os setores surgem como estações na linha. A cena da solda sobe e continua à vista.
  */
 export function BotaoVia({ estacoes, rodape }: { estacoes: Estacao[]; rodape: ReactNode }) {
+  const router = useRouter();
+  const [indo, setIndo] = useState<number | null>(null);
   const [estado, setEstado] = useState<'fechado' | 'abrindo' | 'aberto'>('fechado');
 
   // Quem volta de um setor ("Trocar área") encontra a linha já aberta, sem precisar tocar de novo.
@@ -36,7 +39,21 @@ export function BotaoVia({ estacoes, rodape }: { estacoes: Estacao[]; rodape: Re
     if (main) main.dataset.via = estado;
   }, [estado]);
 
+  /** Toque num setor: a brasa corre pelo trilho até a estação e só então a tela troca (menos de meio segundo). */
+  function ir(e: MouseEvent, i: number, href: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    e.preventDefault();
+    if (indo !== null) return;
+    setIndo(i);
+    navigator.vibrate?.(10);
+    setTimeout(() => router.push(href), 380);
+    // Sem internet a troca pode não acontecer: a linha volta ao normal para tentar de novo.
+    setTimeout(() => setIndo(null), 4000);
+  }
+
   function abrir() {
+    navigator.vibrate?.(14);
     setEstado('abrindo');
     try {
       sessionStorage.setItem(CHAVE, '1');
@@ -61,6 +78,7 @@ export function BotaoVia({ estacoes, rodape }: { estacoes: Estacao[]; rodape: Re
         <button type="button" className="via-botao" onClick={abrir} aria-expanded={visivel} aria-controls="setores" disabled={visivel}>
           <span className="via-metade via-metade-esq" aria-hidden="true"><span>Entrar</span></span>
           <span className="via-metade via-metade-dir" aria-hidden="true"><span>Entrar</span></span>
+          <i className="via-emenda" aria-hidden="true" />
           <span className="sr-only">Entrar: escolher o setor</span>
         </button>
         {estado === 'abrindo' && (
@@ -69,9 +87,10 @@ export function BotaoVia({ estacoes, rodape }: { estacoes: Estacao[]; rodape: Re
             {FAISCAS.map((f, i) => <i key={i} style={{ '--x': `${f.x}px`, '--y': `${f.y}px`, '--a': `${f.atraso}ms`, '--t': `${f.tamanho}px` } as CSSProperties} />)}
           </span>
         )}
-        <nav id="setores" className="via-estacoes" aria-label="Setores" inert={!visivel}>
+        {indo !== null && <i className="via-brasa-corre" style={{ '--alvo': `${10 + indo * 20}%` } as CSSProperties} aria-hidden="true" />}
+        <nav id="setores" className="via-estacoes" data-indo={indo !== null ? 'true' : undefined} aria-label="Setores" inert={!visivel}>
           {estacoes.map((e, i) => (
-            <Link key={e.href} href={e.href} className="via-estacao" style={{ '--i': Math.abs(i - 2) } as CSSProperties} aria-label={e.descricao}>
+            <Link key={e.href} href={e.href} className="via-estacao" data-alvo={indo === i ? 'true' : undefined} onClick={(ev) => ir(ev, i, e.href)} style={{ '--i': Math.abs(i - 2) } as CSSProperties} aria-label={e.descricao}>
               <span className="via-bola">{e.icone}</span>
               <span className="via-nome">{e.nome}</span>
               <span className="via-frase">{e.frase}</span>
