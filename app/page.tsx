@@ -1,12 +1,10 @@
 import { CordaoTls } from '@/components/ui/CordaoTls';
 import Link from 'next/link';
-import type { CSSProperties } from 'react';
+import { BotaoVia, type Estacao } from '@/components/entrada/BotaoVia';
 import { BotaoInstalar } from '@/components/InstalarApp';
 import { FundoTrilhos } from '@/components/ui/FundoTrilhos';
 import { LogoAnimada } from '@/components/ui/LogoAnimada';
 import { AlternarTema } from '@/components/ui/AlternarTema';
-
-const atraso = (n: number) => ({ '--i': n }) as CSSProperties;
 
 function IconeCaminhao() {
   return (
@@ -54,52 +52,34 @@ function IconeProducao() {
   );
 }
 
+const ESTACOES: Estacao[] = [
+  { href: '/patio/acesso', nome: 'Pátio', frase: 'Carregar e medir', descricao: 'Pátio: descarregar, carregar e medir', icone: <IconeCaminhao /> },
+  { href: '/portaria/login', nome: 'Portaria', frase: 'Chegada e saída', descricao: 'Portaria: chegada e saída de carretas', icone: <IconePortaria /> },
+  { href: '/producao/login', nome: 'Produção', frase: 'Soldas do turno', descricao: 'Produção: lançar as soldas do turno', icone: <IconeProducao /> },
+  { href: '/manutencao/login', nome: 'Manutenção', frase: 'Consertar trilheiros', descricao: 'Manutenção: defeitos e preventivas dos trilheiros', icone: <IconeManutencao /> },
+  { href: '/admin/login', nome: 'Administrativo', frase: 'Conferir e relatórios', descricao: 'Administrativo: conferir e tirar relatórios', icone: <IconeGrafico /> },
+];
+
+/** Entrada: a cena da solda ocupa a tela e um botão só, embaixo, se abre nos setores. */
 export default function Home() {
   return (
-    <>
-      <main className="home-entrada">
-        <FundoTrilhos modo="inicio" />
-        <AlternarTema className="home-tema" />
-        <div className="home-conteudo">
-          <LogoAnimada size={84} />
-          <h1 className="home-titulo">Controle de Trilhos</h1>
-          <CordaoTls />
-          <p className="home-frase">Toque no seu setor para entrar.</p>
-
-          <nav className="home-grade" aria-label="Setores">
-            <Link href="/patio/acesso" className="setor-tile" style={atraso(0)} aria-label="Pátio: registrar recebimentos e remetidos">
-              <span className="setor-tile-icone"><IconeCaminhao /></span>
-              <span className="setor-tile-nome">Pátio</span>
-              <span className="setor-tile-frase">Descarregar, carregar e medir</span>
-            </Link>
-            <Link href="/portaria/login" className="setor-tile" style={atraso(1)} aria-label="Portaria: dados do motorista e liberar carretas">
-              <span className="setor-tile-icone"><IconePortaria /></span>
-              <span className="setor-tile-nome">Portaria</span>
-              <span className="setor-tile-frase">Chegada e saída de carretas</span>
-            </Link>
-            <Link href="/producao/login" className="setor-tile" style={atraso(3)} aria-label="Produção: registrar as soldas do turno">
-              <span className="setor-tile-icone"><IconeProducao /></span>
-              <span className="setor-tile-nome">Produção</span>
-              <span className="setor-tile-frase">Lançar as soldas do turno</span>
-            </Link>
-            <Link href="/manutencao/login" className="setor-tile" style={atraso(4)} aria-label="Manutenção: defeitos e preventivas dos trilheiros">
-              <span className="setor-tile-icone"><IconeManutencao /></span>
-              <span className="setor-tile-nome">Manutenção</span>
-              <span className="setor-tile-frase">Defeitos dos trilheiros</span>
-            </Link>
-            <Link href="/admin/login" className="setor-tile" style={atraso(2)} aria-label="Administrativo: conferir, relatórios e gráficos">
-              <span className="setor-tile-icone"><IconeGrafico /></span>
-              <span className="setor-tile-nome">Administrativo</span>
-              <span className="setor-tile-frase">Conferir e tirar relatórios</span>
-            </Link>
-          </nav>
-
-          <BotaoInstalar className="home-instalar" />
-          <Link href="/privacidade" className="home-privacidade">
-            Privacidade e cookies
-          </Link>
-        </div>
-      </main>
-    </>
+    <main className="home-entrada entrada-via" data-via="fechado">
+      <FundoTrilhos modo="inicio" />
+      <AlternarTema className="home-tema" />
+      <div className="home-conteudo">
+        <LogoAnimada size={72} />
+        <h1 className="home-titulo">Controle de Trilhos</h1>
+        <CordaoTls />
+      </div>
+      <BotaoVia
+        estacoes={ESTACOES}
+        rodape={
+          <>
+            <BotaoInstalar className="via-link" />
+            <Link href="/privacidade" className="via-link">Privacidade</Link>
+          </>
+        }
+      />
+    </main>
   );
 }
