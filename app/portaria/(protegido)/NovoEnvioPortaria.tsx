@@ -5,6 +5,7 @@ import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { novoEnvioPortariaAction } from './actions';
+import { avisarPortaria } from '@/components/portaria/AbasPortaria';
 import { ICONE_MAIS } from '@/components/portaria/icones';
 import { BuscaMotorista } from '@/components/portaria/BuscaMotorista';
 import { formatarTelefoneDigitado } from '@/lib/validation/portaria';
@@ -76,6 +77,7 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
         }
         setValores(VAZIO);
         setAberto(false);
+        avisarPortaria({ texto: 'Chegada registrada. O Pátio foi avisado.', aba: 'patio' });
         router.refresh();
       } catch {
         setErro('Sem conexão. Tente de novo.');

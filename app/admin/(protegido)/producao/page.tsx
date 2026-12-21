@@ -44,6 +44,11 @@ function dataExtensa(iso: string): string {
   return `${dia}, ${d} de ${MESES[m - 1]} de ${a}`;
 }
 
+function diaVizinho(iso: string, passo: number): string {
+  const [a, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, d + passo)).toISOString().slice(0, 10);
+}
+
 function Indicador({ rotulo, valor, detalhe }: { rotulo: string; valor: string | number; detalhe?: string }) {
   return (
     <div className="doc-indicador card space-y-1 p-4">
@@ -161,7 +166,23 @@ export default async function ProducaoAdminPage({ searchParams }: { searchParams
 
   return (
     <main className="planilha-producao mx-auto w-full max-w-5xl space-y-6 px-4 py-6">
-      <div className="no-print grid gap-3 sm:grid-cols-2">
+      <header className="so-tela no-print space-y-4">
+        <div className="space-y-1">
+          <h1 className="font-condensed text-3xl font-bold uppercase tracking-wide">{aoVivo ? 'Produção de hoje' : 'Produção'}</h1>
+          <p className="text-sm text-ink-muted">
+            {dataExtensa(dataTexto)}
+            {dia ? <> · soldador <strong className="text-ink">{dia.soldadores}</strong> · {dia.perfil} · {dia.fabricante}</> : ' · nada lançado neste dia'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/admin/producao?data=${diaVizinho(dataTexto, -1)}`} className="btn btn-ghost h-11">← Dia anterior</Link>
+          {!aoVivo && <Link href={`/admin/producao?data=${diaVizinho(dataTexto, 1)}`} className="btn btn-ghost h-11">Dia seguinte →</Link>}
+          {!aoVivo && <Link href="/admin/producao" className="btn btn-ghost h-11">Hoje</Link>}
+          <Link href={`/producao?data=${dataTexto}`} className="btn btn-primary h-11">Lançar ou corrigir</Link>
+        </div>
+        <details className="prod-mais">
+          <summary>Outro dia, período ou baixar arquivo</summary>
+          <div className="grid gap-3 sm:grid-cols-2">
         <form action="/admin/producao" className="card flex flex-col gap-3 p-4">
           <p className="kv-label">Ver um dia</p>
           <div className="flex flex-wrap items-end gap-2">
@@ -178,22 +199,17 @@ export default async function ProducaoAdminPage({ searchParams }: { searchParams
           </div>
         </form>
         <div className="card flex flex-col gap-3 p-4 sm:col-span-2">
-          <p className="kv-label">Lançar ou corrigir o dia mostrado</p>
-          <p className="text-sm text-ink-muted">Abre o mesmo lançamento da Produção para este dia: dá para incluir cortes, paradas e TLS, ou editar o que já foi registrado.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href={`/producao?data=${dataTexto}`} className="btn btn-primary h-11">Lançar ou corrigir {dataBr}</Link>
-          </div>
-        </div>
-        <div className="card flex flex-col gap-3 p-4 sm:col-span-2">
-          <p className="kv-label">Gerar arquivo do dia mostrado</p>
+          <p className="kv-label">Arquivo do dia mostrado</p>
           <div className="flex flex-wrap items-center gap-2">
             <BotaoBaixarImagem dados={dadosImagem} />
             <BotaoImprimirPagina />
           </div>
         </div>
-      </div>
+          </div>
+        </details>
+      </header>
 
-      {/* Cabeçalho do documento impresso (na tela vale o cabeçalho de baixo). */}
+      {/* Cabeçalho do documento impresso (na tela vale o de cima). */}
       <div className="so-impressao doc-topo">
         <div>
           <p className="doc-topo-sistema doc-topo-marca">
@@ -278,41 +294,6 @@ export default async function ProducaoAdminPage({ searchParams }: { searchParams
         </section>
       )}
 
-
-      <header className="so-tela space-y-2">
-        <p className="kv-label">Produção · Estaleiro de soldas - Bauru</p>
-        <h1 className="font-condensed text-3xl font-bold uppercase tracking-wide">{dataExtensa(dataTexto)}</h1>
-        <p className="text-sm text-ink-muted">
-          Soldador <strong className="text-ink">{dia?.soldadores ?? '—'}</strong>
-        </p>
-        <p className="text-sm text-ink-muted">
-          Trilho do dia <strong className="text-ink">{dia?.perfil ?? '—'}</strong> · Fabricante <strong className="text-ink">{dia?.fabricante ?? '—'}</strong>
-        </p>
-      </header>
-
-      {dia && (
-        <section className="card so-tela space-y-2">
-          <p className="text-sm font-semibold">Ajuste de barras</p>
-          <p className="text-xs text-ink-muted">Barra a mais: soldaram e ela foi cortada depois; sai da conta do TLS. Barra a menos: soldada e não contada; entra na conta do TLS. As soldas do dia continuam as mesmas.</p>
-          <FormularioUsina acao={ajustarBarrasAction} rotuloBotao="Salvar ajuste">
-            <input type="hidden" name="data" value={dataTexto} />
-            <div className="grid gap-3 sm:grid-cols-[8rem_8rem_1fr]">
-              <label className="space-y-1 text-sm">
-                <span className="text-ink-muted">Barras a mais</span>
-                <input name="mais" inputMode="numeric" defaultValue={dia.ajusteTls > 0 ? dia.ajusteTls : ''} placeholder="0" className="h-11 w-full" />
-              </label>
-              <label className="space-y-1 text-sm">
-                <span className="text-ink-muted">Barras a menos</span>
-                <input name="menos" inputMode="numeric" defaultValue={dia.ajusteTls < 0 ? -dia.ajusteTls : ''} placeholder="0" className="h-11 w-full" />
-              </label>
-              <label className="space-y-1 text-sm">
-                <span className="text-ink-muted">Motivo</span>
-                <input name="motivo" defaultValue={dia.ajusteTlsMotivo ?? ''} maxLength={200} placeholder="Ex.: soldaram 1 barra a menos, não contada" className="h-11 w-full" />
-              </label>
-            </div>
-          </FormularioUsina>
-        </section>
-      )}
 
       <section className="doc-indicadores grid grid-cols-2 gap-3 md:grid-cols-4">
         <Indicador rotulo="Soldas no dia" valor={totalSoldas} />
@@ -468,6 +449,32 @@ export default async function ProducaoAdminPage({ searchParams }: { searchParams
           </tfoot>
         </table>
       </section>
+
+      {dia && (
+        <details className="prod-mais so-tela no-print">
+          <summary>Ajustar barras do TLS</summary>
+          <div className="card space-y-2">
+          <p className="text-xs text-ink-muted">Barra a mais: soldaram e ela foi cortada depois; sai da conta do TLS. Barra a menos: soldada e não contada; entra na conta do TLS. As soldas do dia continuam as mesmas.</p>
+          <FormularioUsina acao={ajustarBarrasAction} rotuloBotao="Salvar ajuste">
+            <input type="hidden" name="data" value={dataTexto} />
+            <div className="grid gap-3 sm:grid-cols-[8rem_8rem_1fr]">
+              <label className="space-y-1 text-sm">
+                <span className="text-ink-muted">Barras a mais</span>
+                <input name="mais" inputMode="numeric" defaultValue={dia.ajusteTls > 0 ? dia.ajusteTls : ''} placeholder="0" className="h-11 w-full" />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span className="text-ink-muted">Barras a menos</span>
+                <input name="menos" inputMode="numeric" defaultValue={dia.ajusteTls < 0 ? -dia.ajusteTls : ''} placeholder="0" className="h-11 w-full" />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span className="text-ink-muted">Motivo</span>
+                <input name="motivo" defaultValue={dia.ajusteTlsMotivo ?? ''} maxLength={200} placeholder="Ex.: soldaram 1 barra a menos, não contada" className="h-11 w-full" />
+              </label>
+            </div>
+          </FormularioUsina>
+          </div>
+        </details>
+      )}
 
       <p className="so-impressao doc-rodape">
         <span>Controle de Trilhos · Produção do dia {dataTexto.split('-').reverse().join('/')}</span>

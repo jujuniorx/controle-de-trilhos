@@ -76,7 +76,7 @@ export function ConfirmacaoRecebimento({ clientId }: { clientId: string }) {
     // (ex.: link acessado direto, em outro dispositivo, ou dados locais limpos).
     return (
       <main className="mx-auto max-w-xl lg:max-w-none p-6">
-        <h1 className="font-condensed text-lg font-bold uppercase tracking-wide text-ink">Recebimento não encontrado</h1>
+        <h1 className="font-condensed text-lg font-bold uppercase tracking-wide text-ink">Descarga não encontrada</h1>
         <p className="mt-2 text-sm text-ink-muted">
           Não há nenhum recebimento salvo neste dispositivo com este identificador.
         </p>
@@ -103,7 +103,7 @@ export function ConfirmacaoRecebimento({ clientId }: { clientId: string }) {
         <div className="mx-auto w-fit">
           <ChecagemAnimada size={64} />
         </div>
-        <h1 className="mt-2 font-condensed text-lg font-bold uppercase tracking-wide" style={{ color: 'var(--ok)' }}>Recebimento salvo</h1>
+        <h1 className="mt-2 font-condensed text-lg font-bold uppercase tracking-wide" style={{ color: 'var(--ok)' }}>Descarga salva</h1>
         <p className="mt-1 text-sm text-ink-muted">NF {payload.dados.numeroDocumento}</p>
       </div>
 

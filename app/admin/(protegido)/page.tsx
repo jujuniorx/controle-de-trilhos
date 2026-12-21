@@ -20,20 +20,65 @@ function hojeSP(): string {
 
 type Secao = { href: string; nome: string; descricao: string };
 
-const SECOES: Secao[] = [
-  { href: '/admin/escala', nome: 'Escala', descricao: 'Quem está em operação, folga ou deslocamento' },
-  { href: '/admin/pendencias', nome: 'Pendências', descricao: 'Conferir o que chegou do Pátio' },
-  { href: '/admin/producao', nome: 'Produção', descricao: 'Soldas, paradas e impressão do dia' },
-  { href: '/admin/movimentacoes', nome: 'Movimentações', descricao: 'Carretas e vagões por período' },
-  { href: '/admin/relatorios', nome: 'Relatórios', descricao: 'Gerar relatórios por setor' },
-  { href: '/admin/portaria', nome: 'Portaria', descricao: 'Cargas e descargas' },
-  { href: '/admin/usina', nome: 'Usina', descricao: 'Lançamentos da usina' },
-  { href: '/admin/vagoes', nome: 'Vagões', descricao: 'B.O. do trilheiro e vagões recebidos' },
-  { href: '/admin/estoque', nome: 'Estoque', descricao: 'Itens e saldos' },
-  { href: '/admin/locais', nome: 'Locais', descricao: 'Cidades de origem e destino, e as digitadas para revisar' },
-  { href: '/admin/usuarios', nome: 'Usuários', descricao: 'Contas e senhas' },
-  { href: '/admin/lixeira', nome: 'Lixeira', descricao: 'Itens excluídos' },
+/** Seções em grupos, pelo que a pessoa quer fazer. */
+const GRUPOS: { titulo: string; secoes: Secao[] }[] = [
+  {
+    titulo: 'Dia a dia',
+    secoes: [
+      { href: '/admin/pendencias', nome: 'Pendências', descricao: 'Conferir o que chegou do Pátio' },
+      { href: '/admin/movimentacoes', nome: 'Movimentações', descricao: 'Tudo que entrou e saiu, com filtros' },
+      { href: '/admin/portaria', nome: 'Portaria', descricao: 'Remetidos e recebidos no portão' },
+      { href: '/admin/vagoes', nome: 'Vagões', descricao: 'B.O. do trilheiro e vagões recebidos' },
+    ],
+  },
+  {
+    titulo: 'Usina',
+    secoes: [
+      { href: '/admin/producao', nome: 'Produção', descricao: 'Soldas, cortes e paradas do dia' },
+      { href: '/admin/usina', nome: 'Usina', descricao: 'Lançar os números da semana' },
+      { href: '/admin/manutencao', nome: 'Manutenção', descricao: 'Trilheiros, defeitos e preventivas' },
+      { href: '/admin/estoque', nome: 'Estoque', descricao: 'Itens, saldos e o que está acabando' },
+      { href: '/admin/escala', nome: 'Escala', descricao: 'Quem está em operação, folga ou deslocamento' },
+    ],
+  },
+  {
+    titulo: 'Relatórios',
+    secoes: [
+      { href: '/admin/relatorios', nome: 'Relatórios', descricao: 'Imagem, PDF ou Excel por setor' },
+      { href: '/admin/usina/relatorio-gerencial', nome: 'Relatório gerencial', descricao: 'Resumo da usina para mandar' },
+      { href: '/admin/informativo', nome: 'Informativo', descricao: 'Trilhos gerados e recolhidos no ano' },
+    ],
+  },
+  {
+    titulo: 'Cadastros',
+    secoes: [
+      { href: '/admin/locais', nome: 'Locais', descricao: 'Cidades de origem e destino' },
+      { href: '/admin/usuarios', nome: 'Usuários', descricao: 'Contas e senhas' },
+      { href: '/admin/configuracoes', nome: 'Configurações', descricao: 'Metas, equipes e marcas' },
+      { href: '/admin/lixeira', nome: 'Lixeira', descricao: 'Recuperar o que foi excluído' },
+    ],
+  },
 ];
+
+type Tarefa = { href: string; texto: string; botao: string; urgente?: boolean };
+
+/** "O que precisa de você agora": cada linha é uma tarefa com o botão que leva a ela. */
+function Tarefas({ itens }: { itens: Tarefa[] }) {
+  if (itens.length === 0) return <p className="card text-ink">Tudo em dia. Nada esperando por você agora.</p>;
+  return (
+    <ul className="tarefas">
+      {itens.map((t) => (
+        <li key={t.texto}>
+          <Link href={t.href} className="tarefa" data-urgente={t.urgente ? 'true' : undefined}>
+            <span className="tarefa-icone">{ICONES_NAV[t.href]}</span>
+            <span className="tarefa-texto">{t.texto}</span>
+            <span className="tarefa-botao">{t.botao}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function Resumo({ href, rotulo, valor, detalhe, alerta = false, itens }: { href: string; rotulo: string; valor: ReactNode; detalhe: string; alerta?: boolean; itens?: { texto: string; destaque?: boolean }[] }) {
   return (
@@ -53,7 +98,7 @@ function Resumo({ href, rotulo, valor, detalhe, alerta = false, itens }: { href:
 function Cartao({ secao, selo }: { secao: Secao; selo?: number }) {
   return (
     <Link href={secao.href} className="inicio-cartao">
-      <span className="inicio-cartao-icone">{ICONES_NAV[secao.href]}</span>
+      <span className="inicio-cartao-icone">{ICONES_NAV[secao.href] ?? ICONES_NAV['/admin/relatorios']}</span>
       <span className="inicio-cartao-texto">
         <span className="inicio-cartao-nome">{secao.nome}</span>
         <span className="inicio-cartao-descricao">{secao.descricao}</span>
@@ -105,6 +150,16 @@ export default async function AdminInicioPage() {
       ]
     : undefined;
 
+  const n = (q: number, um: string, varios: string) => `${q} ${q === 1 ? um : varios}`;
+  const parados = (manutencao?.situacoes ?? []).filter((x) => manutencao?.defeitos.some((d) => d.trilheiro === x.trilheiro && d.status !== 'CONCLUIDO' && (d.gravidade as Gravidade) === 'PAROU')).map((x) => x.trilheiro);
+  const preventivasPendentes = (manutencao?.prevs ?? []).filter((p) => p.situacao.estado !== 'EM_DIA').length;
+  const tarefas: Tarefa[] = [
+    ...(parados.length ? [{ href: '/admin/manutencao', texto: `${parados.join(', ')}: defeito que parou o equipamento`, botao: 'Ver', urgente: true }] : []),
+    ...(movimentacoes.length ? [{ href: '/admin/pendencias', texto: `${n(movimentacoes.length, 'movimentação', 'movimentações')} para conferir`, botao: 'Conferir' }] : []),
+    ...(preventivasPendentes ? [{ href: '/admin/manutencao', texto: `${n(preventivasPendentes, 'preventiva pendente', 'preventivas pendentes')}`, botao: 'Ver' }] : []),
+    ...(locaisRevisar ? [{ href: '/admin/locais', texto: `${n(locaisRevisar, 'cidade digitada', 'cidades digitadas')} para revisar`, botao: 'Revisar' }] : []),
+  ];
+
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6">
       <section className="saudacao-hero" data-periodo={periodoDoDia()}>
@@ -114,37 +169,31 @@ export default async function AdminInicioPage() {
             {saudacaoRotativa()}, {primeiroNome}
           </p>
           <p className="saudacao-hero-sub">
-            {movimentacoes.length === 0
-              ? 'Nada pendente para conferir agora.'
-              : movimentacoes.length === 1
-                ? '1 movimentação para conferir.'
-                : `${movimentacoes.length} movimentações para conferir.`}
+            {tarefas.length === 0 ? 'Tudo em dia por aqui.' : 'Veja abaixo o que precisa de você.'}
           </p>
         </div>
       </section>
 
+      <section className="space-y-3" aria-labelledby="inicio-agora">
+        <h2 id="inicio-agora" className="section-title">O que precisa de você agora</h2>
+        <Tarefas itens={tarefas} />
+      </section>
+
       <section className="space-y-3" aria-labelledby="inicio-hoje">
         <h2 id="inicio-hoje" className="section-title">Hoje</h2>
-        <div className="inicio-resumos">
-          <Resumo
-            href="/admin/pendencias"
-            rotulo="Para conferir"
-            valor={movimentacoes.length}
-            detalhe={movimentacoes.length === 1 ? 'movimentação' : 'movimentações'}
-            alerta={movimentacoes.length > 0}
-          />
-          <Resumo
-            href="/admin/pendencias"
-            rotulo="Remetidos a caminho"
-            valor={aguardandoChegada.length}
-            detalhe="aguardando chegada"
-          />
+        <div className="inicio-resumos inicio-resumos-2">
           <Resumo
             href="/admin/producao"
             rotulo="Produção de hoje"
             valor={dia ? dia.totalSoldas : '—'}
             detalhe={dia ? 'soldas até agora' : 'sem lançamento ainda'}
             itens={resumoProducao}
+          />
+          <Resumo
+            href="/admin/pendencias"
+            rotulo="Remetidos a caminho"
+            valor={aguardandoChegada.length}
+            detalhe="aguardando chegada"
           />
         </div>
       </section>
@@ -193,14 +242,16 @@ export default async function AdminInicioPage() {
         </section>
       )}
 
-      <section className="space-y-3" aria-labelledby="inicio-secoes">
-        <h2 id="inicio-secoes" className="section-title">Seções</h2>
-        <div className="inicio-grade">
-          {SECOES.map((s) => (
-            <Cartao key={s.href} secao={s} selo={s.href === '/admin/pendencias' ? movimentacoes.length : s.href === '/admin/locais' ? locaisRevisar : undefined} />
-          ))}
-        </div>
-      </section>
+      {GRUPOS.map((g) => (
+        <section key={g.titulo} className="space-y-3" aria-label={g.titulo}>
+          <h2 className="section-title">{g.titulo}</h2>
+          <div className="inicio-grade">
+            {g.secoes.map((x) => (
+              <Cartao key={x.href} secao={x} selo={x.href === '/admin/pendencias' ? movimentacoes.length : x.href === '/admin/locais' ? locaisRevisar : undefined} />
+            ))}
+          </div>
+        </section>
+      ))}
     </main>
   );
 }

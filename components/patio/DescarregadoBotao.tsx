@@ -13,7 +13,7 @@ export function DescarregadoBotao({ id, cargaDescarga = false }: { id: string; c
     <div className="space-y-1">
       <button
         type="button"
-        className="btn btn-ghost h-12 w-full"
+        className="btn btn-primary h-12 w-full"
         disabled={pendente}
         onClick={() =>
           iniciar(async () => {
@@ -28,8 +28,9 @@ export function DescarregadoBotao({ id, cargaDescarga = false }: { id: string; c
           })
         }
       >
-        {pendente ? 'Aguarde...' : cargaDescarga ? 'Descarregado — aguardando carregamento' : 'Descarregado — liberar saída e medir depois'}
+        {pendente ? 'Aguarde...' : 'Já descarreguei'}
       </button>
+      <p className="text-sm text-ink-muted">{cargaDescarga ? 'Depois ele fica esperando o carregamento.' : 'A Portaria é avisada que ele pode sair. Você mede depois.'}</p>
       {erro && <p role="alert" className="text-sm text-bad">{erro}</p>}
     </div>
   );

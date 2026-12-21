@@ -54,19 +54,21 @@ export default async function RemetidosAguardandoPage({
       <div className="mt-3 space-y-2">
         <PreCadastrosPendentes />
         {remetidos.map((r) => (
-          <Link key={r.id} href={`/patio/remetidos/${r.id}/confirmar`} className="card patio-card-link block transition hover:brightness-110">
-            <p className="font-medium text-ink">{normalizarLocal(r.destino) || 'Carga'}</p>
-            <p className="text-sm text-ink-muted">
+          <Link key={r.id} href={`/patio/remetidos/${r.id}/confirmar`} className="card patio-card-link transition hover:brightness-110">
+            <span className="block min-w-0 flex-1 space-y-1">
+            <span className="block font-medium text-lg font-bold text-ink">{normalizarLocal(r.destino) || 'Carga'}</span>
+            <span className="block text-sm text-ink-muted">
               {TIPO_REMETIDO_LABEL[r.remetidoDetalhe?.tipoRemetido ?? ''] ?? '—'}
               {r.reservaPedido ? ` · Reserva ${r.reservaPedido}` : ''}
-            </p>
-            {r.numeroDocumento && <p className="text-sm text-ink-dim">NF {r.numeroDocumento}</p>}
-            {r.createdAt && <p className="text-sm text-ink-muted">Enviada {quandoLegivel(r.createdAt)}</p>}
-            {r.observacaoPortaria && <p className="mt-1 text-sm text-warn">Portaria: {r.observacaoPortaria}</p>}
-            {estadoPortaria(r) === 'CHEGOU' && <span className="badge badge-warn mt-1">Carreta na Portaria — pode carregar</span>}
+            </span>
+            {r.numeroDocumento && <span className="block text-sm text-ink-dim">NF {r.numeroDocumento}</span>}
+            {r.createdAt && <span className="block text-sm text-ink-muted">Enviada {quandoLegivel(r.createdAt)}</span>}
+            {r.observacaoPortaria && <span className="block mt-1 text-sm text-warn">Portaria: {r.observacaoPortaria}</span>}
+            {estadoPortaria(r) === 'CHEGOU' && <span className="badge badge-warn mt-1">Na Portaria: pode carregar</span>}
             {estadoPortaria(r) === 'LIBERADA' && <span className="badge badge-ok mt-1">Carreta liberada — Portaria avisada</span>}
             {estadoPortaria(r) === 'LIBERADA' && r.notaEmitidaEm && <span className="badge badge-ok mt-1">Nota fiscal emitida</span>}
             {estadoPortaria(r) === 'LIBERADA' && !r.notaEmitidaEm && r.status === 'CONFERIDO' && <span className="badge badge-warn mt-1">Nota fiscal pendente</span>}
+            </span>
           </Link>
         ))}
         {remetidos.length === 0 && (
@@ -85,7 +87,7 @@ export default async function RemetidosAguardandoPage({
               ) : c.status === 'CONFERIDO' ? (
                 <span className="badge badge-warn">Nota fiscal pendente</span>
               ) : (
-                <span className="badge badge-muted">Aguardando conferência para emitir a nota</span>
+                <span className="badge badge-muted">Falta o escritório conferir</span>
               )}
             </div>
           ))}

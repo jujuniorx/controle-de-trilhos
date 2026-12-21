@@ -3,10 +3,12 @@ import { rotuloPerfil } from '@/lib/domain/perfil';
 import { redirect } from 'next/navigation';
 import { podeLancarProducao } from '@/lib/services/producaoAcessoServidor';
 import { RascunhoAutomatico } from '@/components/producao/RascunhoAutomatico';
+import { Bloco } from '@/components/producao/Bloco';
+import { ParadasDaHora } from '@/components/producao/ParadasDaHora';
 import { MotivosParada } from '@/components/producao/MotivosParada';
 import { REUNIAO_DDS } from '@/components/producao/motivos';
 import { PerguntaTls } from '@/components/producao/PerguntaTls';
-import { MAX_PARADAS_HORA, PERFIS_PRODUCAO, FABRICANTE_REEMPREGO, SOLDAS_POR_TLS, buscarDia, horasDoDia, paradasDaLinha, respostaTlsDaLinha, sobraAntesDe } from '@/lib/services/producao';
+import { MAX_PARADAS_HORA, PERFIS_PRODUCAO, FABRICANTE_REEMPREGO, SOLDAS_POR_TLS, buscarDia, horasDoDia, paradasDaLinha, paradasEmAndamento, respostaTlsDaLinha, sobraAntesDe } from '@/lib/services/producao';
 import { TrocaTopo } from '@/components/producao/TrocaTopo';
 import { salvarProducaoAction } from './actions';
 import { cadastros } from '@/lib/services/configuracao';
@@ -61,6 +63,13 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
     if (l.fabricante !== fabricanteAnterior) { trocaFabricanteHora.set(hora, l.fabricante); fabricanteAnterior = l.fabricante; }
   }
 
+  // A hora de agora nasce aberta (fora do expediente ou em outro dia, nenhuma).
+  const horaAgora = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(11, 13) + ':00';
+  const horaAberta = dataTexto === hoje && horas.includes(horaAgora) ? horaAgora : null;
+  // Quem lança a hora que acabou de passar também a encontra aberta, se ainda estiver em branco.
+  const horaAntes = horaAberta ? horas[horas.indexOf(horaAberta) - 1] : undefined;
+  const abertas = new Set([horaAberta, horaAntes && horaAntes !== '12:00' && !porHora.has(horaAntes) ? horaAntes : null].filter(Boolean));
+
   return (
     <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
       <div className="flex items-center justify-between gap-2">
@@ -84,8 +93,15 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
         <RascunhoAutomatico data={dataTexto} {...tlsForm} />
         {/* TLS em montagem ao vivo, preso no topo enquanto o soldador rola as horas. */}
         <TrilhoAoVivo formId="form-producao" data={dataTexto} {...tlsForm} />
-        <section className="card space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+        {/* Dados do dia: já preenchidos, viram uma linha. Abrem para corrigir ou trocar de trilho. */}
+        <Bloco className="card prod-dia" aberto={!dia}>
+          <summary>
+            <span>
+              <b>{dia ? `${dia.soldadores} · ${rotuloPerfil(dia.perfil)} · ${dia.fabricante}` : 'Comece por aqui: soldador e trilho do dia'}</b>
+              <small>{dataTexto.split('-').reverse().join('/')}{dia ? ' · toque para corrigir ou trocar o trilho' : ''}</small>
+            </span>
+          </summary>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div className="field"><label htmlFor="data">Data</label><input id="data" name="data" type="date" defaultValue={dataTexto} required className="h-11" /></div>
             <div className="field sm:col-span-2"><label htmlFor="soldadores">Soldador</label><input id="soldadores" name="soldadores" defaultValue={dia?.soldadores ?? ''} placeholder="Nome do soldador" required className="h-11" /></div>
             <TrocaTopo
@@ -96,33 +112,32 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
               horas={horas}
             />
           </div>
-        </section>
+        </Bloco>
 
         <section className="space-y-3">
           <h2 className="section-title">Hora a hora</h2>
-          <p className="text-sm text-ink-muted">Soldas, cortes e paradas de cada hora.</p>
+          <p className="text-sm text-ink-muted">{horaAberta ? 'A hora de agora já está aberta. Toque em outra para ver ou corrigir.' : 'Toque numa hora para ver ou corrigir.'}</p>
           {horas.map((hora) => {
             const l = porHora.get(hora);
             return (
-              <details key={hora} id={`hora_${hora}`} className="card" open={Boolean(l)}>
-                <summary className="cursor-pointer font-semibold">{`${hora} às ${String(Number(hora.slice(0, 2)) + 1).padStart(2, '0')}:00`} {hora === '12:00' ? '· Almoço' : l ? `· ${l.soldas} soldas` : ''}</summary>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <p id={`aviso_hora_${hora}`} role="alert" hidden className="rounded-lg border border-bad/40 bg-bad/10 p-3 text-sm font-semibold text-bad sm:col-span-2" />
-                  <p id={`acum_hora_${hora}`} className="text-sm font-semibold text-ink-muted sm:col-span-2" />
-                  <div className="field"><label htmlFor={`soldas_${hora}`}>Soldas</label><input id={`soldas_${hora}`} name={`soldas_${hora}`} inputMode="numeric" defaultValue={l?.soldas || ''} className="h-11" /></div>
-                  <div className="field"><label htmlFor={`cortes_${hora}`}>Cortes</label><input id={`cortes_${hora}`} name={`cortes_${hora}`} inputMode="numeric" defaultValue={l?.cortes || ''} className="h-11" /></div>
-                  <PerguntaTls data={dataTexto} hora={hora} {...tlsForm} respostaSalva={respostaTlsDaLinha(l?.paradas)} />
-                  <div className="field"><label htmlFor={`troca_perfil_${hora}`}>Trocou o trilho para</label>
-                    <select id={`troca_perfil_${hora}`} name={`troca_perfil_${hora}`} defaultValue={trocaPerfilHora.get(hora) ?? ''} className="h-11"><option value="">Mantém</option>{opcoesPerfil.map((p) => <option key={p} value={p}>{rotuloPerfil(p)}</option>)}</select>
-                  </div>
-                  <div className="field"><label htmlFor={`troca_fabricante_${hora}`}>Trocou a marca para</label>
-                    <select id={`troca_fabricante_${hora}`} name={`troca_fabricante_${hora}`} defaultValue={trocaFabricanteHora.get(hora) ?? ''} className="h-11"><option value="">Mantém</option>{FABRICANTES_PRODUCAO.map((f) => <option key={f} value={f}>{f}</option>)}</select>
-                  </div>
+              <Bloco key={hora} id={`hora_${hora}`} className="card prod-hora" aberto={abertas.has(hora)} data-lancada={l ? 'true' : undefined}>
+                <summary>
+                  <span className="prod-hora-faixa">{`${hora} às ${String(Number(hora.slice(0, 2)) + 1).padStart(2, '0')}:00`}</span>
+                  {/* O resumo acompanha o que é digitado (RascunhoAutomatico escreve aqui). */}
+                  <span className="prod-hora-resumo" id={`resumo_hora_${hora}`} data-vazio={hora === '12:00' ? 'Almoço' : 'Sem lançamento'} />
+                </summary>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <p id={`aviso_hora_${hora}`} role="alert" hidden className="rounded-lg border border-bad/40 bg-bad/10 p-3 text-sm font-semibold text-bad col-span-2" />
+                  <p id={`acum_hora_${hora}`} className="text-sm font-semibold text-ink-muted col-span-2" />
+                  <div className="field"><label htmlFor={`soldas_${hora}`}>Soldas</label><input id={`soldas_${hora}`} name={`soldas_${hora}`} inputMode="numeric" defaultValue={l?.soldas || ''} placeholder="0" className="prod-numero" /></div>
+                  <div className="field"><label htmlFor={`cortes_${hora}`}>Cortes</label><input id={`cortes_${hora}`} name={`cortes_${hora}`} inputMode="numeric" defaultValue={l?.cortes || ''} placeholder="0" className="prod-numero" /></div>
+                  <div className="col-span-2 empty:hidden"><PerguntaTls data={dataTexto} hora={hora} {...tlsForm} respostaSalva={respostaTlsDaLinha(l?.paradas)} /></div>
                   {/* Sem campo próprio: o motivo do corte vai na descrição da parada. O texto já salvo continua guardado. */}
                   <input type="hidden" name={`justificativa_${hora}`} value={l?.justificativaCorte ?? ''} />
-                  <div className="overflow-x-auto sm:col-span-2">
-                    <p className="mb-2 text-sm font-semibold">Paradas desta hora (até {MAX_PARADAS_HORA}), como na planilha</p>
-                    <p className="mb-2 text-xs text-ink-muted">Escolha a hora em que a parada começou e a hora em que terminou. O tempo de parada aparece sozinho. Escolha os motivos da parada (pode marcar mais de um). Se não estiver na lista, escreva no campo Outro.</p>
+                  <Bloco className="prod-mais col-span-2" aberto={paradasDaLinha(l?.paradas).length > 0 || paradasEmAndamento(l?.paradas).length > 0}>
+                    <summary>Teve parada nesta hora?</summary>
+                    <p className="mb-2 text-sm text-ink-muted">Marque quando parou e quando voltou. O tempo é calculado sozinho. Depois escolha o motivo.</p>
+                    <ParadasDaHora data={dataTexto} hora={hora} salvas={paradasDaLinha(l?.paradas).length} maximo={MAX_PARADAS_HORA}>
                     <table className="tabela-paradas w-full text-sm">
                       <thead className="text-xs uppercase text-ink-muted">
                         <tr className="border-b border-line">
@@ -144,9 +159,21 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
                         })}
                       </tbody>
                     </table>
-                  </div>
+                    </ParadasDaHora>
+                  </Bloco>
+                  <Bloco className="prod-mais col-span-2" aberto={trocaPerfilHora.has(hora) || trocaFabricanteHora.has(hora)}>
+                    <summary>Trocou o trilho ou a marca?</summary>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="field"><label htmlFor={`troca_perfil_${hora}`}>Trocou o trilho para</label>
+                        <select id={`troca_perfil_${hora}`} name={`troca_perfil_${hora}`} defaultValue={trocaPerfilHora.get(hora) ?? ''} className="h-11"><option value="">Mantém</option>{opcoesPerfil.map((p) => <option key={p} value={p}>{rotuloPerfil(p)}</option>)}</select>
+                      </div>
+                      <div className="field"><label htmlFor={`troca_fabricante_${hora}`}>Trocou a marca para</label>
+                        <select id={`troca_fabricante_${hora}`} name={`troca_fabricante_${hora}`} defaultValue={trocaFabricanteHora.get(hora) ?? ''} className="h-11"><option value="">Mantém</option>{FABRICANTES_PRODUCAO.map((f) => <option key={f} value={f}>{f}</option>)}</select>
+                      </div>
+                    </div>
+                  </Bloco>
                 </div>
-              </details>
+              </Bloco>
             );
           })}
         </section>

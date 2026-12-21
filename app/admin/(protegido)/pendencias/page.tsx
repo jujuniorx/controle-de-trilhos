@@ -1,5 +1,6 @@
 import { nfsEmTexto, rotuloNfs } from '@/lib/nf';
 import { BotaoExcluirMovimentacao } from '@/components/admin/BotaoExcluirMovimentacao';
+import { MaisAcoes } from '@/components/ui/MaisAcoes';
 import Link from 'next/link';
 import { exigeEquipeGeracao } from '@/lib/services/conferencia';
 import { listarPendentesConferencia } from '@/lib/services/movimentacao';
@@ -42,22 +43,24 @@ export default async function PendenciasPage() {
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6">
       <div className="boas-vindas">
-        <h1 className="page-title">Movimentações pendentes de conferência</h1>
+        <h1 className="page-title">Para conferir</h1>
         <Link href="/admin/movimentacoes" className="btn btn-ghost btn-sm">
-          Movimentações
+          Ver todas as movimentações
         </Link>
       </div>
 
+      <p className="text-sm text-ink-muted">O Pátio já lançou. Abra cada uma, confira os dados com a nota e confirme.</p>
+
       <div className="pend-resumo">
         <div className={`stat-tile pend-tile ${movimentacoes.length > 0 ? 'pend-tile-alerta' : ''}`}>
-          <p className="stat-label">Aguardando conferência</p>
+          <p className="stat-label">Para conferir</p>
           <p className={`stat-value ${movimentacoes.length > 0 ? 'accent' : ''}`}>
             <ContadorAnimado valor={movimentacoes.length} />
           </p>
           <p className="stat-unit">{movimentacoes.length === 1 ? 'movimentação' : 'movimentações'}</p>
         </div>
         <div className="stat-tile pend-tile">
-          <p className="stat-label">Remetidos aguardando chegada</p>
+          <p className="stat-label">Remetidos a caminho</p>
           <p className="stat-value">
             <ContadorAnimado valor={aguardandoChegada.length} />
           </p>
@@ -84,7 +87,7 @@ export default async function PendenciasPage() {
               {movimentacoes.map((m) => (
                 <tr key={m.id} data-mov-id={m.id} data-mov-rotulo={m.numeroDocumento ? rotuloNfs(m) : (m.destino ?? m.origem ?? 'Movimentação em aberto')}>
                   <td data-label="Tipo">
-                    <span className="badge badge-info">{m.tipo === 'RECEBIMENTO' ? 'Recebimento' : 'Remetido'}</span>
+                    <span className="badge badge-info">{m.tipo === 'RECEBIMENTO' ? 'Recebido' : 'Remetido'}</span>
                   </td>
                   <td data-label="Data">
                     <span className="data-hora">
@@ -129,11 +132,11 @@ export default async function PendenciasPage() {
                     <div className="acoes-linha">
                       <Link
                         href={m.tipo === 'RECEBIMENTO' ? `/admin/recebimentos/${m.id}` : `/admin/remetidos/${m.id}`}
-                        className="btn btn-ghost btn-sm"
+                        className="btn btn-primary btn-sm"
                       >
                         Conferir
                       </Link>
-                      <BotaoExcluirMovimentacao id={m.id} rotulo={m.numeroDocumento ? rotuloNfs(m) : (m.destino ?? m.origem ?? 'Movimentação em aberto')} />
+                      <MaisAcoes><BotaoExcluirMovimentacao id={m.id} rotulo={m.numeroDocumento ? rotuloNfs(m) : (m.destino ?? m.origem ?? 'Movimentação em aberto')} /></MaisAcoes>
                     </div>
                   </td>
                 </tr>
@@ -154,7 +157,7 @@ export default async function PendenciasPage() {
 
       <div>
         <div className="page-header">
-          <h2 className="page-title text-base">Remetidos aguardando chegada</h2>
+          <h2 className="page-title text-base">Remetidos a caminho</h2>
         </div>
         <p className="-mt-4 mb-2 text-sm text-ink-muted">{aguardandoChegada.length === 1 ? '1 pré-cadastro aguardando' : `${aguardandoChegada.length} pré-cadastros aguardando`} o Pátio confirmar.</p>
         <div className="card">
@@ -184,7 +187,7 @@ export default async function PendenciasPage() {
                         <Link href={`/admin/remetidos/${r.id}`} className="btn btn-ghost btn-sm">
                           Ver detalhes
                         </Link>
-                        <BotaoExcluirMovimentacao id={r.id} rotulo={r.destino ?? r.reservaPedido ?? 'Remetido aguardando chegada'} />
+                        <MaisAcoes><BotaoExcluirMovimentacao id={r.id} rotulo={r.destino ?? r.reservaPedido ?? 'Remetido aguardando chegada'} /></MaisAcoes>
                       </div>
                     </td>
                   </tr>

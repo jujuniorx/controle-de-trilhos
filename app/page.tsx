@@ -64,28 +64,33 @@ export default function Home() {
           <LogoAnimada size={84} />
           <h1 className="home-titulo">Controle de Trilhos</h1>
           <CordaoTls />
-          <p className="home-frase">Recebimento, remessa e conferência de trilhos.</p>
+          <p className="home-frase">Toque no seu setor para entrar.</p>
 
           <nav className="home-grade" aria-label="Setores">
             <Link href="/patio/acesso" className="setor-tile" style={atraso(0)} aria-label="Pátio: registrar recebimentos e remetidos">
               <span className="setor-tile-icone"><IconeCaminhao /></span>
               <span className="setor-tile-nome">Pátio</span>
+              <span className="setor-tile-frase">Descarregar, carregar e medir</span>
             </Link>
             <Link href="/portaria/login" className="setor-tile" style={atraso(1)} aria-label="Portaria: dados do motorista e liberar carretas">
               <span className="setor-tile-icone"><IconePortaria /></span>
               <span className="setor-tile-nome">Portaria</span>
+              <span className="setor-tile-frase">Chegada e saída de carretas</span>
             </Link>
             <Link href="/producao/login" className="setor-tile" style={atraso(3)} aria-label="Produção: registrar as soldas do turno">
               <span className="setor-tile-icone"><IconeProducao /></span>
               <span className="setor-tile-nome">Produção</span>
+              <span className="setor-tile-frase">Lançar as soldas do turno</span>
             </Link>
             <Link href="/manutencao/login" className="setor-tile" style={atraso(4)} aria-label="Manutenção: defeitos e preventivas dos trilheiros">
               <span className="setor-tile-icone"><IconeManutencao /></span>
               <span className="setor-tile-nome">Manutenção</span>
+              <span className="setor-tile-frase">Defeitos dos trilheiros</span>
             </Link>
             <Link href="/admin/login" className="setor-tile" style={atraso(2)} aria-label="Administrativo: conferir, relatórios e gráficos">
               <span className="setor-tile-icone"><IconeGrafico /></span>
               <span className="setor-tile-nome">Administrativo</span>
+              <span className="setor-tile-frase">Conferir e tirar relatórios</span>
             </Link>
           </nav>
 

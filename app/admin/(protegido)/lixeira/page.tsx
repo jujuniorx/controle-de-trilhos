@@ -14,7 +14,7 @@ export default async function LixeiraPage() {
       <div>
         <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Lixeira</h1>
         <p className="text-sm text-ink-muted">
-          Recebimentos e remetidos excluídos. Restaurar traz de volta tudo: grupos, medições e histórico.
+          Recebidos e remetidos excluídos. Restaurar traz de volta tudo: grupos, medições e histórico.
         </p>
       </div>
       {chegadas.length > 0 && (
@@ -69,7 +69,7 @@ export default async function LixeiraPage() {
                   {i.rotulo}
                   {i.motivo && <span className="block text-xs font-normal text-ink-muted">Motivo: {i.motivo}</span>}
                 </td>
-                <td data-label="Tipo" className="p-3">{i.tipo === 'RECEBIMENTO' ? 'Recebimento' : 'Remetido'}</td>
+                <td data-label="Tipo" className="p-3">{i.tipo === 'RECEBIMENTO' ? 'Recebido' : 'Remetido'}</td>
                 <td data-label="Excluído por" className="p-3">{i.excluidoPorNome}</td>
                 <td data-label="Quando" className="p-3 font-mono">
                   {i.excluidoEm.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}

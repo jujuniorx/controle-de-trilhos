@@ -14,6 +14,7 @@ export const NAV_ITEMS = [
   { href: '/admin/usina', label: 'Usina' },
   { href: '/admin/vagoes', label: 'Vagões' },
   { href: '/admin/estoque', label: 'Estoque' },
+  { href: '/admin/manutencao', label: 'Manutenção' },
   { href: '/admin/configuracoes', label: 'Configurações' },
   { href: '/admin/usuarios', label: 'Usuários' },
   { href: '/admin/lixeira', label: 'Lixeira' },
@@ -96,6 +97,11 @@ export const ICONES_NAV: Record<string, ReactNode> = {
     <svg width="18" height="18" viewBox="0 0 24 24" {...tracos} aria-hidden="true">
       <circle cx="9" cy="8" r="3.5" />
       <path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M17 11a3 3 0 1 0 0-6M18.5 14.7c1.6.7 2.7 2.2 3 4.3" />
+    </svg>
+  ),
+  '/admin/manutencao': (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...tracos} aria-hidden="true">
+      <path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.6 17.2a1.6 1.6 0 0 0 2.3 2.3l5.7-5.7a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.1-.4-.4-2.1z" />
     </svg>
   ),
   '/admin/lixeira': (

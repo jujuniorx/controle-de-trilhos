@@ -54,7 +54,7 @@ export default async function RemetidoDetalhePage({ params }: { params: Promise<
 
   // Caminho do caminhão, na ordem em que aconteceu: cadastro -> Portaria -> Pátio libera -> saída.
   const passos = [
-    { rotulo: 'Carga cadastrada pelo Pátio', em: mov.createdAt, por: mov.responsavelPatio ?? null },
+    { rotulo: 'Remetido cadastrado pelo Pátio', em: mov.createdAt, por: mov.responsavelPatio ?? null },
     { rotulo: 'Chegou na Portaria', em: mov.chegadaPortariaEm ?? null, por: mov.chegadaPortariaPor ?? null },
     { rotulo: 'Liberada pelo Pátio', em: mov.carretaLiberadaEm ?? null, por: null },
     { rotulo: 'Saiu pela Portaria', em: mov.saidaPortariaEm ?? null, por: mov.saidaPortariaPor ?? null },

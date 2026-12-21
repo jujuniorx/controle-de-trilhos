@@ -4,10 +4,11 @@ import { CampoLocais } from '@/components/ui/CampoLocais';
 import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CampoObservacao, ICONE_CAMINHAO, Secao } from '@/components/portaria/Secao';
+import { CampoObservacao, Secao } from '@/components/portaria/Secao';
 import { BuscaMotorista } from '@/components/portaria/BuscaMotorista';
 import { BotaoCompartilharFicha, nomeFicha } from '@/components/portaria/BotaoCompartilharFicha';
-import { ICONE_SETA_BAIXO } from '@/components/portaria/icones';
+import { CabecalhoCartao } from '@/components/portaria/CabecalhoCartao';
+import { avisarPortaria } from '@/components/portaria/AbasPortaria';
 import { apagarCarretaAction, confirmarSaidaAction, desfazerSaidaAction, registrarChegadaAction, salvarDadosAction, type ResultadoPortaria } from './actions';
 import { ROTULO_ESTADO } from '@/lib/domain/portaria';
 import { quandoLegivel, rotuloChegada } from '@/lib/domain/quando';
@@ -25,7 +26,7 @@ function limparPlaca(v: string) {
 export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; origens?: string[] }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
-  const [aberto, setAberto] = useState(item.estado === 'AGUARDANDO_CARRETA' || item.estado === 'LIBERADA');
+  const [aberto, setAberto] = useState(false);
   const [resultado, setResultado] = useState<ResultadoPortaria | null>(null);
   const [confirmaApagar, setConfirmaApagar] = useState(false);
   const [v, setV] = useState({
@@ -49,6 +50,7 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
   const chegou = item.estado === 'CHEGOU';
   const liberada = item.estado === 'LIBERADA';
   const saiu = item.estado === 'SAIU';
+  const temDados = !!(item.placaCarreta || item.placaCavalo) && !!item.motoristaNome;
 
   function executar(acao: () => Promise<ResultadoPortaria>, aoOk?: () => void) {
     setResultado(null);
@@ -58,6 +60,7 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
         setResultado(r);
         if (r.ok) {
           aoOk?.();
+          if (r.mensagem) avisarPortaria({ texto: r.mensagem });
           router.refresh();
         }
       } catch {
@@ -101,31 +104,40 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
   const borda = item.estado === 'LIBERADA' ? 'border-2 border-ok' : item.estado === 'CHEGOU' ? 'border-2 border-warn' : '';
 
   return (
-    <section className={`card space-y-4 ${borda}`}>
-      <button type="button" className="flex w-full items-start gap-3 text-left" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}>
-        <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-primary/15 text-primary">{ICONE_CAMINHAO}</span>
-        <span className="min-w-0 flex-1 space-y-1">
-          {item.ordemDia ? <span className="block text-xs font-semibold uppercase tracking-wide text-warn">Carreta nº {item.ordemDia}</span> : null}
-          <span className="block break-words font-condensed text-xl font-bold uppercase tracking-wide text-ink">
-            {item.placaCarreta || 'Sem placa da carreta'}
-            {item.placaCavalo && <span className="text-ink-muted"> · cavalo {item.placaCavalo}</span>}
-          </span>
-          <span className="block break-words text-lg font-bold uppercase tracking-wide text-ink">
-            {item.destino ? <>Vai para {item.destino}</> : <span className="text-warn">Destino não informado</span>}
-          </span>
-          <span className="block break-words text-sm text-ink-muted">
-            {[item.motoristaNome, TIPO_REMETIDO[item.remetidoDetalhe?.tipoRemetido ?? ''] ?? 'Tipo não informado', item.reservaPedido ? `Reserva ${item.reservaPedido}` : '', item.numeroDocumento ? `NF ${item.numeroDocumento}` : '']
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-          {item.saidaPortariaEm && <span className="block text-xs text-ink-muted">Saiu {quandoLegivel(item.saidaPortariaEm)}</span>}
-        </span>
-        <span className="flex flex-none flex-col items-end gap-2">
-          {item.chegadaPortariaEm && !item.saidaPortariaEm && <span className="badge badge-warn">{rotuloChegada(item.chegadaPortariaEm)}</span>}
-          <span className={`badge ${BADGE[item.estado]}`}>{ROTULO_ESTADO[item.estado]}</span>
-          <span className={`text-ink-muted transition-transform ${aberto ? 'rotate-180' : ''}`}>{ICONE_SETA_BAIXO(18)}</span>
-        </span>
-      </button>
+    <section className={`card space-y-3 ${borda}`}>
+      <CabecalhoCartao
+        numero={item.ordemDia ? `Carreta nº ${item.ordemDia}` : null}
+        titulo={item.placaCarreta || item.placaCavalo || 'Sem placa ainda'}
+        cavalo={item.placaCarreta ? item.placaCavalo : null}
+        cidade={item.destino ? `Vai para ${item.destino}` : null}
+        semCidade="Destino não informado"
+        quem={[item.motoristaNome, TIPO_REMETIDO[item.remetidoDetalhe?.tipoRemetido ?? ''] ?? '', item.reservaPedido ? `Reserva ${item.reservaPedido}` : '', item.numeroDocumento ? `NF ${item.numeroDocumento}` : ''].filter(Boolean).join(' · ')}
+        selos={
+          <>
+            <span className={`badge ${BADGE[item.estado]}`}>{ROTULO_ESTADO[item.estado]}</span>
+            {item.chegadaPortariaEm && !item.saidaPortariaEm && <span className="badge badge-muted">{rotuloChegada(item.chegadaPortariaEm)}</span>}
+          </>
+        }
+        rodape={item.saidaPortariaEm ? `Saiu ${quandoLegivel(item.saidaPortariaEm)}` : null}
+      />
+
+      {/* Um botão principal só. Sem placa ou motorista, abre os dados para preencher antes de registrar. */}
+      <div className="cartao-acoes">
+        {aguardando && (
+          <button type="button" className="btn btn-primary" disabled={pendente} onClick={() => (aberto || temDados ? enviar(registrarChegadaAction) : setAberto(true))}>
+            {pendente ? 'Aguarde...' : 'Registrar chegada'}
+          </button>
+        )}
+        {liberada && (
+          <button type="button" className="btn btn-primary" disabled={pendente} onClick={() => executar(() => confirmarSaidaAction(item.id))}>
+            {pendente ? 'Aguarde...' : 'Confirmar saída'}
+          </button>
+        )}
+        <button type="button" className="btn btn-ghost" onClick={() => setAberto((x) => !x)} aria-expanded={aberto}>
+          {aberto ? 'Fechar dados' : saiu ? 'Ver dados' : 'Ver ou corrigir dados'}
+        </button>
+      </div>
+      {resultado?.erro && <p role="alert" className="rounded-lg bg-bad/10 px-3 py-2 text-sm font-semibold text-bad">{resultado.erro}</p>}
 
       {aberto && (
         <form
@@ -135,27 +147,6 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
             enviar(salvarDadosAction);
           }}
         >
-          {/* Uma ação principal por vez, no topo; o resto é secundário. */}
-          {aguardando && (
-            <button type="button" className="btn btn-primary h-12 w-full" disabled={pendente} onClick={() => enviar(registrarChegadaAction)}>
-              {pendente ? 'Aguarde...' : 'Registrar chegada'}
-            </button>
-          )}
-          {liberada && (
-            <button
-              type="button"
-              className="btn btn-primary h-12 w-full"
-              disabled={pendente}
-              onClick={() => executar(() => confirmarSaidaAction(item.id))}
-            >
-              {pendente ? 'Aguarde...' : 'Saída confirmada'}
-            </button>
-          )}
-          {chegou && (
-            <button type="submit" className="btn btn-primary h-12 w-full" disabled={pendente}>
-              {pendente ? 'Aguarde...' : 'Salvar dados'}
-            </button>
-          )}
           {/* Pátio: observação escrita na carreta, sempre visível antes dos campos. */}
           {item.observacao && <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn"><b>Pátio:</b> {item.observacao}</p>}
           <div className="space-y-2 rounded-xl border-2 border-primary/40 bg-primary/5 p-3">
@@ -186,17 +177,15 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
 
           {aguardando && <p className="text-sm text-ink-muted">Quando a carreta chegar, preencha ao menos uma placa e toque em &ldquo;Registrar chegada&rdquo;. O Pátio será avisado.</p>}
           {chegou && <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">Chegada registrada. Agora o Pátio carrega e libera a carreta; você será avisado.</p>}
-          {liberada && <p className="rounded-lg bg-ok/10 px-3 py-2 text-sm text-ok">O Pátio liberou a carreta. Quando ela passar pela portaria, toque em &ldquo;Saída confirmada&rdquo;.</p>}
+          {liberada && <p className="rounded-lg bg-ok/10 px-3 py-2 text-sm text-ok">O Pátio liberou a carreta. Quando ela passar pela portaria, toque em &ldquo;Confirmar saída&rdquo;.</p>}
           {saiu && <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm text-ink-muted">Carreta saiu. Só consulta.</p>}
 
 
-          <div className="grid gap-2">
-            {!saiu && !chegou && (
-              <button type="submit" className="btn btn-ghost h-12" disabled={pendente}>
-                Salvar dados
-              </button>
-            )}
-          </div>
+          {!saiu && (
+            <button type="submit" className={`btn h-12 w-full ${chegou ? 'btn-primary' : 'btn-ghost'}`} disabled={pendente}>
+              {pendente ? 'Aguarde...' : 'Salvar dados'}
+            </button>
+          )}
           <div className="space-y-2 rounded-xl border border-line p-3">
             <BotaoCompartilharFicha url={`/portaria/ficha/${item.id}`} pdf={`/portaria/pdf/${item.id}`} nomeArquivo={nomeFicha(item.placaCarreta ?? item.placaCavalo)} />
             <p className="text-xs text-ink-muted">A ficha leva o que está <b>salvo</b>: toque em &ldquo;Salvar dados&rdquo; antes de compartilhar.</p>
@@ -208,12 +197,6 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
             </button>
           )}
 
-          {resultado?.erro && (
-            <p role="alert" className="text-sm text-bad">
-              {resultado.erro}
-            </p>
-          )}
-          {resultado?.ok && resultado.mensagem && <p role="status" className="badge badge-ok !text-sm !normal-case">{resultado.mensagem}</p>}
 
           {/* Apagar fica escondido no fim do cartão aberto, em vermelho e discreto: não pode ser o botão mais visível. */}
           {chegou && (
@@ -236,9 +219,6 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
             </div>
           )}
         </form>
-      )}
-      {!aberto && resultado?.erro && (
-        <p role="alert" className="text-sm text-bad">{resultado.erro}</p>
       )}
     </section>
   );

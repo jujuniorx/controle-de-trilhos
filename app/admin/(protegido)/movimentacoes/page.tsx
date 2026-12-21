@@ -65,7 +65,7 @@ function LinhaTabela({ mov }: { mov: MovimentacaoRelatorio }) {
   const statusCurto = status.texto === 'Pendente de conferência' ? 'Pendente' : status.texto;
   return (
     <tr data-mov-id={mov.id} data-mov-rotulo={mov.numeroDocumento ? rotuloNfs(mov) : (mov.destino ?? mov.origem ?? 'Movimentação em aberto')}>
-      <td data-label="Tipo">{mov.tipo === 'RECEBIMENTO' ? 'Recebimento' : 'Remetido'}</td>
+      <td data-label="Tipo">{mov.tipo === 'RECEBIMENTO' ? 'Recebido' : 'Remetido'}</td>
       {/* Data que vale: no recebimento é a do carregamento (é a que entra no relatório e na planilha). */}
       <td data-label="Data">
         <span className="data-hora">
@@ -246,7 +246,7 @@ export default async function MovimentacoesPage({
             <label htmlFor="f-tipo">Tipo</label>
             <select id="f-tipo" name="tipo" defaultValue={filtros.tipo ?? ''} className="h-10">
               <option value="">Todos</option>
-              <option value="RECEBIMENTO">Recebimento</option>
+              <option value="RECEBIMENTO">Recebido</option>
               <option value="REMETIDO">Remetido</option>
             </select>
           </div>
@@ -313,7 +313,7 @@ export default async function MovimentacoesPage({
             ? `${fmtDataIso(filtros.dataInicio) ?? 'desde o início'} até ${fmtDataIso(filtros.dataFim) ?? 'hoje'}`
             : 'Todo o histórico'}
         </span>
-        {filtros.tipo && <span className="chip-filtro">{filtros.tipo === 'RECEBIMENTO' ? 'Recebimentos' : 'Remetidos'}</span>}
+        {filtros.tipo && <span className="chip-filtro">{filtros.tipo === 'RECEBIMENTO' ? 'Recebidos' : 'Remetidos'}</span>}
         {filtros.status && <span className="chip-filtro">{STATUS_TEXTO[filtros.status] ?? filtros.status}</span>}
         {filtros.perfil && <span className="chip-filtro">Perfil {filtros.perfil}</span>}
         {filtros.material && <span className="chip-filtro">{filtros.material}</span>}

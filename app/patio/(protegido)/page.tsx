@@ -13,6 +13,7 @@ import { CarregadoBotao } from '@/components/patio/CarregadoBotao';
 import { normalizarLocal } from '@/lib/domain/local';
 import { chavePublicaPush } from '@/lib/services/push';
 import { SoSemInternet } from '@/components/patio/SoSemInternet';
+import { MaisAcoes } from '@/components/ui/MaisAcoes';
 import { ExcluirPatioBotao } from '@/components/patio/ExcluirPatioBotao';
 import { excluirChegadaPatioAction } from './recebimentos/actions';
 import { ICONE_CARGA, ICONE_SAIDAS } from '@/components/patio/icones';
@@ -123,7 +124,7 @@ export default async function PatioHomePage() {
       <AtualizarAuto segundos={20} />
 
       {/* Os atalhos vêm antes da lista: quem chega para lançar algo novo não precisa rolar o pátio inteiro. */}
-      <div className="acoes-patio !mt-0">
+      <div className="acoes-patio acoes-patio-compacta !mt-0">
         <SoSemInternet>
           <Link href="/patio/remetidos" className="acao-patio" style={atraso(1)}>
             {aguardando > 0 && (
@@ -192,9 +193,9 @@ export default async function PatioHomePage() {
                 <span className="patio-card-seta">{SETA_CARD}</span>
               </Link>
               <CarregadoBotao id={c.id} />
-              <div className="flex justify-end">
+              <MaisAcoes>
                 <ExcluirPatioBotao nome={c.placaCarreta || c.placaCavalo || 'caminhão'} oQue="esta chegada" alvoId={c.id} aoConfirmar={excluirChegadaPatioAction} />
-              </div>
+              </MaisAcoes>
             </div>
           ))}
         </section>
@@ -231,10 +232,14 @@ export default async function PatioHomePage() {
                 </span>
                 <span className="patio-card-seta">{SETA_CARD}</span>
               </Link>
-              {!c.descarregadaEm && <DescarregadoBotao id={c.id} cargaDescarga={c.cargaDescarga} />}
-              <div className="flex justify-end">
+              {!c.descarregadaEm ? (
+                <DescarregadoBotao id={c.id} cargaDescarga={c.cargaDescarga} />
+              ) : (
+                <Link href={`/patio/recebimentos/novo?chegada=${c.id}`} className="btn btn-primary h-12 w-full">Medir os trilhos</Link>
+              )}
+              <MaisAcoes>
                 <ExcluirPatioBotao nome={c.placaCarreta || c.placaCavalo || 'caminhão'} oQue="esta chegada" alvoId={c.id} aoConfirmar={excluirChegadaPatioAction} />
-              </div>
+              </MaisAcoes>
             </div>
           ))}
         </section>

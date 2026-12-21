@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { novaChegadaAction } from './actions';
+import { avisarPortaria } from '@/components/portaria/AbasPortaria';
 import { ICONE_MAIS } from '@/components/portaria/icones';
 
 /** Mesmo estilo e mesma posição de "Carreta sem aviso do Pátio" na tela de Carga. */
@@ -22,7 +23,10 @@ export function BotaoNovaChegada() {
             try {
               const r = await novaChegadaAction();
               if (!r.ok) setErro(r.erro ?? 'Não foi possível cadastrar.');
-              else router.refresh();
+              else {
+                avisarPortaria({ texto: 'Chegada aberta. Preencha os dados e toque em “Registrar chegada”.', aba: 'registrar' });
+                router.refresh();
+              }
             } catch {
               setErro('Sem conexão. Tente de novo.');
             }

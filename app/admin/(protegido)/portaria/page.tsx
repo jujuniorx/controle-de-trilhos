@@ -19,7 +19,7 @@ const ENCERRADAS_REM = new Set(['SAIU']);
 
 interface Linha {
   key: string;
-  tipo: 'Carga' | 'Descarga';
+  tipo: 'Remetido' | 'Recebido';
   placas: string[];
   motorista: string | null;
   cidade: string | null;
@@ -80,7 +80,7 @@ export default async function AdminPortariaPage({
   const linhas: Linha[] = [
     ...chegadas.map<Linha>((c) => ({
       key: `d-${c.id}`,
-      tipo: 'Descarga',
+      tipo: 'Recebido',
       placas: [c.placaCavalo, c.placaCarreta].filter((p): p is string => Boolean(p)),
       motorista: c.motoristaNome,
       cidade: c.origem,
@@ -108,7 +108,7 @@ export default async function AdminPortariaPage({
     })),
     ...remetidos.map<Linha>((m) => ({
       key: `c-${m.id}`,
-      tipo: 'Carga',
+      tipo: 'Remetido',
       placas: [m.placaCavalo, m.placaCarreta].filter((p): p is string => Boolean(p)),
       motorista: m.motoristaNome,
       cidade: m.destino,
@@ -152,7 +152,7 @@ export default async function AdminPortariaPage({
     <main className="mx-auto w-full max-w-7xl space-y-6">
       <div className="space-y-1">
         <h1 className="page-title">Portaria</h1>
-        <p className="text-sm text-ink-muted">Carretas que passaram pela Portaria: descargas (chegadas) e cargas (remetidos). Use a busca para achar por placa, cidade ou motorista.</p>
+        <p className="text-sm text-ink-muted">Carretas que passaram pela Portaria: recebidos (chegam) e remetidos (saem). Use a busca para achar por placa, cidade ou motorista.</p>
       </div>
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

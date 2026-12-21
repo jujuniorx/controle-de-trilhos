@@ -58,7 +58,7 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
           ← Voltar à lista
         </Link>
         <div className="page-header mt-1 !mb-0">
-          <h1 className="page-title">Recebimento{mov.numeroDocumento ? ` — ${rotuloNfs(mov)}` : ''}</h1>
+          <h1 className="page-title">Recebido{mov.numeroDocumento ? ` — ${rotuloNfs(mov)}` : ''}</h1>
           <div className="flex items-center gap-2">
             {mov.status === 'CONFERIDO' ? (
               <span className="badge badge-ok">CONFERIDO</span>

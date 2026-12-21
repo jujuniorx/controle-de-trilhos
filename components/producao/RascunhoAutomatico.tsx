@@ -24,6 +24,11 @@ function definirValor(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaEle
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+/** Abre todos os blocos recolhidos em volta de um campo, para ele poder ser visto e focado. */
+function abrirBlocos(el: Element | null) {
+  for (let d = el?.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
+}
+
 /** O que falta em cada hora: soldas esquecidas e paradas com so o inicio ou so o fim. */
 function faltasDaHora(form: HTMLFormElement, hora: string, tlsPendente: boolean): { campo: HTMLElement | null; textos: string[] } {
   const textos: string[] = [];
@@ -121,6 +126,17 @@ export function RascunhoAutomatico({ data, horas, sobraEntrada, fabricanteSalvo,
         const valor = parseInt((form.elements.namedItem(`soldas_${hora}`) as HTMLInputElement | null)?.value ?? '', 10);
         if (Number.isFinite(valor) && valor > 0) total += valor;
         const el = document.getElementById(`acum_hora_${hora}`);
+        const resumo = document.getElementById(`resumo_hora_${hora}`);
+        if (resumo) {
+          const cortes = parseInt((form.elements.namedItem(`cortes_${hora}`) as HTMLInputElement | null)?.value ?? '', 10);
+          let paradas = 0;
+          for (let n = 1; n <= 3; n++) if ((form.elements.namedItem(`parada_inicio_${hora}_${n}`) as HTMLInputElement | null)?.value) paradas++;
+          resumo.textContent = [
+            Number.isFinite(valor) ? `${valor} ${valor === 1 ? 'solda' : 'soldas'}` : '',
+            cortes > 0 ? `${cortes} ${cortes === 1 ? 'corte' : 'cortes'}` : '',
+            paradas > 0 ? `${paradas} ${paradas === 1 ? 'parada' : 'paradas'}` : '',
+          ].filter(Boolean).join(' · ') || (resumo.dataset.vazio ?? '');
+        }
         if (el) el.textContent = `Acumulado até as ${String(Number(hora.slice(0, 2)) + 1).padStart(2, '0')}:00: ${total} soldas`;
       }
     };
@@ -136,6 +152,8 @@ export function RascunhoAutomatico({ data, horas, sobraEntrada, fabricanteSalvo,
           aviso.textContent = textos.join(' ');
           aviso.hidden = textos.length === 0;
         }
+        // Com a hora fechada, a falta aparece na própria linha.
+        document.getElementById(`hora_${hora}`)?.toggleAttribute('data-falta', textos.length > 0);
         if (textos.length && !primeira) primeira = { hora, campo };
       }
       return primeira;
@@ -175,6 +193,9 @@ export function RascunhoAutomatico({ data, horas, sobraEntrada, fabricanteSalvo,
       if (timerEnvio) { clearTimeout(timerEnvio); timerEnvio = null; enviar(); }
     };
 
+    // Campo obrigatório vazio dentro de um bloco fechado: abre, senão o navegador não consegue mostrar.
+    const aoInvalido = (e: Event) => abrirBlocos(e.target as Element);
+
     // Ao tentar salvar o dia com algo faltando: volta para a hora, abre e mostra o que falta.
     const aoEnviar = (e: Event) => {
       if (timer) clearTimeout(timer);
@@ -183,6 +204,7 @@ export function RascunhoAutomatico({ data, horas, sobraEntrada, fabricanteSalvo,
         e.preventDefault();
         const bloco = document.getElementById(`hora_${primeira.hora}`) as HTMLDetailsElement | null;
         if (bloco) bloco.open = true;
+        abrirBlocos(primeira.campo);
         bloco?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         (primeira.campo as HTMLElement | null)?.focus({ preventScroll: true });
         return;
@@ -228,17 +250,22 @@ export function RascunhoAutomatico({ data, horas, sobraEntrada, fabricanteSalvo,
     }
     mostrarFaltas();
     mostrarAcumulado();
+    // As paradas guardadas no aparelho voltam logo depois de montar: atualiza o resumo com elas.
+    const depois = setTimeout(() => { mostrarFaltas(); mostrarAcumulado(); }, 300);
 
     form.addEventListener('input', aoMudar);
     form.addEventListener('change', aoMudar);
     form.addEventListener('submit', aoEnviar);
+    form.addEventListener('invalid', aoInvalido, true);
     document.addEventListener('visibilitychange', aoSair);
     window.addEventListener('pagehide', aoSair);
     return () => {
       cancelado = true;
+      clearTimeout(depois);
       form.removeEventListener('input', aoMudar);
       form.removeEventListener('change', aoMudar);
       form.removeEventListener('submit', aoEnviar);
+      form.removeEventListener('invalid', aoInvalido, true);
       document.removeEventListener('visibilitychange', aoSair);
       window.removeEventListener('pagehide', aoSair);
       if (timer) clearTimeout(timer);

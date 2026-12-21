@@ -11,7 +11,7 @@ const ROTULO_DESTINO: Record<TipoConvertido, string> = {
 };
 
 /**
- * Admin: quando o lançamento saiu com o tipo errado (carregamento lançado como descarga, ou o contrário).
+ * Admin: quando o lançamento saiu com o tipo errado (remetido lançado como recebido, ou o contrário).
  * Muda o tipo do mesmo registro, com motivo obrigatório. Fica no fim da ficha.
  */
 export function ConverterTipoPainel({ movimentacaoId, tipoAtual }: { movimentacaoId: string; tipoAtual: TipoConvertido }) {
@@ -54,7 +54,7 @@ export function ConverterTipoPainel({ movimentacaoId, tipoAtual }: { movimentaca
               className="h-11 w-full"
               value={motivo}
               maxLength={200}
-              placeholder="Ex.: era carregamento, lançado como descarga pela portaria"
+              placeholder="Ex.: era remetido, lançado como recebido pela Portaria"
               onChange={(e) => {
                 setMotivo(e.target.value);
                 setErro('');

@@ -57,13 +57,13 @@ const ACAO_INFO: Record<string, { titulo: string; setor: Setor }> = {
   MEDICAO_REABERTA: { titulo: 'Pátio voltou a medir', setor: 'Pátio' },
   // Portaria
   PORTARIA_DADOS: { titulo: 'Dados do motorista/caminhão salvos', setor: 'Portaria' },
-  PORTARIA_CRIOU_ENVIO: { titulo: 'Envio criado pela Portaria (carreta chegou sem aviso)', setor: 'Portaria' },
+  PORTARIA_CRIOU_ENVIO: { titulo: 'Remetido criado pela Portaria (carreta chegou sem aviso)', setor: 'Portaria' },
   CARRETA_CHEGOU: { titulo: 'Carreta chegou na Portaria', setor: 'Portaria' },
   CARRETA_LIBERADA: { titulo: 'Carreta liberada pelo Pátio', setor: 'Pátio' },
   LIBERACAO_DESFEITA: { titulo: 'Liberação desfeita pelo Pátio', setor: 'Pátio' },
   CARRETA_SAIU: { titulo: 'Carreta saiu (Portaria)', setor: 'Portaria' },
   // Recebimento
-  CRIACAO: { titulo: 'Recebimento criado pelo Pátio', setor: 'Pátio' },
+  CRIACAO: { titulo: 'Recebido criado pelo Pátio', setor: 'Pátio' },
   PESO_INFORMADO: { titulo: 'Peso da sucata informado/corrigido', setor: 'Administrativo' },
   ANEXO: { titulo: 'Documento de pesagem anexado', setor: 'Administrativo' },
   ANEXO_SUBSTITUIDO: { titulo: 'Documento de pesagem substituído', setor: 'Administrativo' },

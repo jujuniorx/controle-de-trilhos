@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { liberarCarretaAction } from '@/app/patio/(protegido)/remetidos/portaria-actions';
+import { MaisAcoes } from '@/components/ui/MaisAcoes';
 import { ExcluirPatioBotao } from '@/components/patio/ExcluirPatioBotao';
 import { excluirRemetidoPatioAction } from '@/app/patio/(protegido)/recebimentos/actions';
 
@@ -30,9 +31,22 @@ export function CarretaNaPortaria({ id, ordemDia, placaCarreta, placaCavalo, ori
   const [erro, setErro] = useState('');
   const titulo = placaCarreta || destino || 'carreta';
 
+  function liberar() {
+    iniciar(async () => {
+      setErro('');
+      try {
+        const r = await liberarCarretaAction(id);
+        if (!r.ok) setErro(r.erro ?? 'Não foi possível liberar.');
+        else router.refresh();
+      } catch {
+        setErro('Sem conexão. Tente de novo quando houver internet.');
+      }
+    });
+  }
+
   return (
     <div className="card space-y-2 border-2 border-warn">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap-reverse items-end justify-between gap-2">
         <div className="min-w-0 space-y-1">
           {ordemDia != null && <p className="text-xs font-semibold uppercase tracking-wide text-warn">Carreta nº {ordemDia}</p>}
           <p className="font-condensed text-xl font-bold uppercase tracking-wide text-ink">
@@ -60,41 +74,30 @@ export function CarretaNaPortaria({ id, ordemDia, placaCarreta, placaCavalo, ori
         </dl>
       )}
       {observacao && <p className="text-sm text-warn">Portaria: {observacao}</p>}
-      <div className="flex flex-wrap gap-2">
-        {faltaConfirmar && (
-          <Link href={`/patio/remetidos/${id}/confirmar`} className="btn btn-ghost h-12 flex-1 sm:flex-none">
-            Medir e confirmar
-          </Link>
-        )}
-        <button
-          type="button"
-          className="btn btn-primary h-12 flex-1 sm:flex-none"
-          disabled={pendente}
-          onClick={() =>
-            iniciar(async () => {
-              setErro('');
-              try {
-                const r = await liberarCarretaAction(id);
-                if (!r.ok) setErro(r.erro ?? 'Não foi possível liberar.');
-                else router.refresh();
-              } catch {
-                setErro('Sem conexão. Tente de novo quando houver internet.');
-              }
-            })
-          }
-        >
+      {/* Um botão por vez: primeiro medir, depois liberar. */}
+      <p className="text-sm font-semibold text-ink-muted">{faltaConfirmar ? 'Passo 1 de 2: carregar e medir' : 'Passo 2 de 2: medido, pode liberar'}</p>
+      {faltaConfirmar ? (
+        <Link href={`/patio/remetidos/${id}/confirmar`} className="btn btn-primary h-12 w-full">
+          Medir a carga
+        </Link>
+      ) : (
+        <button type="button" className="btn btn-primary h-12 w-full" disabled={pendente} onClick={liberar}>
           {pendente ? 'Liberando...' : 'Liberar carreta'}
         </button>
-      </div>
-      {faltaConfirmar && <p className="text-xs text-ink-muted">Libere depois de medir e confirmar.</p>}
+      )}
       {erro && (
         <p role="alert" className="text-sm text-bad">
           {erro}
         </p>
       )}
-      <div className="flex justify-end">
+      <MaisAcoes>
+        {faltaConfirmar && (
+          <button type="button" className="btn btn-ghost btn-sm" disabled={pendente} onClick={liberar}>
+            {pendente ? 'Liberando...' : 'Liberar sem medir'}
+          </button>
+        )}
         <ExcluirPatioBotao nome={titulo} oQue="esta carreta" alvoId={id} aoConfirmar={excluirRemetidoPatioAction} />
-      </div>
+      </MaisAcoes>
     </div>
   );
 }
