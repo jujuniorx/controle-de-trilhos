@@ -3136,7 +3136,7 @@ html[data-tema]:root .entrada-via:not([data-via="fechado"]) .home-conteudo { tra
   transition: transform .5s cubic-bezier(.5, 0, .2, 1), opacity .3s ease .22s;
 }
 /* Emenda em brasa no meio do botão (some atrás do texto) e o calor que ela espalha no aço. */
-.via-emenda { position: absolute; inset: 0; border-radius: 16px; pointer-events: none; mix-blend-mode: screen; background: linear-gradient(90deg, transparent 30%, rgba(255, 110, 20, .32) 46%, rgba(255, 170, 70, .5) 50%, rgba(255, 110, 20, .32) 54%, transparent 70%); animation: via-calor 2.6s ease-in-out infinite; transition: opacity .15s ease; }
+.via-emenda { position: absolute; inset: 0; border-radius: 16px; pointer-events: none; background: linear-gradient(90deg, transparent 30%, rgba(255, 110, 20, .32) 46%, rgba(255, 170, 70, .5) 50%, rgba(255, 110, 20, .32) 54%, transparent 70%); animation: via-calor 2.6s ease-in-out infinite; will-change: opacity; transition: opacity .15s ease; }
 .via-emenda::before, .via-emenda::after { content: ""; position: absolute; left: 50%; width: 5px; height: 15px; margin-left: -2.5px; border-radius: 3px; background: #fff3d0; box-shadow: 0 0 10px 3px #ff9a2e; }
 .via-emenda::before { top: 1px; } .via-emenda::after { bottom: 1px; }
 @keyframes via-calor { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
@@ -3144,8 +3144,10 @@ html[data-tema]:root .entrada-via:not([data-via="fechado"]) .home-conteudo { tra
 .via-metade-esq { clip-path: polygon(0 0, 50% 0, 50% 100%, 0 100%); }
 .via-metade-dir { clip-path: polygon(50% 0, 100% 0, 100% 100%, 50% 100%); }
 /* Brilho de brasa em volta: convida a tocar. */
-.via-botao::before { content: ""; position: absolute; inset: 0; border-radius: 16px; box-shadow: 0 0 0 5px var(--home-base), 0 0 24px 4px rgba(255, 140, 50, .5); animation: via-brasa 2.6s ease-in-out infinite; transition: opacity .2s ease; }
-@keyframes via-brasa { 50% { box-shadow: 0 0 0 5px var(--home-base), 0 0 40px 11px rgba(255, 150, 60, .8); } }
+.via-botao { box-shadow: 0 0 0 5px var(--home-base); }
+.via-botao::before { content: ""; position: absolute; inset: 0; border-radius: 16px; box-shadow: 0 0 34px 8px rgba(255, 140, 50, .75); opacity: .6; animation: via-brasa 2.6s ease-in-out infinite; will-change: opacity; transition: opacity .2s ease; }
+@keyframes via-brasa { 50% { opacity: 1; } }
+.entrada-via:not([data-via="fechado"]) .via-botao { box-shadow: none; }
 .entrada-via:not([data-via="fechado"]) .via-metade { opacity: 0; }
 .entrada-via:not([data-via="fechado"]) .via-metade-esq { transform: translateX(-46vw) rotate(-5deg); }
 .entrada-via:not([data-via="fechado"]) .via-metade-dir { transform: translateX(46vw) rotate(5deg); }
@@ -3180,7 +3182,7 @@ html[data-tema]:root .via-rodape .btn { min-height: 40px; padding: 0 8px; border
 .entrada-via[data-via="abrindo"] .via-bola::after { animation: via-esfria 1.15s ease-out calc(.28s + var(--i) * .09s) both; }
 @keyframes via-esfria { 0%, 18% { opacity: 1; } 100% { opacity: 0; } }
 /* Toque num setor: a brasa corre no trilho, a estação acende e as outras se apagam. */
-.via-brasa-corre { position: absolute; z-index: 1; top: 21px; left: 50%; width: 46px; height: 22px; margin-left: -23px; border-radius: 50%; background: radial-gradient(closest-side, #fffbe6, #ffb347 45%, rgba(255, 110, 20, 0)); filter: drop-shadow(0 0 10px #ff8a1f); animation: via-corre .3s cubic-bezier(.5, 0, .3, 1) both; }
+.via-brasa-corre { position: absolute; z-index: 1; top: 21px; left: 50%; width: 64px; height: 24px; margin-left: -32px; border-radius: 50%; background: radial-gradient(closest-side, #fffbe6, #ffb347 40%, rgba(255, 110, 20, 0)); animation: via-corre .3s cubic-bezier(.5, 0, .3, 1) both; }
 @keyframes via-corre { to { left: var(--alvo); } }
 .entrada-via .via-estacoes[data-indo] .via-estacao { opacity: .28; transition: opacity .2s ease; }
 .entrada-via .via-estacoes[data-indo] .via-estacao[data-alvo] { opacity: 1; }
@@ -3191,6 +3193,11 @@ html[data-tema]:root .via-rodape .btn { min-height: 40px; padding: 0 8px; border
 .entrada-via .fundo-trilhos { clip-path: inset(-200px 0 0 0); }
 .entrada-via .fundo-trilhos::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(70% 46% at 54% 76%, rgba(255, 226, 180, .2), transparent); }
 @media (min-width: 900px) { .entrada-via .cena-ferrovia { transform: none; } }
+/* Aparelho fraco (a cena mede e marca o <html>): os brilhos param de pulsar e saem metade das faíscas. */
+html[data-leve] .via-botao::before, html[data-leve] .via-emenda { animation: none; opacity: .85; }
+html[data-leve] .entrada-via:not([data-via="fechado"]) .via-botao::before, html[data-leve] .entrada-via:not([data-via="fechado"]) .via-emenda { opacity: 0; }
+html[data-leve] .via-faiscas i:nth-child(2n) { display: none; }
+html[data-leve] .via-faiscas i { box-shadow: none; }
 /* Tema: só a bolinha, para não disputar com o nome. */
 html[data-tema]:root .home-entrada.entrada-via .home-tema .tema-botao { width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 0; }
 html[data-tema]:root .home-entrada.entrada-via .home-tema .tema-botao > :not(:first-child) { display: none; }

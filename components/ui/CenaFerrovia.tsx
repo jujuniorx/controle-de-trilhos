@@ -72,6 +72,27 @@ function fonte(variavel: '--font-barlow' | '--font-barlow-cond', reserva: string
   return fontesCache[variavel];
 }
 
+/**
+ * Peso da cena conforme o aparelho. Começa completa; se os quadros demoram, desce um nível e fica nele até fechar o
+ * app: menos pontos na tela, menos quadros por segundo e, no último, a cena parada.
+ */
+const NIVEIS = [
+  { dpr: 9, intervalo: 0 },
+  { dpr: 1.25, intervalo: 32 },
+  { dpr: 1, intervalo: 48 },
+  { dpr: 0.8, intervalo: 80 },
+  { dpr: 1, intervalo: Infinity },
+];
+const CHAVE_NIVEL = 'ct_cena_nivel';
+function nivelInicial(): number {
+  try {
+    const salvo = Number(sessionStorage.getItem(CHAVE_NIVEL));
+    if (salvo > 0 && salvo < NIVEIS.length) return salvo;
+  } catch { /* sem armazenamento */ }
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  return (nav.deviceMemory ?? 8) <= 2 || (nav.hardwareConcurrency ?? 8) <= 2 || nav.connection?.saveData ? 1 : 0;
+}
+
 /** Laço de desenho com pausa quando a tela some, ajuste de tamanho e troca de tema. */
 function laco(
   cv: HTMLCanvasElement,
@@ -89,9 +110,31 @@ function laco(
   let inicio = performance.now();
   let ultimo = inicio;
   let tParado = 0;
+  let nivel = parado ? 0 : nivelInicial();
+  let desenhado = 0; // horário do último quadro desenhado
+  let somaQuadros = 0, nQuadros = 0, ignorar = 25; // os primeiros quadros são a página ainda carregando
+  const marcarNivel = () => { if (nivel >= 2) document.documentElement.setAttribute('data-leve', ''); };
+  marcarNivel();
+
+  // O tempo entre quadros do navegador conta tudo (conta, pintura e a própria tela), então serve de medida do aparelho.
+  const avaliar = (ms: number) => {
+    if (ignorar > 0) { ignorar--; return; }
+    if (ms > 1000) return; // voltou de outra tela
+    somaQuadros += ms; nQuadros++;
+    if (nQuadros < 24 && somaQuadros < 1500) return;
+    const media = somaQuadros / nQuadros;
+    somaQuadros = 0; nQuadros = 0;
+    // para parar a cena de vez (último nível), só se nem no mais leve a tela responde
+    if (media <= (nivel === NIVEIS.length - 2 ? 50 : 30) || nivel >= NIVEIS.length - 1) return;
+    nivel++;
+    ignorar = 6;
+    try { sessionStorage.setItem(CHAVE_NIVEL, String(nivel)); } catch { /* idem */ }
+    marcarNivel();
+    medir();
+  };
 
   const medir = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, dprMax);
+    const dpr = Math.min(window.devicePixelRatio || 1, dprMax, NIVEIS[nivel].dpr);
     if (cv.clientWidth === W && cv.clientHeight === H && cv.width === Math.max(1, Math.round(W * dpr))) return;
     W = cv.clientWidth;
     H = cv.clientHeight;
@@ -100,14 +143,22 @@ function laco(
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // mudar o tamanho do canvas apaga o desenho: redesenha na hora, sem esperar o próximo quadro (senão a cena pisca)
     if (parado) desenharUma();
-    else if (W > 0 && H > 0) quadro(ctx, W, H, (ultimo - inicio) / 1000, 0);
+    else if (W > 0 && H > 0) quadro(ctx, W, H, Math.max(0, (ultimo - inicio) / 1000), 0);
   };
   const passo = (agora: number) => {
     pedido = 0;
     // O horário do quadro pode vir um pouco antes do relógio lido ao começar: sem o mínimo em 0, o tempo negativo
     // dava raio negativo num brilho, o desenho parava com erro e a cena congelava sem a máquina e os operários.
-    const dt = Math.max(0, Math.min(0.05, (agora - ultimo) / 1000));
+    avaliar(agora - ultimo);
     ultimo = agora;
+    const { intervalo } = NIVEIS[nivel];
+    if (intervalo === Infinity) return; // aparelho muito fraco: fica o último desenho
+    if (agora - desenhado < intervalo - 4) {
+      if (visivel && !parado) pedido = requestAnimationFrame(passo);
+      return;
+    }
+    const dt = Math.max(0, Math.min(0.09, (agora - desenhado) / 1000));
+    desenhado = agora;
     // O próximo quadro é pedido antes de desenhar: um erro num quadro não congela a cena.
     if (visivel && !parado) pedido = requestAnimationFrame(passo);
     if (W > 0 && H > 0) quadro(ctx, W, H, Math.max(0, (agora - inicio) / 1000), dt);
@@ -119,7 +170,8 @@ function laco(
   const retomar = () => {
     if (parado) return desenharUma();
     if (!pedido && visivel) {
-      ultimo = performance.now();
+      ultimo = desenhado = performance.now();
+      ignorar = Math.max(ignorar, 3);
       pedido = requestAnimationFrame(passo);
     }
   };
@@ -139,6 +191,7 @@ function laco(
   const mo = new MutationObserver(() => {
     aoMudarTema();
     if (parado) desenharUma();
+    else if (NIVEIS[nivel].intervalo === Infinity && W > 0 && H > 0) quadro(ctx, W, H, Math.max(0, (ultimo - inicio) / 1000), 0);
   });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema', 'class'] });
 
