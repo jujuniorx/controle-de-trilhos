@@ -104,10 +104,13 @@ function laco(
   };
   const passo = (agora: number) => {
     pedido = 0;
-    const dt = Math.min(0.05, (agora - ultimo) / 1000);
+    // O horário do quadro pode vir um pouco antes do relógio lido ao começar: sem o mínimo em 0, o tempo negativo
+    // dava raio negativo num brilho, o desenho parava com erro e a cena congelava sem a máquina e os operários.
+    const dt = Math.max(0, Math.min(0.05, (agora - ultimo) / 1000));
     ultimo = agora;
-    if (W > 0 && H > 0) quadro(ctx, W, H, (agora - inicio) / 1000, dt);
+    // O próximo quadro é pedido antes de desenhar: um erro num quadro não congela a cena.
     if (visivel && !parado) pedido = requestAnimationFrame(passo);
+    if (W > 0 && H > 0) quadro(ctx, W, H, Math.max(0, (agora - inicio) / 1000), dt);
   };
   // Quadro único (movimento reduzido): a cena já pronta, como no fim da abertura.
   const desenharUma = () => {
