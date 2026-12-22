@@ -15,7 +15,7 @@ import { hashSegredo } from '@/lib/services/auth';
 import { verificarPinComBloqueio } from '@/lib/services/patioAcesso';
 
 const contar = prisma.$queryRaw as unknown as ReturnType<typeof vi.fn>;
-const limpar = prisma.limpar as unknown as ReturnType<typeof vi.fn>;
+const limpar = prisma.loginAttempt.deleteMany as unknown as ReturnType<typeof vi.fn>;
 const PRIMEIRA = [{ tentativas: 1 }];
 
 function erroDeConexao(): Prisma.PrismaClientInitializationError {
