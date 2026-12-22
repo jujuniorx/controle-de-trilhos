@@ -139,6 +139,30 @@ export async function geracaoDoPeriodo(p: { ano: number; mes: number | null; ini
   return { relatorio, perdas: montarPerdasGeracao(diasMotivo, relatorio.equipes.map((e) => e.codigo), p.inicio, fim), dias: lidos.reverse(), semEquipe };
 }
 
+/** Metros gerados e meta de cada dia do ano (curva do RDE), com a mesma conta do relatório da geração. */
+export async function geracaoPorDia(ano: number, fim: string): Promise<{ data: string; real: number; meta: number }[]> {
+  const inicio = `${ano}-01-01`;
+  const faixa = { gte: dataBanco(inicio), lte: dataBanco(fim) };
+  const [historico, recs, vendas, metas] = await Promise.all([
+    prisma.geracaoCargaHistorico.findMany({ where: { data: faixa }, select: { data: true, usinaM: true } }),
+    recebidos(inicio, fim),
+    prisma.vendaDiretaGeracao.findMany({ where: { data: faixa }, select: { data: true, metros: true } }),
+    metasDoAno(ano),
+  ]);
+  const real = new Map<string, number>();
+  const somar = (data: string, m: number) => real.set(data, (real.get(data) ?? 0) + m);
+  for (const h of historico) somar(iso(h.data), Number(h.usinaM));
+  for (const r of recs) if (r.equipe || r.sugerida) somar(r.data, r.metros);
+  for (const v of vendas) somar(iso(v.data), Number(v.metros));
+  const saida: { data: string; real: number; meta: number }[] = [];
+  for (let d = inicio; d <= `${ano}-12-31`; d = somarDias(d, 1)) {
+    const mes = Number(d.slice(5, 7));
+    const equipes = EQUIPES_GERACAO.filter((e) => !('metaAte' in e) || d.slice(0, 7) <= e.metaAte).length;
+    saida.push({ data: d, real: real.get(d) ?? 0, meta: ((metas.geracao.meses[mes - 1] ?? 0) * equipes) / new Date(Date.UTC(ano, mes, 0)).getUTCDate() });
+  }
+  return saida;
+}
+
 /** Dias fechados dos últimos 45 sem motivo na geração (aviso da tela inicial). */
 export async function diasGeracaoSemMotivo(hoje: string): Promise<{ quantos: number; ano: string }> {
   const inicio = [somarDias(hoje, -45), somarDias(MOTIVOS_CONFERIDOS_ATE, 1)].sort().at(-1)!;

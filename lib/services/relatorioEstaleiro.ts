@@ -51,6 +51,11 @@ async function apurar(ano: number, inicio: string, fim: string): Promise<DiaApur
   return apurarDias(ano, lancados, { meses: metas.estaleiro.meses, desafio: metas.estaleiro.desafioMeses }, (d) => ehDiaUtil(d, feriados) && !ehFeriadoNacional(d));
 }
 
+/** Soldas e meta de cada dia do ano (curva do RDE). A meta cai só nos dias de escala, como no relatório do estaleiro. */
+export async function estaleiroPorDia(ano: number): Promise<{ data: string; real: number; meta: number }[]> {
+  return (await apurar(ano, `${ano}-01-01`, `${ano}-12-31`)).map((d) => ({ data: d.data, real: d.soldas, meta: d.meta }));
+}
+
 export interface EstaleiroDoPeriodo {
   relatorio: RelatorioEstaleiro;
   /** Dias de escala abaixo da meta, do mais novo para o mais antigo, para conferir a causa. */

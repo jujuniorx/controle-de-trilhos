@@ -40,6 +40,8 @@ export function CentralRelatorios({ relatorios, anos, hoje }: { relatorios: Rela
   const [mes, setMes] = useState<number | null>(Number(hoje.slice(5, 7)));
   const [ate, setAte] = useState<string>(hoje);
 
+  // O RDE fecha no dia anterior (D-1).
+  const ontem = new Date(Date.parse(`${hoje}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
   const atual = relatorios.find((r) => r.chave === escolhido);
   const setores = relatorios.filter((r) => r.grupo === 'setor');
   const planilhas = relatorios.filter((r) => r.grupo === 'planilha');
@@ -49,13 +51,13 @@ export function CentralRelatorios({ relatorios, anos, hoje }: { relatorios: Rela
   const painel = atual && (
     <div className="painel-gerar" aria-live="polite">
       <p className="field-label">{atual.titulo} · período</p>
-      {atual.chave === 'serra' || atual.chave === 'estoque' ? (
+      {atual.chave === 'serra' || atual.chave === 'estoque' || atual.chave === 'rde' ? (
         <div className="painel-gerar-campos">
           <label className="flex flex-col gap-1">
-            <span className="field-label">{atual.chave === 'estoque' ? 'Posição em' : 'Até o dia'}</span>
-            <input type="date" value={ate} max={hoje} onChange={(e) => setAte(e.target.value || hoje)} className="h-11" />
+            <span className="field-label">{atual.chave === 'serra' ? 'Até o dia' : 'Posição em'}</span>
+            <input type="date" value={atual.chave === 'rde' && ate > ontem ? ontem : ate} max={atual.chave === 'rde' ? ontem : hoje} onChange={(e) => setAte(e.target.value || hoje)} className="h-11" />
           </label>
-          <Link href={`/admin/relatorios/${atual.chave}?ate=${ate}`} className="btn btn-primary h-11">
+          <Link href={`/admin/relatorios/${atual.chave}?ate=${atual.chave === 'rde' && ate > ontem ? ontem : ate}`} className="btn btn-primary h-11">
             Gerar relatório
           </Link>
         </div>

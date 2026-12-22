@@ -46,6 +46,13 @@ export default async function RelatoriosPage({
       slug: s.slug,
     })),
     {
+      chave: 'rde',
+      grupo: 'planilha' as const,
+      titulo: 'RDE',
+      descricao: 'Produção do ano e estoque de trilhos, pronto para o e-mail.',
+      formato: 'PNG · PDF',
+    },
+    {
       chave: 'movimentacao',
       grupo: 'planilha' as const,
       titulo: 'Movimentação completa',
