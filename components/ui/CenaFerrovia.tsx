@@ -2,7 +2,10 @@
 
 import { useEffect, useRef } from 'react';
 import { ESTACOES_LINHA } from '@/lib/linhaProducao';
-import { acompanharPasso, clarearComSolda, desenharPerfil, jeitoDe, luzSolda } from './operarioPerfil';
+import { fonte } from './fonte';
+import { barraNaParede, carimbar, feixeDeLuz, pintarPisoComum, poeiraNoFeixe, pintarBlocoDoRolo, pintarCacamba, pintarParedeDeBaixo, pintarPedestal, pintarPisoDaSchlatter, pintarTelha, posteRedondo, refletirNoPiso } from './galpaoRealista';
+import { desenharOperario, type PoseOperario } from './operario';
+import { luzSolda } from './operarioPerfil';
 import { desenharMarcaRumo } from './logoRumo';
 import { desenharFrenteSchlatter, desenharPortaSchlatter, pintarClarao, JANELINHA, PAINEL, type GeoMaquina } from './schlatter';
 import { calorDaSolda as calor, desenharEmendaQuente, desenharFumo, desenharRebarba, fazerBarra, type Fumo } from './soldaRealista';
@@ -63,18 +66,6 @@ function reduzirMovimento() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/**
- * Família de fonte para o canvas. O canvas não entende var(--...), então lê o valor da variável do tema
- * (a fonte carregada pelo Next) e cai para as genéricas se não houver.
- */
-const fontesCache: Record<string, string> = {};
-function fonte(variavel: '--font-barlow' | '--font-barlow-cond', reserva: string): string {
-  if (fontesCache[variavel]) return fontesCache[variavel];
-  let v = '';
-  try { v = getComputedStyle(document.body).getPropertyValue(variavel).trim(); } catch { /* fora do navegador */ }
-  fontesCache[variavel] = v ? `${v}, ${reserva}` : reserva;
-  return fontesCache[variavel];
-}
 
 /**
  * Peso da cena conforme o aparelho. Começa completa; se os quadros demoram, desce um nível e fica nele até fechar o
@@ -472,370 +463,6 @@ function desenharMarcaCaneta(ctx: CanvasRenderingContext2D, m: MarcaCaneta, x: n
   ctx.restore();
 }
 
-interface PoseOperario {
-  sx: number; piso: number; Hs: number; t: number; mq: (c: RGB) => RGB; parado: boolean;
-  /** andando (0 parado, 1 andando) e a fase do passo */
-  anda: number; passo: number;
-  /** aonde vai cada mão (esquerda e direita dele; de costas, a esquerda fica à esquerda da tela) e quanto (0 a 1) */
-  maoE: [number, number] | null; alcE: number;
-  maoD: [number, number] | null; alcD: number;
-  /** mão direita na frente do peito (segurando a espátula): o braço fica escondido atrás das costas */
-  dPeito: number;
-  /** curva o tronco para a frente (0 a 1), dobra os joelhos (0 a 1), desloca os ombros para o lado (-1 a 1) */
-  curva: number; agacha: number; inclina: number;
-  capacete: RGB;
-  /** para os dois não respirarem no mesmo compasso */
-  fase: number;
-  /** trabalho a quente (patim e boleteiras): viseira e avental de raspa */
-  quente?: boolean;
-  /** visto de frente (operário do outro lado da linha, olhando para o trilho e para quem vê a tela) */
-  frente?: boolean;
-  /** nome de quem se desloca pela cena: com ele, anda de perfil em vez de escorregar de lado */
-  quem?: string;
-}
-
-/** Dois segmentos (ombro, cotovelo, mão): devolve o cotovelo, dobrando para baixo. */
-function cotovelo(ax: number, ay: number, bx: number, by: number, l1: number, l2: number, lado: number): [number, number] {
-  const dx = bx - ax, dy = by - ay;
-  const d = Math.min(l1 + l2 - 0.001, Math.max(Math.abs(l1 - l2) + 0.001, Math.hypot(dx, dy)));
-  const a = Math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d));
-  const base = Math.atan2(dy, dx);
-  return [ax + Math.cos(base + a * lado) * l1, ay + Math.sin(base + a * lado) * l1];
-}
-
-/**
- * Logo da Rumo como vai nas costas do uniforme: o logotipo oficial em branco e a frase embaixo.
- * (cx, base) é o meio da linha de base; larg é a largura do "rumo"; sy achata quando o corpo se curva.
- */
-function desenharLogoRumo(ctx: CanvasRenderingContext2D, cx: number, base: number, larg: number, sy: number, tinta: string) {
-  const tam = larg * 0.4;
-  desenharMarcaRumo(ctx, cx, base, larg, tinta, sy);
-  ctx.save();
-  ctx.translate(cx, base);
-  ctx.scale(1, sy);
-  ctx.fillStyle = tinta;
-  ctx.textBaseline = 'alphabetic';
-  // "Somos o Brasil em movimento": só escreve quando dá para ler; menor que isso vira um fio
-  const tf = tam * 0.21;
-  if (tf >= 4.5) {
-    ctx.font = `500 ${tf}px ${fonte('--font-barlow', 'Arial, Helvetica, sans-serif')}`;
-    ctx.textAlign = 'center';
-    ctx.globalAlpha *= 0.9;
-    ctx.fillText('Somos o Brasil em movimento', 0, tam * 0.36);
-  } else {
-    ctx.globalAlpha *= 0.45;
-    ctx.fillRect(-larg * 0.42, tam * 0.2, larg * 0.84, Math.max(0.6, tam * 0.06));
-  }
-  ctx.restore();
-}
-
-/** Operário: anda de perfil e trabalha de costas (ou de frente). A virada é curta e a cabeça vai primeiro. */
-function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
-  const J = jeitoDe(p.fase);
-  p = { ...p, Hs: p.Hs * J.altura };
-  let olha = 0;
-  if (p.quem && !p.parado) {
-    const a = acompanharPasso(p.quem, p.sx, p.Hs, p.t), k = Math.abs(a.vira);
-    olha = a.olha;
-    if (k > 0.5) return desenharPerfil(ctx, p, Math.sign(a.vira), (k - 0.5) * 2, a, J);
-    if (k > 0.02) {
-      ctx.save(); ctx.translate(p.sx, 0); ctx.scale(mix(1, 0.62, k * 2), 1); ctx.translate(-p.sx, 0);
-      desenharParado(ctx, p, olha);
-      ctx.restore();
-      return;
-    }
-  }
-  if (!p.parado) {
-    const livre = p.alcE < 0.05 && p.alcD < 0.05 && p.anda < 0.05 && p.dPeito < 0.5;
-    if (livre) {
-      // parado e de mãos livres: de tempos em tempos olha em volta, ajeita o capacete ou põe as mãos na cintura
-      const ciclo = 7.5 + (p.fase % 1) * 4, tt = p.t + p.fase * 7, k = tt % ciclo, gesto = Math.floor(tt / ciclo) % 3;
-      const vem = suave(0, 0.5, k) * (1 - suave(1.7, 2.3, k));
-      if (gesto === 0) olha = Math.sin((Math.min(k, 3.2) / 3.2) * Math.PI * 2) * suave(0, 0.3, k);
-      else if (gesto === 1) p = { ...p, maoD: [p.sx + p.Hs * 0.085, p.piso - p.Hs * (0.905 + 0.008 * Math.sin(p.t * 9))], alcD: vem };
-      else p = { ...p, maoE: [p.sx - p.Hs * 0.1, p.piso - p.Hs * 0.47], maoD: [p.sx + p.Hs * 0.1, p.piso - p.Hs * 0.47], alcE: vem, alcD: vem };
-    } else if (p.inclina === 0) {
-      // mão longe do corpo ou no alto: o corpo pende para o lado dela e o joelho dobra antes da força
-      const f = Math.max(p.alcE, p.alcD), alvo = p.alcD >= p.alcE ? p.maoD : p.maoE;
-      if (alvo && f > 0.02) p = { ...p, inclina: Math.max(-0.4, Math.min(0.4, (alvo[0] - p.sx) / p.Hs)) * f, agacha: p.agacha + 0.1 * Math.sin(Math.PI * f) + 0.03 * f };
-    }
-  }
-  desenharParado(ctx, p, olha);
-}
-
-/**
- * Operário da Rumo visto de costas (como nas fotos do estaleiro): capacete com abafador 3M creme dos dois lados,
- * camisa azul-marinho de manga curta e calça com uma faixa refletiva no joelho, luvas e botinas pretas. Nas costas, a
- * logo grande com a frase e a faixa atravessada logo abaixo; na frente, uma faixa só, descendo do ombro direito dele
- * até a barra, e "rumo" pequeno no bolso do outro lado. Braços de fora e óculos 3M Solus 1000. Cada mão pode ir até um alvo; o tronco curva para
- * a frente (para dentro da tela), os joelhos dobram e os ombros pendem para o lado do alvo.
- */
-function desenharParado(ctx: CanvasRenderingContext2D, p: PoseOperario, olha: number) {
-  const { sx, piso, Hs, t, mq } = p, J = jeitoDe(p.fase);
-  const azul = cor(mq([36, 46, 102])), azulLuz = cor(mq([56, 70, 138])), azulSombra = cor(mq([23, 30, 70]));
-  const calca = cor(mq([42, 48, 84])), calcaLuz = cor(mq([62, 70, 112])), calcaSombra = cor(mq([28, 33, 62]));
-  const contorno = cor(mq([10, 13, 28]));
-  const faixa = cor(mq([188, 238, 62])), prata = cor(mq([210, 216, 222]));
-  const pele = cor(mq(J.pele)), peleSombra = cor(mq(J.sombra)), cabelo = cor(mq(J.cabelo));
-  const capL = misturar(p.capacete, [255, 255, 255], 0.3), capS = misturar(p.capacete, [0, 0, 0], 0.32);
-  const concha = cor(mq([222, 208, 160])), conchaS = cor(mq([160, 146, 104])), conchaArco = cor(mq([60, 62, 68]));
-  const preto = cor(mq([20, 20, 24])), pretoLuz = cor(mq([62, 62, 70]));
-  const branco = cor(mq([240, 242, 246]));
-
-  const vivo = p.parado ? 0 : 1;
-  const balanca = Math.sin(t * 0.42 + p.fase);
-  const peso = Math.sign(balanca) * Math.abs(balanca) ** 0.5 * vivo * (1 - p.anda); // fica um tempo em cada perna
-  const respira = Math.sin(t * 1.7 + p.fase) * Hs * 0.003 * vivo;
-  const sobe = Math.abs(Math.cos(p.passo)) * p.anda * Hs * 0.01;
-  // de costas, o passo aparece como um pé subindo de cada vez
-  const peE: [number, number] = [sx - Hs * 0.058 - p.agacha * Hs * 0.03, piso - Math.max(0, Math.sin(p.passo)) * p.anda * Hs * 0.035];
-  const peD: [number, number] = [sx + Hs * 0.058 + p.agacha * Hs * 0.03, piso - Math.max(0, -Math.sin(p.passo)) * p.anda * Hs * 0.035];
-  const qx = sx + peso * Hs * 0.016 + p.inclina * Hs * 0.015;
-  const qy = piso - Hs * 0.5 + p.agacha * Hs * 0.15 + Math.abs(peso) * Hs * 0.003 - sobe;
-  const hT = Hs * 0.3 * (1 - 0.45 * p.curva); // o tronco encurta quando se curva para dentro da tela
-  const ox = qx + p.inclina * Hs * 0.06, oy = qy - hT + respira;
-  const cab: [number, number] = [ox + p.inclina * Hs * 0.02 + olha * Hs * 0.01, oy - Hs * 0.1 * (1 - 0.7 * p.curva)];
-
-  const linha = (pts: [number, number][], largura: number, c: string) => {
-    ctx.strokeStyle = c; ctx.lineWidth = largura; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.stroke();
-  };
-  const membro = (pts: [number, number][], largura: number, c: string, luz?: string) => {
-    linha(pts, largura + Math.max(1, Hs * 0.008), contorno);
-    linha(pts, largura, c);
-    if (luz) {
-      ctx.save(); ctx.translate(-largura * 0.22, 0);
-      linha(pts, largura * 0.2, luz);
-      ctx.restore();
-    }
-  };
-  const faixaEm = (a: [number, number], b: [number, number], f: number, largura: number, alt = Hs * 0.032) => {
-    const x = mix(a[0], b[0], f), y = mix(a[1], b[1], f);
-    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2;
-    const dx = Math.cos(ang) * largura * 0.47, dy = Math.sin(ang) * largura * 0.47;
-    ctx.lineCap = 'butt';
-    ctx.strokeStyle = faixa; ctx.lineWidth = alt;
-    ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); ctx.stroke();
-    ctx.strokeStyle = prata; ctx.lineWidth = Math.max(1, alt * 0.42);
-    ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); ctx.stroke();
-    ctx.lineCap = 'round';
-  };
-
-  // avental de raspa visto de costas: o couro é mais largo que o quadril e aparece atrás das pernas, da cintura até
-  // os joelhos (as pernas são desenhadas por cima)
-  if (p.quente && !p.frente) {
-    const yC = qy + Hs * 0.06, yJ = qy + Hs * 0.29, la = Hs * 0.1;
-    const g = ctx.createLinearGradient(0, yC, 0, yJ);
-    g.addColorStop(0, cor(mq([132, 90, 54]))); g.addColorStop(1, cor(mq([104, 70, 40])));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(qx - la * 1.22, yC); ctx.lineTo(qx + la * 1.22, yC); ctx.lineTo(qx + la * 1.45, yJ);
-    ctx.quadraticCurveTo(qx, yJ + Hs * 0.025, qx - la * 1.45, yJ); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = cor(mq([80, 54, 30])); ctx.lineWidth = Math.max(1, Hs * 0.006); ctx.stroke();
-  }
-  // pernas: calça azul-marinho com uma faixa no joelho e botina preta (vista pelo calcanhar)
-  const perna = Hs * 0.226;
-  for (const [lado, pe] of [[-1, peE], [1, peD]] as [number, [number, number]][]) {
-    const q: [number, number] = [qx + lado * Hs * 0.05, qy];
-    const tor: [number, number] = [pe[0], pe[1] - Hs * 0.055];
-    const jo = cotovelo(q[0], q[1], tor[0], tor[1], perna, perna, lado < 0 ? 1 : -1);
-    membro([q, jo, tor], Hs * 0.088, lado < 0 ? calca : calcaSombra, lado < 0 ? calcaLuz : undefined);
-    faixaEm(jo, tor, 0.08, Hs * 0.088);
-    ctx.fillStyle = preto;
-    ctx.beginPath(); ctx.roundRect(pe[0] - Hs * 0.04, pe[1] - Hs * 0.075, Hs * 0.08, Hs * 0.075, [Hs * 0.03, Hs * 0.03, Hs * 0.012, Hs * 0.012]); ctx.fill();
-    ctx.fillStyle = pretoLuz;
-    ctx.fillRect(pe[0] - Hs * 0.042, pe[1] - Hs * 0.014, Hs * 0.084, Hs * 0.014);
-    ctx.fillStyle = 'rgba(255,255,255,.14)';
-    ctx.beginPath(); ctx.ellipse(pe[0] - Hs * 0.012, pe[1] - Hs * 0.05, Hs * 0.012, Hs * 0.018, 0, 0, 6.283); ctx.fill();
-  }
-
-  // braços: cada mão vai até o alvo; o cotovelo dobra para fora e para baixo
-  const L1 = Hs * 0.165, L2 = Hs * 0.165;
-  const braco = (lado: number, alvo: [number, number] | null, alc: number) => {
-    const om: [number, number] = [ox + lado * Hs * 0.108, oy + Hs * 0.028];
-    const livre: [number, number] = [om[0] + lado * Hs * 0.018, om[1] + Hs * 0.31 - p.anda * Math.abs(Math.sin(p.passo)) * Hs * 0.012];
-    const a = alvo ?? livre;
-    const mao: [number, number] = [mix(livre[0], a[0], alc), mix(livre[1], a[1], alc)];
-    const c1 = cotovelo(om[0], om[1], mao[0], mao[1], L1, L2, 1), c2 = cotovelo(om[0], om[1], mao[0], mao[1], L1, L2, -1);
-    const nota = (c: [number, number]) => c[1] + lado * (c[0] - om[0]) * 0.25;
-    const cot = nota(c1) >= nota(c2) ? c1 : c2;
-    // antebraço de fora; por cima, a manga curta e larga com a faixa perto da barra
-    membro([om, cot, mao], Hs * 0.05, lado < 0 ? pele : peleSombra);
-    const barraManga: [number, number] = [mix(om[0], cot[0], 0.8), mix(om[1], cot[1], 0.8)];
-    ctx.lineCap = 'round';
-    membro([om, [mix(om[0], cot[0], 0.62), mix(om[1], cot[1], 0.62)]], Hs * 0.07, lado < 0 ? azul : azulSombra);
-    ctx.lineCap = 'butt'; ctx.strokeStyle = lado < 0 ? azul : azulSombra; ctx.lineWidth = Hs * 0.074;
-    ctx.beginPath(); ctx.moveTo(mix(om[0], cot[0], 0.4), mix(om[1], cot[1], 0.4)); ctx.lineTo(barraManga[0], barraManga[1]); ctx.stroke();
-    faixaEm(om, cot, 0.58, Hs * 0.078);
-    // luva preta com punho
-    const ang = Math.atan2(mao[1] - cot[1], mao[0] - cot[0]);
-    ctx.save(); ctx.translate(mao[0], mao[1]); ctx.rotate(ang);
-    ctx.fillStyle = preto;
-    ctx.beginPath(); ctx.roundRect(-Hs * 0.034, -Hs * 0.025, Hs * 0.03, Hs * 0.05, Hs * 0.006); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(Hs * 0.01, 0, Hs * 0.029, Hs * 0.023, 0, 0, 6.283); ctx.fill();
-    ctx.fillStyle = pretoLuz;
-    ctx.beginPath(); ctx.ellipse(Hs * 0.012, -Hs * 0.009, Hs * 0.015, Hs * 0.006, 0, 0, 6.283); ctx.fill();
-    ctx.restore();
-  };
-  // mão direita no peito (espátula): o braço passa por trás das costas, então vem antes do tronco
-  if (p.dPeito > 0.5) braco(1, p.maoD, p.alcD);
-
-  // tronco: camisa solta por cima da calça, mais larga nos ombros
-  const lo = Hs * 0.125, lq = Hs * 0.1, barra = qy + Hs * 0.085;
-  const corpo = new Path2D();
-  corpo.moveTo(ox - lo * 0.62, oy - Hs * 0.014);
-  corpo.quadraticCurveTo(ox - lo * 1.02, oy - Hs * 0.012, ox - lo, oy + Hs * 0.045);
-  corpo.lineTo(qx - lq * 1.04, barra);
-  corpo.quadraticCurveTo(qx, barra + Hs * 0.012, qx + lq * 1.04, barra);
-  corpo.lineTo(ox + lo, oy + Hs * 0.045);
-  corpo.quadraticCurveTo(ox + lo * 1.02, oy - Hs * 0.012, ox + lo * 0.62, oy - Hs * 0.014);
-  corpo.closePath();
-  ctx.lineWidth = Math.max(1, Hs * 0.008); ctx.strokeStyle = contorno; ctx.stroke(corpo);
-  const gC = ctx.createLinearGradient(ox - lo, 0, ox + lo, 0);
-  gC.addColorStop(0, azulLuz); gC.addColorStop(0.4, azul); gC.addColorStop(1, azulSombra);
-  ctx.fillStyle = gC; ctx.fill(corpo);
-  ctx.save(); ctx.clip(corpo);
-  const yTronco = (f: number) => mix(oy, barra, f);
-  ctx.strokeStyle = azulSombra; ctx.lineWidth = Math.max(1, Hs * 0.004);
-  ctx.beginPath(); ctx.moveTo(ox - lo, yTronco(0.14)); ctx.quadraticCurveTo(ox, yTronco(0.17), ox + lo, yTronco(0.14)); ctx.stroke(); // pala
-  ctx.beginPath(); ctx.moveTo(qx - lq * 0.5, yTronco(0.62)); ctx.lineTo(qx - lq * 0.5, barra); ctx.moveTo(qx + lq * 0.5, yTronco(0.62)); ctx.lineTo(qx + lq * 0.5, barra); ctx.stroke(); // pences
-  const hf = Hs * 0.034 * (1 - 0.3 * p.curva);
-  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(qx - lq * 1.2, barra - Hs * 0.012, lq * 2.4, Hs * 0.012); // barra da camisa
-  if (p.frente) {
-    // de frente: abertura curta com botões, uma faixa só do lado direito dele e o bolso com a logo do outro
-    ctx.strokeStyle = azulSombra; ctx.lineWidth = Math.max(1, Hs * 0.005);
-    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(mix(ox, qx, 0.3), yTronco(0.3)); ctx.stroke();
-    const x0 = ox - lo * 0.56, x1 = qx - lq * 0.56;
-    ctx.lineCap = 'butt';
-    ctx.strokeStyle = faixa; ctx.lineWidth = Hs * 0.036;
-    ctx.beginPath(); ctx.moveTo(x0, oy - Hs * 0.02); ctx.lineTo(x1, barra + Hs * 0.01); ctx.stroke();
-    ctx.strokeStyle = prata; ctx.lineWidth = Math.max(1, Hs * 0.015);
-    ctx.beginPath(); ctx.moveTo(x0, oy - Hs * 0.02); ctx.lineTo(x1, barra + Hs * 0.01); ctx.stroke();
-    ctx.lineCap = 'round';
-    const bx = mix(ox, qx, 0.3) + lo * 0.5, by = yTronco(0.27), bl = lo * 0.66;
-    ctx.strokeStyle = azulSombra; ctx.lineWidth = Math.max(0.8, Hs * 0.004);
-    ctx.beginPath(); ctx.roundRect(bx - bl / 2, by, bl, Hs * 0.075 * (1 - 0.45 * p.curva), Hs * 0.006); ctx.stroke();
-    desenharMarcaRumo(ctx, bx, by + Hs * 0.042 * (1 - 0.45 * p.curva), bl * 0.76, branco, 1 - 0.45 * p.curva);
-  } else {
-    // de costas: a logo grande, a frase e a faixa atravessada logo abaixo
-    desenharLogoRumo(ctx, (ox + qx) / 2 + (ox - qx) * 0.35, yTronco(0.32), lo * 1.26, 1 - 0.45 * p.curva, branco);
-    const yf = yTronco(0.47);
-    ctx.fillStyle = faixa; ctx.fillRect(ox - lo * 1.2, yf, lo * 2.4, hf);
-    ctx.fillStyle = prata; ctx.fillRect(ox - lo * 1.2, yf + hf * 0.29, lo * 2.4, Math.max(1, hf * 0.42));
-  }
-  if (p.quente) {
-    // avental de raspa (couro): de frente cobre do peito aos joelhos; de costas aparecem as tiras cruzadas
-    const couro = cor(mq([150, 104, 62])), couroS = cor(mq([112, 76, 44]));
-    if (p.frente) {
-      ctx.fillStyle = couro;
-      ctx.beginPath(); ctx.moveTo(ox - lo * 0.55, yTronco(0.18)); ctx.lineTo(ox + lo * 0.55, yTronco(0.18)); ctx.lineTo(qx + lq * 1.15, barra + Hs * 0.2); ctx.lineTo(qx - lq * 1.15, barra + Hs * 0.2); ctx.closePath(); ctx.fill();
-    } else {
-      ctx.strokeStyle = couroS; ctx.lineWidth = Hs * 0.016; ctx.lineCap = 'butt';
-      ctx.beginPath(); ctx.moveTo(ox - lo * 0.75, oy + Hs * 0.01); ctx.lineTo(qx + lq * 0.7, yTronco(0.78)); ctx.moveTo(ox + lo * 0.75, oy + Hs * 0.01); ctx.lineTo(qx - lq * 0.7, yTronco(0.78)); ctx.stroke();
-      ctx.lineCap = 'round';
-    }
-  }
-  clarearComSolda(ctx, sx, Hs, ox - lo * 1.1, ox + lo * 1.1, oy - Hs * 0.03, barra + Hs * 0.03);
-  ctx.restore();
-  // gola: virada para baixo; de frente abre em "V"
-  ctx.fillStyle = azulSombra;
-  ctx.beginPath(); ctx.ellipse(ox, oy - Hs * 0.008, Hs * 0.05, Hs * 0.017, 0, 0, 6.283); ctx.fill();
-  if (p.frente) {
-    ctx.fillStyle = peleSombra;
-    ctx.beginPath(); ctx.moveTo(ox - Hs * 0.03, oy - Hs * 0.012); ctx.lineTo(ox + Hs * 0.03, oy - Hs * 0.012); ctx.lineTo(ox, oy + Hs * 0.034); ctx.fill();
-    ctx.fillStyle = azulLuz;
-    for (const lado of [-1, 1]) { ctx.beginPath(); ctx.moveTo(ox + lado * Hs * 0.05, oy - Hs * 0.014); ctx.lineTo(ox + lado * Hs * 0.026, oy - Hs * 0.018); ctx.lineTo(ox + lado * Hs * 0.004, oy + Hs * 0.034); ctx.lineTo(ox + lado * Hs * 0.034, oy + Hs * 0.026); ctx.fill(); }
-  } else {
-    ctx.fillStyle = azul;
-    ctx.beginPath(); ctx.roundRect(ox - Hs * 0.044, oy - Hs * 0.022, Hs * 0.088, Hs * 0.026, Hs * 0.01); ctx.fill();
-  }
-
-  // cabeça vista de trás: nuca, cabelo curto, abafador creme dos dois lados e o capacete com aba
-  const cx = cab[0], cy = cab[1];
-  // nuca e pescoço (pele), o cabelo curto só logo abaixo da aba
-  ctx.fillStyle = peleSombra;
-  ctx.beginPath(); ctx.roundRect(cx - Hs * 0.028, cy + Hs * 0.01, Hs * 0.056, Math.max(Hs * 0.02, oy - cy), Hs * 0.012); ctx.fill();
-  ctx.fillStyle = pele;
-  ctx.beginPath(); ctx.ellipse(cx, cy + Hs * 0.014, Hs * 0.046, Hs * 0.044, 0, 0, 6.283); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,.18)';
-  ctx.beginPath(); ctx.ellipse(cx, cy + Hs * 0.05, Hs * 0.03, Hs * 0.01, 0, 0, 6.283); ctx.fill();
-  ctx.fillStyle = cabelo;
-  ctx.beginPath(); ctx.ellipse(cx, cy - Hs * 0.004, Hs * 0.047, Hs * 0.028, 0, 0, 6.283); ctx.fill();
-  for (const lado of [-1, 1]) {
-    const kx = cx + lado * Hs * 0.054 - olha * Hs * (lado === Math.sign(olha) ? 0.004 : 0.016), ky = cy + Hs * 0.012;
-    ctx.strokeStyle = conchaArco; ctx.lineWidth = Math.max(1.5, Hs * 0.01);
-    ctx.beginPath(); ctx.moveTo(kx, ky - Hs * 0.028); ctx.lineTo(kx - lado * Hs * 0.004, cy - Hs * 0.024); ctx.stroke();
-    ctx.fillStyle = conchaS;
-    ctx.beginPath(); ctx.ellipse(kx, ky, Hs * 0.022, Hs * 0.033, 0, 0, 6.283); ctx.fill();
-    ctx.fillStyle = concha;
-    ctx.beginPath(); ctx.ellipse(kx + lado * Hs * 0.004, ky - Hs * 0.002, Hs * 0.018, Hs * 0.029, 0, 0, 6.283); ctx.fill();
-    ctx.fillStyle = conchaArco;
-    ctx.fillRect(kx - Hs * 0.008, ky + Hs * 0.018, Hs * 0.016, Math.max(1, Hs * 0.005));
-  }
-  if (!p.frente && Math.abs(olha) > 0.35) { // virando a cabeça, aparece a ponta do rosto
-    ctx.fillStyle = pele; ctx.beginPath(); ctx.ellipse(cx + olha * Hs * 0.05, cy + Hs * 0.022, Hs * 0.014, Hs * 0.018, 0, 0, 6.283); ctx.fill();
-  }
-  if (p.frente) {
-    // rosto de frente: pele, sobrancelhas, óculos de proteção e a boca
-    ctx.fillStyle = pele;
-    ctx.beginPath(); ctx.ellipse(cx, cy + Hs * 0.014, Hs * 0.046, Hs * 0.05, 0, 0, 6.283); ctx.fill();
-    if (J.barba > 0) {
-      ctx.fillStyle = cor(mq(J.cabelo), J.barba);
-      ctx.beginPath(); ctx.ellipse(cx, cy + Hs * 0.014, Hs * 0.046, Hs * 0.05, 0, 0.35, Math.PI - 0.35); ctx.quadraticCurveTo(cx, cy + Hs * 0.026, cx + Hs * 0.043, cy + Hs * 0.031); ctx.fill();
-      ctx.fillStyle = pele; ctx.beginPath(); ctx.ellipse(cx, cy + Hs * 0.034, Hs * 0.014, Hs * 0.005, 0, 0, 6.283); ctx.fill();
-    }
-    // óculos 3M Solus 1000: duas lentes incolores curvas numa ponte só, vedação preta em volta e haste preta e azul
-    const yO = cy + Hs * 0.02;
-    for (const lado of [-1, 1]) {
-      ctx.fillStyle = cor(mq([40, 34, 32])); // olho e sobrancelha
-      ctx.beginPath(); ctx.ellipse(cx + lado * Hs * 0.019, yO + Hs * 0.001, Hs * 0.006, Hs * 0.0045, 0, 0, 6.283); ctx.fill();
-      ctx.fillStyle = cor(mq([30, 98, 196])); // ponta azul da haste, abraçando o lado do rosto
-      ctx.beginPath(); ctx.moveTo(cx + lado * Hs * 0.038, yO - Hs * 0.013); ctx.lineTo(cx + lado * Hs * 0.05, yO - Hs * 0.009); ctx.lineTo(cx + lado * Hs * 0.05, yO - Hs * 0.001); ctx.lineTo(cx + lado * Hs * 0.039, yO + Hs * 0.004); ctx.fill();
-      const lente = new Path2D();
-      lente.moveTo(cx + lado * Hs * 0.004, yO - Hs * 0.01);
-      lente.quadraticCurveTo(cx + lado * Hs * 0.022, yO - Hs * 0.017, cx + lado * Hs * 0.041, yO - Hs * 0.012);
-      lente.quadraticCurveTo(cx + lado * Hs * 0.047, yO + Hs * 0.001, cx + lado * Hs * 0.036, yO + Hs * 0.008);
-      lente.quadraticCurveTo(cx + lado * Hs * 0.017, yO + Hs * 0.014, cx + lado * Hs * 0.005, yO + Hs * 0.001);
-      lente.closePath();
-      ctx.fillStyle = 'rgba(206,232,244,.42)'; ctx.fill(lente);
-      ctx.strokeStyle = cor(mq([24, 26, 32])); ctx.lineWidth = Math.max(0.8, Hs * 0.004); ctx.lineJoin = 'round'; ctx.stroke(lente);
-      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = Math.max(0.5, Hs * 0.003); // reflexo na lente
-      ctx.beginPath(); ctx.moveTo(cx + lado * Hs * 0.024 - Hs * 0.006, yO + Hs * 0.005); ctx.lineTo(cx + lado * Hs * 0.024 + Hs * 0.003, yO - Hs * 0.008); ctx.stroke();
-    }
-    ctx.strokeStyle = cor(mq([24, 26, 32])); ctx.lineWidth = Math.max(0.9, Hs * 0.006);
-    ctx.beginPath(); ctx.moveTo(cx - Hs * 0.006, yO - Hs * 0.01); ctx.quadraticCurveTo(cx, yO - Hs * 0.013, cx + Hs * 0.006, yO - Hs * 0.01); ctx.stroke(); // ponte
-    ctx.fillStyle = peleSombra;
-    ctx.fillRect(cx - Hs * 0.012, cy + Hs * 0.044, Hs * 0.024, Math.max(1, Hs * 0.004));
-  }
-  const casco = ctx.createLinearGradient(cx - Hs * 0.07, cy - Hs * 0.1, cx + Hs * 0.07, cy - Hs * 0.01);
-  casco.addColorStop(0, cor(mq(capL))); casco.addColorStop(0.55, cor(mq(p.capacete))); casco.addColorStop(1, cor(mq(capS)));
-  ctx.fillStyle = cor(mq(capS)); // aba que contorna o casco
-  ctx.beginPath(); ctx.ellipse(cx, cy - Hs * 0.012, Hs * 0.084, Hs * 0.019, 0, 0, 6.283); ctx.fill();
-  ctx.fillStyle = casco;
-  ctx.beginPath(); ctx.ellipse(cx, cy - Hs * 0.016, Hs * 0.073, Hs * 0.07, 0, Math.PI, 0); ctx.fill();
-  ctx.strokeStyle = cor(mq(capL)); ctx.lineWidth = Math.max(1, Hs * 0.01); // nervura do casco
-  ctx.beginPath(); ctx.moveTo(cx, cy - Hs * 0.082); ctx.quadraticCurveTo(cx + Hs * 0.004, cy - Hs * 0.05, cx, cy - Hs * 0.02); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,.25)';
-  ctx.beginPath(); ctx.ellipse(cx - Hs * 0.03, cy - Hs * 0.055, Hs * 0.018, Hs * 0.01, -0.5, 0, 6.283); ctx.fill();
-  if (p.quente) {
-    // viseira presa no capacete: de frente, a tela transparente na frente do rosto; de costas, só as bordas dos lados
-    ctx.fillStyle = 'rgba(200,225,235,.35)'; ctx.strokeStyle = 'rgba(40,44,50,.8)'; ctx.lineWidth = Math.max(1, Hs * 0.005);
-    if (p.frente) {
-      ctx.beginPath(); ctx.roundRect(cx - Hs * 0.058, cy - Hs * 0.022, Hs * 0.116, Hs * 0.085, Hs * 0.02); ctx.fill(); ctx.stroke();
-    } else {
-      for (const lado of [-1, 1]) { ctx.beginPath(); ctx.roundRect(cx + lado * Hs * 0.068 - Hs * 0.006, cy - Hs * 0.02, Hs * 0.012, Hs * 0.075, Hs * 0.004); ctx.fill(); ctx.stroke(); }
-    }
-    ctx.fillStyle = 'rgb(40,42,46)';
-    ctx.fillRect(cx - Hs * 0.074, cy - Hs * 0.03, Hs * 0.148, Math.max(1, Hs * 0.012));
-  }
-
-  // braço esquerdo e, se não estiver no peito, o direito: por cima das costas
-  braco(-1, p.maoE, p.alcE);
-  if (p.dPeito <= 0.5) braco(1, p.maoD, p.alcD);
-}
-
 // ---------- início: o TLS saindo do estaleiro ----------
 
 /**
@@ -867,7 +494,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
   if (!cinema && raizHtml.hasAttribute('data-intro')) { raizHtml.removeAttribute('data-intro'); raizHtml.removeAttribute('data-cena'); }
   // A primeira emenda chega na Schlatter em CHEGA; o centelhamento passa por SOLDA, junto com a emenda do logo.
   const CHEGA = cinema ? 1.6 : 0.55, SOLDA = CHEGA + 0.7;
-  const CENA = { solda: SOLDA - 1.15, recua0: SOLDA + 1.1, recua1: SOLDA + 2.5, fim: SOLDA + 3.3 };
+  const CENA = { solda: SOLDA - 1.15, recua0: SOLDA + 1.1, recua1: SOLDA + 3.6, fim: SOLDA + 4 };
   let estagio = '';
   let pulo = 0;
   const encerrarIntro = () => { raizHtml.removeAttribute('data-intro'); raizHtml.removeAttribute('data-cena'); };
@@ -1078,8 +705,9 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     // ---------- câmera da abertura: começa perto da máquina e se afasta até o quadro normal ----------
     const kCam = cinema ? suave(CENA.recua0, CENA.recua1, t) : 1;
     if (kCam < 1) {
-      const Z = mix(W < 600 ? 1.75 : 1.9, 1, kCam);
-      const fx = xm, fy = piso - 1.2 * M;
+      // perto da boca da máquina, por onde sai o jato, chegando bem devagar enquanto solda
+      const Z = mix((W < 600 ? 2.05 : 2.3) * (1 + 0.1 * suave(0, CENA.recua0, t)), 1, kCam);
+      const fx = xm - 0.55 * M, fy = piso - 1.2 * M;
       // no celular a página é mais alta que a tela: mira a parte do canvas que está visível
       const Hv = Math.max(H * 0.3, Math.min(H, window.innerHeight - cv.getBoundingClientRect().top));
       const axZ = Math.min(Math.max(W * 0.5, W - Z * (W - fx)), Z * fx);
@@ -1249,27 +877,20 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         const gal = nova(vao, hG, dprF);
         if (gal.x) {
           const c = gal.x, Y = (y: number) => y - yTileG, cx = 0.4 * M;
-          const parede = c.createLinearGradient(0, Y(yParede), 0, Y(yAbre));
-          parede.addColorStop(0, cor(tom([62, 54, 48], 0.5))); parede.addColorStop(1, cor(tom([84, 72, 62], 0.5)));
-          c.fillStyle = parede; c.fillRect(0, Y(yParede), vao, yAbre - yParede);
-          const onda = vao / Math.max(1, Math.round(vao / Math.max(4, 0.16 * M)));
-          c.fillStyle = cor(tom([40, 34, 30], 0.5), 0.55);
-          for (let x = 0; x < vao - 0.5; x += onda) c.fillRect(x, Y(yParede), Math.max(1, onda * 0.3), yAbre - yParede);
-          c.fillStyle = cor(tom([120, 106, 92], 0.5), 0.35);
-          for (let x = onda * 0.55; x < vao; x += onda) c.fillRect(x, Y(yParede), 1, yAbre - yParede);
-          c.fillStyle = cor(tom([30, 28, 26], 0.5), 0.8);
-          for (const y of [piso - 5.2 * M, piso - 6.9 * M]) c.fillRect(0, Y(y), vao, Math.max(1.5, 0.05 * M));
+          const telha = (q: RGB) => tom(q, 0.5);
+          pintarTelha(c, vao, Y(yParede), Y(yAbre), M, telha, [72, 63, 56], [94, 81, 70], 23);
+          for (const y of [piso - 6.9 * M, piso - 5.2 * M]) barraNaParede(c, vao, Y(y), Math.max(1.5, 0.07 * M), telha([52, 48, 46]));
           c.fillStyle = `rgba(255,255,255,${escuro ? 0.12 : 0.5})`;
           for (let x = 0; x < vao - 0.5; x += vao / 15) c.fillRect(x, Y(piso - 4.35 * M), 1.5, 1.5);
-          c.fillStyle = cor(tom([196, 40, 40], 0.45)); c.fillRect(0, Y(piso - 7.6 * M), vao, Math.max(2, 0.09 * M));
-          c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(0, Y(piso - 7.6 * M), vao, Math.max(1, 0.02 * M));
+          barraNaParede(c, vao, Y(piso - 7.6 * M), Math.max(2, 0.1 * M), tom([182, 38, 36], 0.4), true);
+          for (const x of [0.3, 0.8]) { c.fillStyle = cor(tom([128, 26, 26], 0.4)); c.fillRect(vao * x, Y(piso - 7.6 * M) - 0.015 * M, 0.1 * M, 0.13 * M); }
           const furo = vao / Math.max(1, Math.round(vao / (0.12 * M)));
           for (const y of [yAbre - 0.32 * M, piso - 6.0 * M]) {
-            c.fillStyle = cor(tom([168, 172, 176], 0.5)); c.fillRect(0, Y(y), vao, Math.max(3, 0.13 * M));
+            barraNaParede(c, vao, Y(y), Math.max(3, 0.13 * M), tom([150, 154, 158], 0.5));
             c.fillStyle = cor(tom([90, 94, 98], 0.5));
             for (let x = 0; x < vao - 0.5; x += furo) c.fillRect(x, Y(y) + 0.04 * M, Math.max(1, 0.04 * M), Math.max(1, 0.04 * M));
           }
-          c.fillStyle = cor(tom([52, 52, 54], 0.5)); c.fillRect(0, Y(yAbre) - 0.12 * M, vao, 0.14 * M);
+          barraNaParede(c, vao, Y(yAbre) - 0.12 * M, 0.14 * M, tom([58, 58, 62], 0.5));
           c.fillStyle = cor(tom([46, 48, 52], 0.5)); c.fillRect(0, 0, vao, Y(yParede));
           c.fillStyle = cor(tom([70, 72, 76], 0.5), 0.6);
           for (let y = Y(yParede) - 1.6 * M; y > 0; y -= 0.22 * M) c.fillRect(0, y, vao, 1);
@@ -1280,13 +901,13 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
           for (let k = 0; k < 10; k++) { const x = (k * vao) / 10; c.moveTo(x, k % 2 === 0 ? yt0 : yt1); c.lineTo(x + vao / 10, k % 2 === 0 ? yt1 : yt0); }
           c.stroke();
           const corC = cor(tom([128, 132, 138], 0.5));
-          c.fillStyle = corC;
-          c.fillRect(cx - 0.2 * M, yt1, 0.07 * M, hG - yt1);
-          c.fillRect(cx + 0.13 * M, yt1, 0.07 * M, hG - yt1);
+          // a treliça da coluna joga sombra na telha
+          c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(cx - 0.12 * M, yt1, 0.42 * M, hG - yt1);
           c.strokeStyle = corC; c.lineWidth = Math.max(1, 0.025 * M);
           c.beginPath();
           for (let y = hG; y > yt1; y -= 0.45 * M) { c.moveTo(cx - 0.17 * M, y); c.lineTo(cx + 0.17 * M, y - 0.22 * M); c.lineTo(cx - 0.17 * M, y - 0.45 * M); }
           c.stroke();
+          for (const x of [cx - 0.2 * M, cx + 0.13 * M]) posteRedondo(c, x, yt1, 0.075 * M, hG - yt1, tom([122, 126, 132], 0.5));
           c.fillStyle = cor(tom([90, 94, 100], 0.5)); c.fillRect(cx - 0.32 * M, hG - 0.06 * M, 0.64 * M, 0.06 * M);
           c.fillStyle = cor(tom([60, 62, 66], 0.5)); c.fillRect(cx + vao / 2 - 0.25 * M, yt1 + 0.24 * M, 0.5 * M, 0.08 * M);
         }
@@ -1399,6 +1020,10 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         fundoCache = { chave, longe: longe.c, meio: meio.c, galpao: gal.c, trem: trem.c, P };
       }
       const fc = fundoCache;
+      // Na tela inicial parada a parede do galpão é fechada de ponta a ponta: o que está lá fora não aparece e nem é
+      // desenhado (céu, mata, barranco, vagões). Só volta quando o passeio chega na parte aberta.
+      const tudoFechado = vx0 >= xm - 3 * vao + 0.4 * M && vx1 <= xm + vao + 0.4 * M;
+      if (!tudoFechado) {
       // céu
       const ceu = ctx.createLinearGradient(0, piso - 12 * M, 0, piso);
       ceu.addColorStop(0, cor(tomF([84, 146, 214], 0.72)));
@@ -1740,6 +1365,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
           }
         }
       }
+      }
       // o galpão: o vão carimbado ao longo da linha, o telhado acima dele, e por coluna a luz, o extintor ou o ventilador
       const gx0 = Math.max(vx0, fimG), gx1 = vx1;
       if (gx0 < gx1) {
@@ -1750,19 +1376,10 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         {
           const fL = Math.max(gx0, xm - 3 * vao + 0.4 * M), fR = Math.min(gx1, xm + vao + 0.4 * M);
           if (fL < fR) {
-            const yM = piso - 0.6 * M; // mureta
-            const gW = ctx.createLinearGradient(0, yAbre, 0, yM);
-            gW.addColorStop(0, cor(tom([78, 68, 60], 0.5))); gW.addColorStop(1, cor(tom([92, 82, 72], 0.5)));
-            ctx.fillStyle = gW; ctx.fillRect(fL, yAbre - 1, fR - fL, yM - yAbre + 1);
-            const onda = Math.max(4, 0.16 * M);
-            ctx.fillStyle = cor(tom([46, 40, 36], 0.5), 0.55);
-            for (let x = Math.floor(fL / onda) * onda; x < fR; x += onda) ctx.fillRect(Math.max(x, fL), yAbre, Math.max(1, onda * 0.3), yM - yAbre);
-            ctx.fillStyle = cor(tom([130, 116, 100], 0.5), 0.3);
-            for (let x = Math.floor(fL / onda) * onda + onda * 0.55; x < fR; x += onda) ctx.fillRect(x, yAbre, 1, yM - yAbre);
-            ctx.fillStyle = cor(tom([30, 28, 26], 0.5), 0.8);
-            for (const y of [piso - 1.6 * M, piso - 2.8 * M]) ctx.fillRect(fL, y, fR - fL, Math.max(1.5, 0.05 * M));
-            ctx.fillStyle = cor(tom([150, 150, 146], 0.5)); ctx.fillRect(fL, yM, fR - fL, piso - yM);
-            ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(fL, yM, fR - fL, Math.max(1, 0.04 * M));
+            const hP = piso - yAbre + 1;
+            ctx.save(); ctx.beginPath(); ctx.rect(fL, yAbre - 1, fR - fL, hP); ctx.clip();
+            for (let k = Math.floor((fL - xm) / vao); xm + k * vao < fR; k++) carimbar(ctx, 'parede', chave, xm + k * vao, yAbre - 1, vao, hP, dprF, (c) => pintarParedeDeBaixo(c, vao, hP, M, (q) => tom(q, 0.5)));
+            ctx.restore();
           }
         }
         ctx.save();
@@ -1778,21 +1395,21 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
           const solC = misturar([255, 244, 214], [255, 190, 120], Math.abs(deita) ** 2);
           const fS = dia * (escuro ? 0.13 : 0.26), fL = (1 - dia) * liga * (escuro ? 0.15 : 0.12);
           ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          const poeira = parado || raizHtml.hasAttribute('data-leve') ? 0 : 26;
           if (fS > 0.01) {
-            const g = ctx.createLinearGradient(0, alto, 0, fim); g.addColorStop(0, cor(solC, fS)); g.addColorStop(0.7, cor(solC, fS * 0.45)); g.addColorStop(1, cor(solC, 0));
-            ctx.fillStyle = g; ctx.beginPath();
-            const desce = -deita * (fim - alto) * 0.55;
+            const desce = -deita * (fim - alto) * 0.55, pe = vao * 0.2;
             for (let c = c0 - 1; c <= c1 + 1; c++) if (hash(c + 40) < 0.62) {
-              const x = xm + c * vao + vao * 0.2, l = vao * 0.17;
-              ctx.moveTo(x, alto); ctx.lineTo(x + l, alto); ctx.lineTo(x + l * 1.5 + desce, fim); ctx.lineTo(x - l * 0.3 + desce, fim); ctx.closePath();
+              const x = xm + c * vao + vao * 0.285;
+              if (Math.max(x, x + desce) + pe < vx0 || Math.min(x, x + desce) - pe > vx1) continue;
+              feixeDeLuz(ctx, x, alto, fim, desce, pe, 1.6, solC, fS * 1.25);
+              if (poeira) poeiraNoFeixe(ctx, x, alto, fim, desce, pe, 1.6, t, M, 0.75 * dia, c + 60, poeira);
             }
-            ctx.fill();
           }
-          if (fL > 0.01) {
-            const g = ctx.createLinearGradient(0, yLuz, 0, fim); g.addColorStop(0, `rgba(255,232,190,${fL})`); g.addColorStop(1, 'rgba(255,220,170,0)');
-            ctx.fillStyle = g; ctx.beginPath();
-            for (let c = c0; c <= c1; c++) { const lx = xm + c * vao + 0.4 * M + vao / 2; if (lx < fimG) continue; ctx.moveTo(lx - 0.24 * M, yLuz); ctx.lineTo(lx + 0.24 * M, yLuz); ctx.lineTo(lx + 1.7 * M, fim); ctx.lineTo(lx - 1.7 * M, fim); ctx.closePath(); }
-            ctx.fill();
+          if (fL > 0.01) for (let c = c0; c <= c1; c++) {
+            const lx = xm + c * vao + 0.4 * M + vao / 2;
+            if (lx < fimG || lx + 2 * M < vx0 || lx - 2 * M > vx1) continue;
+            feixeDeLuz(ctx, lx, yLuz, fim, 0, 2.1 * M, 6, [255, 230, 186], fL * 1.7);
+            if (poeira) poeiraNoFeixe(ctx, lx, yLuz, fim, 0, 2.1 * M, 6, t, M, 0.6 * liga, c + 60, poeira);
           }
           ctx.restore();
         }
@@ -1856,44 +1473,26 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       const gx0 = Math.max(vx0, xm - 80 * M), hc = H - piso;
       if (gx0 < vx1) {
         const tom = (c: RGB): RGB => (escuro ? misturar(c, pal.ceuTopo, 0.5) : c);
-        ctx.fillStyle = cor(tom([158, 78, 54]), 0.85); ctx.fillRect(gx0, piso, vx1 - gx0, hc * 0.42);
-        ctx.fillStyle = cor(tom([226, 182, 44]), 0.9); ctx.fillRect(gx0, piso + hc * 0.42, vx1 - gx0, Math.max(2, hc * 0.05));
-        ctx.fillStyle = cor(tom([84, 104, 120]), 0.85); ctx.fillRect(gx0, piso + hc * 0.47, vx1 - gx0, hc * 0.53);
-        // na Schlatter (como nas fotos): a área da máquina pintada de azul e o corredor da frente verde, com a faixa
-        // amarela e preta separando os dois
-        const sL = Math.max(gx0, xm - 9 * M), sR = Math.min(vx1, xm + 8 * M);
-        if (sL < sR) {
-          ctx.fillStyle = cor(tom([64, 92, 132]), 0.95); ctx.fillRect(sL, piso + hc * 0.47, sR - sL, hc * 0.22);
-          const yZ = piso + hc * 0.69, hZ = Math.max(2, hc * 0.035);
-          ctx.fillStyle = cor(tom([226, 182, 44])); ctx.fillRect(sL, yZ, sR - sL, hZ);
-          ctx.fillStyle = 'rgba(20,20,22,.9)';
-          const pz = Math.max(6, 0.22 * M);
-          for (let x = Math.floor(sL / pz) * pz; x < sR; x += pz) {
-            ctx.beginPath(); ctx.moveTo(Math.max(sL, x), yZ + hZ); ctx.lineTo(Math.max(sL, x + pz * 0.35), yZ); ctx.lineTo(Math.min(sR, x + pz * 0.6), yZ); ctx.lineTo(Math.min(sR, x + pz * 0.25), yZ + hZ); ctx.closePath(); ctx.fill();
-          }
-          ctx.fillStyle = cor(tom([62, 148, 110]), 0.95); ctx.fillRect(sL, yZ + hZ, sR - sL, piso + hc - yZ - hZ);
-          ctx.fillStyle = cor(tom([226, 182, 44]), 0.9); ctx.fillRect(sL, piso + hc * 0.86, sR - sL, Math.max(2, hc * 0.025));
+        const dprP = Math.min(2.5, cv.width / Math.max(1, W)), chP = `${M.toFixed(1)}|${hc.toFixed(1)}|${dprP}|${escuro}|${pal.ceuTopo.join(',')}`, wP = 10 * M;
+        ctx.save(); ctx.beginPath(); ctx.rect(gx0, piso, vx1 - gx0, hc); ctx.clip();
+        for (let k = Math.floor((gx0 - xm) / wP); xm + k * wP < vx1; k++) carimbar(ctx, 'comum', chP, xm + k * wP, piso, wP, hc, dprP, (c) => pintarPisoComum(c, wP, hc, M, tom));
+        ctx.restore();
+        // em volta da Schlatter (como nas fotos): a área azul, o corredor verde, a faixa zebrada e a chapa xadrez vermelha
+        const sL = xm - 9 * M, sW = 17 * M;
+        if (sL < vx1 && sL + sW > vx0) {
+          carimbar(ctx, 'piso', chP, sL, piso, sW, hc, dprP, (c) => pintarPisoDaSchlatter(c, {
+            w: sW, h: hc, M, tom, tomMaq: (q) => (escuro ? misturar(q, pal.ceuTopo, 0.35) : q), chapa0: 6.8 * M, chapa1: 12 * M, verde0: 3.6 * M, verde1: 6.6 * M,
+          }));
         }
       }
     }
+    // o fundo fica um tom atrás, e a máquina joga a sombra dela na parede: é o que separa a frente do fundo
     {
-      const escMaq = (c: RGB): RGB => (escuro ? misturar(c, pal.ceuTopo, 0.35) : c);
-      const cL = Math.max(vx0, xm - 2.2 * M), cR = Math.min(vx1, xm + 3.0 * M), hc = H - piso;
-      ctx.fillStyle = cor(escMaq([150, 48, 40]));
-      ctx.fillRect(cL, piso, cR - cL, hc);
-      ctx.strokeStyle = 'rgba(0,0,0,.25)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      const passo = Math.max(5, 0.09 * M);
-      for (let y = piso + passo / 2, i = 0; y < H; y += passo, i++) {
-        for (let x = cL + (i % 2) * passo / 2; x < cR; x += passo) { ctx.moveTo(x - passo * 0.18, y + passo * 0.1); ctx.lineTo(x + passo * 0.18, y - passo * 0.1); }
-      }
-      ctx.stroke();
-      ctx.fillStyle = cor(escMaq([235, 190, 40]));
-      ctx.fillRect(cL, piso, cR - cL, Math.max(2, 0.04 * M));
-      ctx.fillRect(cR - Math.max(2, 0.04 * M), piso, Math.max(2, 0.04 * M), hc);
-      ctx.fillStyle = cor(escMaq([40, 120, 80]), 0.85);
-      ctx.fillRect(Math.max(0, cL - 3.2 * M), piso + hc * 0.35, Math.min(cL, 3.0 * M), hc * 0.65);
+      const g = ctx.createLinearGradient(0, piso - 6 * M, 0, piso); g.addColorStop(0, 'rgba(14,16,24,0)'); g.addColorStop(1, 'rgba(14,16,24,.26)');
+      ctx.fillStyle = g; ctx.fillRect(Math.max(vx0, xm - 80 * M), piso - 6 * M, vx1 - Math.max(vx0, xm - 80 * M), 6 * M);
+      ctx.save(); ctx.translate(xm + 0.35 * M, piso - 1.35 * M); ctx.scale(2.7 * M, 2.1 * M);
+      const gs = ctx.createRadialGradient(0, 0, 0.35, 0, 0, 1); gs.addColorStop(0, 'rgba(6,6,10,.62)'); gs.addColorStop(0.55, 'rgba(6,6,10,.4)'); gs.addColorStop(1, 'rgba(6,6,10,0)');
+      ctx.fillStyle = gs; ctx.beginPath(); ctx.rect(-1, -1, 2, 1.64); ctx.fill(); ctx.restore();
     }
 
     // o clarão da solda pisca na parede, no teto e no chão do galpão; a roupa de quem está perto também acende
@@ -1945,12 +1544,8 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       const xr = x0 + w01 / 2;
       // bloco amarelo, embaixo do trilho
       {
-        const gb = ctx.createLinearGradient(x0, 0, x0 + w01, 0);
-        gb.addColorStop(0, amarelo(AM_L)); gb.addColorStop(1, amarelo(AM_S));
-        ctx.fillStyle = gb;
-        ctx.fillRect(x0, topo + R, w01, piso - topo - R);
-        ctx.fillStyle = amarelo(AM_S);
-        ctx.fillRect(x0 - 0.05 * M, piso - 0.12 * M, w01 + 0.1 * M, 0.12 * M);
+        const hB = piso - topo - R, dprB = cv.width / Math.max(1, W);
+        carimbar(ctx, 'bloco', `${M.toFixed(1)}|${dprB}|${escuro}`, x0 - 0.05 * M, topo + R, w01 + 0.1 * M, hB, dprB, (c) => pintarBlocoDoRolo(c, M, w01 + 0.1 * M, hB, (q) => (escuro ? misturar(q, pal.ceuTopo, 0.3) : q)));
         ctx.fillStyle = 'rgba(20,20,20,.85)';
         ctx.font = `700 ${0.26 * M}px ${fonte('--font-barlow-cond', '"Barlow Condensed", "Arial Narrow", sans-serif')}`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2372,7 +1967,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     for (let x = xc + Math.floor((vx0 - xc) / esp - 1) * esp; x < vx1 + esp; x += esp) {
       if (ocupado(x)) continue;
       const num = Math.round((X(50) - x) / esp) + 1; // o 1 fica no começo da preparação
-      const amPe = amarelo(AM), amPeS = amarelo(AM_S), amPeL = amarelo(AM_L);
+      const amPeS = amarelo(AM_S);
       const pe = (px: number, py: number, claro: string, escuroC: string) => {
         // suporte reto de chapa dobrada, com o mancal em cima
         const g = ctx.createLinearGradient(px - rr * 0.6, 0, px + rr * 0.6, 0);
@@ -2402,21 +1997,9 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       }
       // pedestal da frente (como nas fotos): trapézio amarelo com a grade de ventilação em cima e o número grande
       {
-        const yP = yRol + rr * 0.35, topoW = 0.36 * M, baseW = 0.62 * M;
-        const gp = ctx.createLinearGradient(x - baseW / 2, 0, x + baseW / 2, 0);
-        gp.addColorStop(0, amPeL); gp.addColorStop(1, amPeS);
-        ctx.fillStyle = gp;
-        ctx.beginPath();
-        ctx.moveTo(x - topoW / 2, yP); ctx.lineTo(x + topoW / 2, yP); ctx.lineTo(x + baseW / 2, piso); ctx.lineTo(x - baseW / 2, piso); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = amPe; ctx.fillRect(x - topoW / 2 - 0.02 * M, yP - 0.03 * M, topoW + 0.04 * M, 0.05 * M);
-        // grade de ventilação
-        const gx0 = x - 0.12 * M, gy0 = yP + 0.07 * M, gw = 0.24 * M, gh = 0.15 * M;
-        ctx.fillStyle = 'rgba(20,20,22,.6)'; ctx.fillRect(gx0, gy0, gw, gh);
-        ctx.strokeStyle = 'rgba(200,200,200,.55)'; ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let gx = gx0; gx <= gx0 + gw + 0.1; gx += Math.max(2.5, 0.035 * M)) { ctx.moveTo(gx, gy0); ctx.lineTo(gx, gy0 + gh); }
-        for (let gy = gy0; gy <= gy0 + gh + 0.1; gy += Math.max(2.5, 0.035 * M)) { ctx.moveTo(gx0, gy); ctx.lineTo(gx0 + gw, gy); }
-        ctx.stroke();
+        const yP = yRol + rr * 0.35, baseW = 0.62 * M;
+        const wS = baseW + 0.1 * M, yS = yP - 0.05 * M, dprB = cv.width / Math.max(1, W), gy0 = yP + 0.07 * M, gh = 0.15 * M;
+        carimbar(ctx, 'pedestal', `${M.toFixed(1)}|${(piso - yS).toFixed(1)}|${dprB}|${escuro}`, x - wS / 2, yS, wS, piso - yS, dprB, (c) => pintarPedestal(c, M, wS, piso - yS, (q) => (escuro ? misturar(q, pal.ceuTopo, 0.3) : q)));
         // eixo do rolo saindo do mancal
         ctx.fillStyle = cor(misturar(pal.acoLado, [0, 0, 0], 0.5));
         ctx.beginPath(); ctx.arc(x, yRol, rr * 0.22, 0, 6.283); ctx.fill();
@@ -2429,8 +2012,6 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
           ctx.fillText(String(num).padStart(2, '0'), x, (gy0 + gh + piso) / 2);
           ctx.textAlign = 'left';
         }
-        ctx.fillStyle = 'rgba(0,0,0,.4)';
-        for (const bx of [x - baseW / 2 + 0.05 * M, x + baseW / 2 - 0.05 * M]) { ctx.beginPath(); ctx.arc(bx, piso - 0.022 * M, Math.max(1, 0.012 * M), 0, 6.283); ctx.fill(); }
       }
     }
 
@@ -2593,10 +2174,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         const tw = 0.065 * M, alto = piso - 1.45 * M;
         ctx.fillStyle = amarelo(AM_S);
         ctx.beginPath(); ctx.moveTo(px, alto); ctx.lineTo(px + 0.18 * M, alto - 0.05 * M); ctx.lineTo(px + 0.18 * M, alto - 0.05 * M + tw); ctx.lineTo(px + tw, alto + tw); ctx.closePath(); ctx.fill();
-        const gp = ctx.createLinearGradient(px, 0, px + tw, 0);
-        gp.addColorStop(0, amarelo(AM_L)); gp.addColorStop(1, amarelo(AM_S));
-        ctx.fillStyle = gp;
-        ctx.fillRect(px, alto, tw, piso - alto);
+        posteRedondo(ctx, px, alto, tw, piso - alto, mq(AM));
         ctx.fillStyle = amarelo(AM);
         ctx.fillRect(px - 0.04 * M, piso - 0.03 * M, tw + 0.08 * M, 0.03 * M);
         // chapa preta inclinada (calha) presa no portal, como na foto
@@ -3452,12 +3030,9 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       {
         const g0 = mR + 0.22 * M, g1 = Math.min(W - 0.05 * M, mR + 1.6 * M);
         ctx.fillStyle = amarelo(AM_S);
-        ctx.fillRect(g0, piso - 1.1 * M, g1 - g0, 0.05 * M);
-        ctx.fillRect(g0, piso - 0.58 * M, g1 - g0, 0.045 * M);
+        for (const y of [piso - 1.1 * M, piso - 0.58 * M]) { const g = ctx.createLinearGradient(0, y, 0, y + 0.05 * M); g.addColorStop(0, amarelo(AM)); g.addColorStop(0.3, amarelo(AM_L)); g.addColorStop(1, amarelo([112, 82, 12])); ctx.fillStyle = g; ctx.fillRect(g0, y, g1 - g0, 0.05 * M); }
         for (const gx of [g0, (g0 + g1) / 2, g1 - 0.05 * M]) {
-          const gp = ctx.createLinearGradient(gx, 0, gx + 0.06 * M, 0);
-          gp.addColorStop(0, amarelo(AM_L)); gp.addColorStop(1, amarelo(AM_S));
-          ctx.fillStyle = gp; ctx.fillRect(gx, piso - 1.12 * M, 0.06 * M, 1.12 * M);
+          posteRedondo(ctx, gx, piso - 1.12 * M, 0.06 * M, 1.12 * M, mq(AM));
         }
       }
       // caçamba quadrada amarela cheia de borra; o monte cresce um pouco a cada despejo
@@ -3472,46 +3047,15 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         ctx.lineTo(cacX0 + cacW - 0.06 * M, cacTopo + 0.02 * M); ctx.closePath(); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,.08)';
         for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(cacX0 + (0.2 + i * 0.12) * cacW, cacTopo - monte * 0.5 * Math.sin((0.2 + i * 0.12) * Math.PI), 0.025 * M, 0, 6.283); ctx.fill(); }
-        // caixa de borra basculante (como na foto): traseira reta, frente inclinada com o fundo arredondado, reforços
-        // laterais, borda grossa em cima, base de chapa com os encaixes da empilhadeira e os olhais de içamento
-        const yBase = piso - 0.16 * M; // em cima da base
-        const tras = cacX0 + 0.06 * M, frente = cacX0 + cacW, fundoF = cacX0 + cacW * 0.62;
-        const gc = ctx.createLinearGradient(cacX0, cacTopo, cacX0 + cacW, piso);
-        gc.addColorStop(0, amarelo(AM_L)); gc.addColorStop(0.55, amarelo(AM)); gc.addColorStop(1, amarelo(AM_S));
-        ctx.fillStyle = gc;
-        ctx.beginPath();
-        ctx.moveTo(tras, cacTopo);
-        ctx.lineTo(frente, cacTopo);
-        ctx.lineTo(fundoF + 0.12 * M, yBase - 0.2 * M);
-        ctx.quadraticCurveTo(fundoF, yBase, fundoF - 0.2 * M, yBase);
-        ctx.lineTo(tras, yBase);
-        ctx.closePath(); ctx.fill();
-        // sombra na frente inclinada e o brilho da traseira
-        ctx.fillStyle = 'rgba(0,0,0,.14)';
-        ctx.beginPath(); ctx.moveTo(frente - 0.12 * M, cacTopo + 0.05 * M); ctx.lineTo(frente, cacTopo); ctx.lineTo(fundoF + 0.12 * M, yBase - 0.2 * M); ctx.lineTo(fundoF + 0.02 * M, yBase - 0.22 * M); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(tras, cacTopo + 0.04 * M, Math.max(1, 0.03 * M), yBase - cacTopo - 0.04 * M);
-        // borda reforçada em cima, com a aba que se apoia na frente
-        ctx.fillStyle = amarelo(AM_S);
-        ctx.fillRect(tras - 0.03 * M, cacTopo - 0.04 * M, frente - tras + 0.06 * M, 0.07 * M);
-        // reforços laterais (perfis dobrados)
-        for (const f of [0.28, 0.55]) {
-          const x = tras + f * (frente - tras);
-          ctx.fillRect(x - 0.025 * M, cacTopo + 0.03 * M, 0.05 * M, yBase - cacTopo - 0.06 * M - (f > 0.5 ? 0.02 * M : 0));
-          ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(x - 0.025 * M, cacTopo + 0.03 * M, Math.max(1, 0.012 * M), yBase - cacTopo - 0.08 * M);
-          ctx.fillStyle = amarelo(AM_S);
-        }
-        // olhais de içamento nos dois lados, perto da borda
-        ctx.strokeStyle = amarelo(AM_S); ctx.lineWidth = Math.max(1.5, 0.03 * M);
-        for (const x of [tras + 0.12 * M, frente - 0.2 * M]) { ctx.beginPath(); ctx.arc(x, cacTopo + 0.12 * M, 0.045 * M, 0, 6.283); ctx.stroke(); }
-        // trava da báscula na frente (alavanca preta)
-        ctx.strokeStyle = 'rgb(36,36,40)'; ctx.lineWidth = Math.max(1.5, 0.03 * M);
-        ctx.beginPath(); ctx.moveTo(fundoF + 0.05 * M, yBase - 0.1 * M); ctx.lineTo(fundoF + 0.25 * M, yBase - 0.32 * M); ctx.stroke();
-        // base de chapa com os dois encaixes da empilhadeira
-        ctx.fillStyle = amarelo(AM_S); ctx.fillRect(cacX0, yBase, cacW * 0.82, piso - yBase);
-        ctx.fillStyle = 'rgb(34,34,38)';
-        for (const f of [0.14, 0.52]) ctx.fillRect(cacX0 + f * cacW, yBase + 0.035 * M, 0.2 * cacW, piso - yBase - 0.07 * M);
-        ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(cacX0, piso - 0.02 * M, cacW * 0.82, 0.02 * M);
+        // caixa de borra basculante (como na foto)
+        const folga = 0.06 * M, wC = cacW + folga * 2, hC = piso - cacTopo + folga, dprB = cv.width / Math.max(1, W);
+        carimbar(ctx, 'cacamba', `${M.toFixed(1)}|${dprB}|${escuro}`, cacX0 - folga, cacTopo - folga, wC, hC, dprB, (c) => pintarCacamba(c, M, wC, hC, mq));
+        // o clarão pega na lateral dela
+        if (forcaCentelha > 0.03) { const g = ctx.createRadialGradient(mR, topo, 0, mR, topo, 1.5 * M); g.addColorStop(0, `rgba(255,190,110,${0.5 * forcaCentelha})`); g.addColorStop(1, 'rgba(255,150,70,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(cacX0 + 0.06 * M, cacTopo, cacW * 0.62, piso - cacTopo); ctx.restore(); }
       }
+
+      // reflexo da máquina e do clarão na tinta do piso
+      refletirNoPiso(ctx, cv, Math.max(vx0, xm - 9 * M), Math.min(vx1, xm + 8 * M), piso, 1.15 * M, H - piso, 0.2 + 0.18 * forcaCentelha);
 
       // posição do soldador: no ciclo normal, entre o painel e a portinhola; na limpeza, os passos da pá
       let sxS = mix(posCtrl, posJan, naJanela) + curso * 0.25 * comVara;

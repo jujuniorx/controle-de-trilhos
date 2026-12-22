@@ -27,7 +27,7 @@ export const TELAS = [[0.04, 1.09, 1.12, 0.8], [2.46, 1.09, 1.1, 0.8]] as const;
 
 /** Mancha suave de tinta velha: ruído em quatro tamanhos, somado uma vez só. */
 let manchas: HTMLCanvasElement | null = null;
-function telaDeManchas(): HTMLCanvasElement {
+export function telaDeManchas(): HTMLCanvasElement {
   if (manchas) return manchas;
   manchas = document.createElement('canvas'); manchas.width = manchas.height = 256;
   const c = manchas.getContext('2d'), r = sorteio(77);
@@ -46,7 +46,7 @@ function telaDeManchas(): HTMLCanvasElement {
 }
 
 /** Pincéis da máquina: chapa com volume e uso, sombra de encosto, parafuso e cano. */
-function pinceis(c: CanvasRenderingContext2D, M: number, mq: (c: RGB) => RGB, semente: number) {
+export function pinceis(c: CanvasRenderingContext2D, M: number, mq: (c: RGB) => RGB, semente: number) {
   const r = sorteio(semente);
   const redondo = (g: CanvasGradient, base: RGB, k = 0) => {
     g.addColorStop(0, cor(misturar(base, PRETO, 0.42 + k))); g.addColorStop(0.24, cor(misturar(base, BRANCO, 0.42 - k)));

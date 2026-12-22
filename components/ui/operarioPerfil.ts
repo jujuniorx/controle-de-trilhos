@@ -4,6 +4,8 @@
  * parado no chão) e volta a ficar de costas ou de frente ao chegar.
  */
 import type { RGB } from './cenaSaudacao';
+import { TOM, calorNaRoupa, luzSolda, perna3, pincelDoCorpo, sombraNoChao } from './corpo';
+export { luzSolda };
 
 type Ponto = [number, number];
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -17,19 +19,16 @@ const JEITOS: Jeito[] = [
   { pele: [122, 82, 58], sombra: [90, 58, 40], cabelo: [22, 18, 16], barba: 0, altura: 1.03 },
   { pele: [206, 158, 124], sombra: [164, 118, 88], cabelo: [92, 62, 38], barba: 0.8, altura: 0.98 },
   { pele: [150, 102, 72], sombra: [112, 74, 50], cabelo: [28, 22, 20], barba: 0.9, altura: 0.96 },
-  { pele: [194, 144, 110], sombra: [150, 106, 78], cabelo: [120, 116, 112], barba: 0.35, altura: 1 },
+  { pele: [194, 144, 110], sombra: [150, 106, 78], cabelo: [82, 77, 74], barba: 0.35, altura: 1 },
 ];
 export const jeitoDe = (fase: number): Jeito => JEITOS[(Math.round(fase * 10) * 7) % JEITOS.length]!;
-
-/** Luz da solda na roupa de quem está perto: onde ela está e a força (0 a 1). A cena atualiza a cada quadro. */
-export const luzSolda = { x: 0, alcance: 1, forca: 0 };
 
 export type Passo = { sx: number; t: number; v: number; vira: number; olha: number; fase: number; amp: number; parou: number };
 const passos = new Map<string, Passo>();
 /** Um ciclo (dois passos) cobre 0,66 da altura da pessoa. */
 const PASSADA = 0.66;
 
-export function acompanharPasso(quem: string, sx: number, Hs: number, t: number): Passo {
+export function acompanharPasso(quem: string, sx: number, Hs: number, t: number, esquiva = 0): Passo {
   let a = passos.get(quem);
   const dt = a ? t - a.t : 0;
   if (!a || dt < 0 || dt > 0.5 || Math.abs(sx - a.sx) > Hs * 0.6) {
@@ -44,7 +43,7 @@ export function acompanharPasso(quem: string, sx: number, Hs: number, t: number)
   if (rapido < 0.1) a.parou = sx;
   const alvo = rapido > 0.14 && Math.abs(sx - a.parou) > Hs * 0.03 ? sentido : 0;
   a.vira += limita(alvo - a.vira, -dt * 6, dt * 6);
-  a.olha += ((rapido > 0.03 ? sentido : 0) - a.olha) * Math.min(1, dt * 16);
+  a.olha += ((rapido > 0.03 ? sentido : esquiva) - a.olha) * Math.min(1, dt * (rapido > 0.03 ? 16 : 7));
   a.amp += (Math.min(1, rapido / 0.55) - a.amp) * Math.min(1, dt * 12);
   a.fase = (a.fase + (Math.abs(dx) / (PASSADA * Hs)) * Math.PI * 2) % (Math.PI * 2);
   a.sx = sx; a.t = t;
@@ -66,27 +65,16 @@ function dobra(a: Ponto, b: Ponto, l1: number, l2: number, lado: number): Ponto 
 export function desenharPerfil(ctx: CanvasRenderingContext2D, p: PosePerfil, dir: number, giro: number, a: Passo, J: Jeito) {
   const { sx, piso, Hs, mq } = p;
   const s = (c: RGB, k = 1) => cor(mq(c), k);
-  const azul = s([36, 46, 102]), azulLuz = s([56, 70, 138]), azulSombra = s([23, 30, 70]), calca = s([42, 48, 84]), calcaSombra = s([28, 33, 62]);
-  const contorno = s([10, 13, 28]), lima = s([188, 238, 62]), prata = s([210, 216, 222]), preto = s([20, 20, 24]), pretoLuz = s([62, 62, 70]);
+  const contra = calorNaRoupa(sx) * 0.6, azulSombra = s(TOM.azulS), pretoLuz = s([62, 58, 56]);
   const pele = s(J.pele), peleSombra = s(J.sombra);
   const esc = dir * mix(0.62, 1, giro);
   const { amp, fase } = a;
 
+  sombraNoChao(ctx, sx, piso, Hs, contra);
+  const B = pincelDoCorpo(ctx, Hs, mq, contra, dir);
   ctx.save();
   ctx.translate(sx, piso); ctx.scale(esc, 1);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const membro = (pts: Ponto[], larg: number, c: string) => {
-    ctx.beginPath(); ctx.moveTo(pts[0]![0], pts[0]![1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i]![0], pts[i]![1]);
-    ctx.strokeStyle = contorno; ctx.lineWidth = larg + Math.max(1, Hs * 0.008); ctx.stroke();
-    ctx.strokeStyle = c; ctx.lineWidth = larg; ctx.stroke();
-  };
-  const faixa = (de: Ponto, ate: Ponto, f: number, larg: number) => {
-    const x = mix(de[0], ate[0], f), y = mix(de[1], ate[1], f), ang = Math.atan2(ate[1] - de[1], ate[0] - de[0]) + Math.PI / 2;
-    const dx = Math.cos(ang) * larg * 0.5, dy = Math.sin(ang) * larg * 0.5;
-    ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy);
-    ctx.strokeStyle = lima; ctx.lineWidth = Hs * 0.032; ctx.stroke(); ctx.strokeStyle = prata; ctx.lineWidth = Math.max(1, Hs * 0.0135); ctx.stroke(); ctx.lineCap = 'round';
-  };
-
   // ---------- pernas ----------
   // o corpo fica mais baixo quando os dois pés estão no chão e sobe quando passa por cima da perna de apoio
   const quadril: Ponto = [0, -Hs * (0.5 - amp * 0.03 * (0.5 + 0.5 * Math.cos(fase * 2)))];
@@ -107,11 +95,11 @@ export function desenharPerfil(ctx: CanvasRenderingContext2D, p: PosePerfil, dir
   const perna = (ang: number, desvio: number, perto: boolean) => {
     const f = pe(ang), t: Ponto = [f.torn[0] + desvio, f.torn[1]], q: Ponto = [quadril[0] + desvio * 0.5, quadril[1]];
     const L = Hs * 0.228, j1 = dobra(q, t, L, L, 1), j2 = dobra(q, t, L, L, -1), joelho = j1[0] > j2[0] ? j1 : j2;
-    membro([q, joelho, [mix(joelho[0], t[0], 0.84), mix(joelho[1], t[1], 0.84)]], Hs * 0.088, perto ? calca : calcaSombra);
-    faixa(joelho, t, 0.08, Hs * 0.09);
+    perna3(B, q, joelho, t, !perto, Hs);
     // botina
     ctx.save(); ctx.translate(t[0], t[1]); ctx.rotate(-f.bico);
-    ctx.fillStyle = preto; ctx.beginPath();
+    const gB = ctx.createLinearGradient(0, -Hs * 0.04, Hs * 0.02, Hs * 0.04); gB.addColorStop(0, s([84, 82, 86])); gB.addColorStop(0.45, s([42, 42, 46])); gB.addColorStop(1, s([16, 16, 20]));
+    ctx.fillStyle = gB; ctx.beginPath();
     ctx.moveTo(-Hs * 0.038, -Hs * 0.04); ctx.lineTo(Hs * 0.034, -Hs * 0.04); ctx.quadraticCurveTo(Hs * 0.046, -Hs * 0.004, Hs * 0.078, Hs * 0.008); ctx.quadraticCurveTo(Hs * 0.1, Hs * 0.018, Hs * 0.098, Hs * 0.04);
     ctx.lineTo(-Hs * 0.044, Hs * 0.04); ctx.closePath(); ctx.fill();
     ctx.fillStyle = pretoLuz; ctx.fillRect(-Hs * 0.046, Hs * 0.036, Hs * 0.146, Hs * 0.014); ctx.restore();
@@ -132,13 +120,12 @@ export function desenharPerfil(ctx: CanvasRenderingContext2D, p: PosePerfil, dir
       const d = Math.hypot(m[0] - cot[0], m[1] - cot[1]) || 1;
       mao = d > L2 ? [cot[0] + ((m[0] - cot[0]) / d) * L2, cot[1] + ((m[1] - cot[1]) / d) * L2] : m;
     }
-    membro([om, cot, mao], Hs * 0.05, perto ? pele : peleSombra);
-    membro([om, [mix(om[0], cot[0], 0.7), mix(om[1], cot[1], 0.7)]], Hs * 0.072, perto ? azul : azulSombra);
-    faixa(om, cot, 0.62, Hs * 0.076);
-    const g = Math.atan2(mao[1] - cot[1], mao[0] - cot[0]);
-    ctx.save(); ctx.translate(mao[0], mao[1]); ctx.rotate(g); ctx.fillStyle = preto;
-    ctx.beginPath(); ctx.roundRect(-Hs * 0.034, -Hs * 0.024, Hs * 0.03, Hs * 0.048, Hs * 0.006); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(Hs * 0.012, 0, Hs * 0.029, Hs * 0.022, 0, 0, 6.283); ctx.fill(); ctx.restore();
+    const pl = perto ? J.pele : J.sombra, barraM: Ponto = [mix(om[0], cot[0], 0.82), mix(om[1], cot[1], 0.82)];
+    B.tubo([mix(om[0], cot[0], 0.6), mix(om[1], cot[1], 0.6)], cot, 0.05, 0.047, pl); B.tubo(cot, mao, 0.049, 0.034, pl);
+    B.tubo(om, barraM, 0.086, 0.08, perto ? TOM.azul : TOM.azulM, false);
+    B.dobraDePano([om[0] - Hs * 0.03, om[1] + Hs * 0.03], [om[0] + Hs * 0.02, om[1] + Hs * 0.055], 0.008);
+    B.faixaRefletiva(om, cot, 0.62, 0.081);
+    B.luva(mao, Math.atan2(mao[1] - cot[1], mao[0] - cot[0]));
   };
   // quem anda para a direita mostra o lado direito dele
   const pertoD = dir > 0, baL = Math.cos(fase);
@@ -154,15 +141,17 @@ export function desenharPerfil(ctx: CanvasRenderingContext2D, p: PosePerfil, dir
   corpo.quadraticCurveTo(Hs * 0.086, quadril[1] - Hs * 0.05, inclina + Hs * 0.082, ombroY + Hs * 0.1);
   corpo.quadraticCurveTo(inclina + Hs * 0.078, ombroY + Hs * 0.012, inclina + Hs * 0.036, ombroY - Hs * 0.012);
   corpo.closePath();
-  ctx.lineWidth = Math.max(1, Hs * 0.008); ctx.strokeStyle = contorno; ctx.stroke(corpo);
-  const g = ctx.createLinearGradient(-Hs * 0.09, 0, Hs * 0.09, 0); g.addColorStop(0, azulSombra); g.addColorStop(0.45, azul); g.addColorStop(1, azulLuz);
+  ctx.lineWidth = Math.max(0.7, Hs * 0.004); ctx.strokeStyle = 'rgba(4,6,16,.55)'; ctx.stroke(corpo);
+  const g = ctx.createLinearGradient(-Hs * 0.09, 0, Hs * 0.09, 0); B.volume(g, TOM.azul, dir > 0);
   ctx.fillStyle = g; ctx.fill(corpo);
   ctx.save(); ctx.clip(corpo);
+  const gV = ctx.createLinearGradient(0, ombroY, 0, barra); gV.addColorStop(0, 'rgba(190,206,255,.16)'); gV.addColorStop(0.4, 'rgba(120,140,220,0)'); gV.addColorStop(1, 'rgba(0,0,10,.36)'); ctx.fillStyle = gV; ctx.fillRect(-Hs * 0.12, ombroY - Hs * 0.03, Hs * 0.24, barra - ombroY + Hs * 0.05);
+  B.dobraDePano([-Hs * 0.07, yT(0.4)], [Hs * 0.03, yT(0.56)], 0.012); B.dobraDePano([Hs * 0.08, yT(0.62)], [-Hs * 0.02, yT(0.74)], 0.012); B.dobraDePano([-Hs * 0.075, yT(0.8)], [Hs * 0.02, yT(0.88)], 0.01);
   // a faixa das costas vai até a costura do lado; a da frente desce só do lado direito dele
-  ctx.fillStyle = lima; ctx.fillRect(-Hs * 0.12, yT(0.47), Hs * 0.112, Hs * 0.034); ctx.fillStyle = prata; ctx.fillRect(-Hs * 0.12, yT(0.47) + Hs * 0.01, Hs * 0.112, Math.max(1, Hs * 0.0143));
+  B.faixaDoTronco(-Hs * 0.12, yT(0.47), Hs * 0.112, Hs * 0.034);
   if (pertoD) {
     ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(inclina + Hs * 0.046, ombroY - Hs * 0.03); ctx.lineTo(Hs * 0.046, barra + Hs * 0.02);
-    ctx.strokeStyle = lima; ctx.lineWidth = Hs * 0.03; ctx.stroke(); ctx.strokeStyle = prata; ctx.lineWidth = Math.max(1, Hs * 0.012); ctx.stroke(); ctx.lineCap = 'round';
+    ctx.strokeStyle = B.lima; ctx.lineWidth = Hs * 0.03; ctx.stroke(); ctx.strokeStyle = B.prata; ctx.lineWidth = Math.max(1, Hs * 0.012); ctx.stroke(); ctx.lineCap = 'round';
   }
   if (p.quente) { ctx.fillStyle = s([150, 104, 62]); ctx.fillRect(Hs * 0.03, yT(0.18), Hs * 0.09, Hs); }
   clarearComSolda(ctx, sx, Hs, -Hs * 0.09, Hs * 0.09, ombroY - Hs * 0.03, barra + Hs * 0.03, dir);
@@ -172,7 +161,8 @@ export function desenharPerfil(ctx: CanvasRenderingContext2D, p: PosePerfil, dir
   const cx = inclina + Hs * 0.014, cy = ombroY - Hs * 0.1;
   ctx.fillStyle = peleSombra; ctx.beginPath(); ctx.roundRect(cx - Hs * 0.034, cy + Hs * 0.015, Hs * 0.056, Hs * 0.09, Hs * 0.012); ctx.fill();
   ctx.fillStyle = azulSombra; ctx.beginPath(); ctx.moveTo(inclina - Hs * 0.046, ombroY - Hs * 0.022); ctx.lineTo(inclina + Hs * 0.036, ombroY - Hs * 0.02); ctx.lineTo(inclina + Hs * 0.046, ombroY + Hs * 0.018); ctx.lineTo(inclina - Hs * 0.05, ombroY + Hs * 0.004); ctx.fill(); // gola
-  ctx.fillStyle = pele; ctx.beginPath(); ctx.moveTo(cx - Hs * 0.044, cy - Hs * 0.02); ctx.lineTo(cx + Hs * 0.044, cy - Hs * 0.02);
+  const gF = ctx.createLinearGradient(cx - Hs * 0.04, cy, cx + Hs * 0.06, cy + Hs * 0.02); gF.addColorStop(0, peleSombra); gF.addColorStop(0.55, pele); gF.addColorStop(1, s(J.pele.map((v) => mix(v, 255, 0.2)) as RGB));
+  ctx.fillStyle = gF; ctx.beginPath(); ctx.moveTo(cx - Hs * 0.044, cy - Hs * 0.02); ctx.lineTo(cx + Hs * 0.044, cy - Hs * 0.02);
   ctx.lineTo(cx + Hs * 0.047, cy + Hs * 0.012); ctx.lineTo(cx + Hs * 0.063, cy + Hs * 0.03); ctx.lineTo(cx + Hs * 0.05, cy + Hs * 0.036); // nariz
   ctx.quadraticCurveTo(cx + Hs * 0.053, cy + Hs * 0.052, cx + Hs * 0.044, cy + Hs * 0.066); ctx.quadraticCurveTo(cx + Hs * 0.02, cy + Hs * 0.076, cx - Hs * 0.012, cy + Hs * 0.056); ctx.lineTo(cx - Hs * 0.044, cy + Hs * 0.03); ctx.closePath(); ctx.fill();
   if (J.barba > 0) { ctx.fillStyle = s(J.cabelo, J.barba); ctx.beginPath(); ctx.moveTo(cx + Hs * 0.049, cy + Hs * 0.04); ctx.quadraticCurveTo(cx + Hs * 0.053, cy + Hs * 0.056, cx + Hs * 0.044, cy + Hs * 0.068); ctx.quadraticCurveTo(cx + Hs * 0.02, cy + Hs * 0.078, cx - Hs * 0.012, cy + Hs * 0.056); ctx.lineTo(cx - Hs * 0.004, cy + Hs * 0.032); ctx.quadraticCurveTo(cx + Hs * 0.024, cy + Hs * 0.052, cx + Hs * 0.049, cy + Hs * 0.04); ctx.fill(); }
@@ -181,16 +171,10 @@ export function desenharPerfil(ctx: CanvasRenderingContext2D, p: PosePerfil, dir
   ctx.strokeStyle = s([30, 98, 196]); ctx.lineWidth = Math.max(1, Hs * 0.008); ctx.beginPath(); ctx.moveTo(cx - Hs * 0.004, cy + Hs * 0.004); ctx.lineTo(cx + Hs * 0.03, cy + Hs * 0.004); ctx.stroke();
   ctx.fillStyle = 'rgba(206,232,244,.55)'; ctx.strokeStyle = s([24, 26, 32]); ctx.lineWidth = Math.max(0.8, Hs * 0.005);
   ctx.beginPath(); ctx.moveTo(cx + Hs * 0.026, cy - Hs * 0.004); ctx.lineTo(cx + Hs * 0.053, cy - Hs * 0.002); ctx.quadraticCurveTo(cx + Hs * 0.056, cy + Hs * 0.014, cx + Hs * 0.043, cy + Hs * 0.021); ctx.quadraticCurveTo(cx + Hs * 0.028, cy + Hs * 0.018, cx + Hs * 0.026, cy - Hs * 0.004); ctx.fill(); ctx.stroke();
-  // abafador
-  ctx.fillStyle = s([60, 62, 68]); ctx.fillRect(cx - Hs * 0.012, cy - Hs * 0.03, Hs * 0.01, Hs * 0.03);
-  ctx.fillStyle = s([160, 146, 104]); ctx.beginPath(); ctx.ellipse(cx - Hs * 0.008, cy + Hs * 0.014, Hs * 0.029, Hs * 0.036, 0, 0, 6.283); ctx.fill();
-  ctx.fillStyle = s([222, 208, 160]); ctx.beginPath(); ctx.ellipse(cx - Hs * 0.006, cy + Hs * 0.012, Hs * 0.023, Hs * 0.03, 0, 0, 6.283); ctx.fill();
-  // capacete com a aba para a frente
-  const claro = p.capacete.map((v) => mix(v, 255, 0.3)) as RGB, escuro = p.capacete.map((v) => v * 0.68) as RGB;
-  const gc = ctx.createLinearGradient(cx - Hs * 0.07, cy - Hs * 0.09, cx + Hs * 0.08, cy); gc.addColorStop(0, s(claro)); gc.addColorStop(0.55, s(p.capacete)); gc.addColorStop(1, s(escuro));
-  ctx.fillStyle = s(escuro); ctx.beginPath(); ctx.moveTo(cx - Hs * 0.08, cy - Hs * 0.012); ctx.lineTo(cx + Hs * 0.07, cy - Hs * 0.024); ctx.quadraticCurveTo(cx + Hs * 0.104, cy - Hs * 0.014, cx + Hs * 0.106, cy - Hs * 0.004); ctx.lineTo(cx + Hs * 0.05, cy - Hs * 0.006); ctx.lineTo(cx - Hs * 0.08, cy + Hs * 0.002); ctx.fill();
-  ctx.fillStyle = gc; ctx.beginPath(); ctx.ellipse(cx - Hs * 0.002, cy - Hs * 0.012, Hs * 0.078, Hs * 0.074, 0, Math.PI, 0); ctx.fill();
-  ctx.strokeStyle = s(claro); ctx.lineWidth = Math.max(1, Hs * 0.008); ctx.beginPath(); ctx.arc(cx - Hs * 0.002, cy - Hs * 0.012, Hs * 0.07, -2.5, -0.7); ctx.stroke();
+  // sombra da aba na testa
+  const gT = ctx.createLinearGradient(0, cy - Hs * 0.02, 0, cy + Hs * 0.016); gT.addColorStop(0, 'rgba(20,8,4,.55)'); gT.addColorStop(1, 'rgba(20,8,4,0)'); ctx.fillStyle = gT; ctx.fillRect(cx - Hs * 0.04, cy - Hs * 0.02, Hs * 0.086, Hs * 0.036);
+  B.abafador(cx - Hs * 0.008, cy + Hs * 0.013, 1, cy - Hs * 0.03);
+  B.capacete(cx - Hs * 0.002, cy, p.capacete, 1);
 
   braco(-baL, pertoD ? p.maoD : p.maoE, pertoD ? p.alcD : p.alcE, true);
   ctx.restore();
