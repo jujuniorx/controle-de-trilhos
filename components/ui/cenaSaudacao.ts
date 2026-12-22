@@ -61,12 +61,12 @@ const AZUL: RGB = [24, 66, 152], FERRO: RGB = [52, 57, 66], AMARELO: RGB = [244,
 
 export type OpcoesSaudacao = { hora: number; claro: boolean; fonte: string; /** dia de Brasília, "2026-12-21" */ data?: string };
 
-/** Data comemorativa do dia, se houver. */
+/** Data comemorativa, se houver. O enfeite dura a semana toda em volta dela: no feriado mesmo a usina está parada. */
 export function festaDe(data = ''): 'natal' | 'ano-novo' | 'ferroviario' | null {
   const d = data.slice(5);
   if (d >= '12-15' && d <= '12-26') return 'natal';
-  if (d === '12-31' || d === '01-01') return 'ano-novo';
-  return d === '04-30' ? 'ferroviario' : null; // 30/04/1854: a primeira ferrovia do Brasil
+  if (d >= '12-27' || (d >= '01-01' && d <= '01-05')) return 'ano-novo';
+  return d >= '04-23' && d <= '04-30' ? 'ferroviario' : null; // 30/04/1854: a primeira ferrovia do Brasil
 }
 /** Um dia em cada cinco amanhece com chuva na cena, sempre o mesmo para todo mundo. É só enfeite, não é a previsão do tempo. */
 export function choveEm(data = ''): boolean {
