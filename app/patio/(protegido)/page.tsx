@@ -1,3 +1,4 @@
+import { requirePatioAcesso } from '@/lib/services/requirePatioAcesso';
 import Link from 'next/link';
 import { listarAguardandoChegada } from '@/lib/services/remetido';
 import { AtualizarAuto } from '@/components/AtualizarAuto';
@@ -102,6 +103,7 @@ function CartaoCaminhao({ c, etapa }: { c: Chegada; etapa: 'descarregar' | 'carr
 }
 
 export default async function PatioHomePage() {
+  await requirePatioAcesso(); // a trava do layout não cobre pedidos só do miolo da página
   const [aguardando, liberadas, carretas] = await Promise.all([contarAguardando(), carregarLiberadas(), carregarCarretas()]);
   const descarregar = liberadas.filter((c) => !c.descarregadaEm);
   // Carga e descarga: depois de descarregar, espera o carregamento antes de sair.

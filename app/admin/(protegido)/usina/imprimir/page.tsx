@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/services/requireAdmin';
 import { ObservacoesSetorRelatorio, CHAVE_SETOR } from '@/components/usina/ObservacoesSetorRelatorio';
 import { montarDadosRelatorio, montarTrilheirosRelatorio, CORES_SETOR } from '@/lib/services/onePageUsina';
 import { Setor, Resumo, TrilheirosBloco, EquipesGeracao } from '@/components/usina/RelatorioSetores';
@@ -37,6 +38,7 @@ export default async function ImprimirUsina({
 }: {
   searchParams: Promise<{ data?: string; setor?: string; modo?: string; col?: string | string[] }>;
 }) {
+  await requireAdmin(); // a trava do layout não cobre pedidos só do miolo da página
   const params = await searchParams;
   // O mensal é só do relatório gerencial; aqui, qualquer formato que não seja diário vira semanal.
   const modo = modoValido(params.modo) === 'diario' ? 'diario' : 'semanal';

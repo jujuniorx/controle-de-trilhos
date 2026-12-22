@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/services/requireAdmin';
 import { Fragment } from 'react';
 import {
   estaleiroDoPeriodo,
@@ -119,6 +120,7 @@ function DiaUsina({ setor, data, semana, hoje }: { setor: string; data: string; 
   );
 }
 export default async function UsinaPage({ searchParams }: { searchParams: Promise<{ periodo?: string; data?: string; setor?: string; lider?: string }> }) {
+  await requireAdmin(); // a trava do layout não cobre pedidos só do miolo da página
   const params = await searchParams;
   // Um setor por vez: o da aba escolhida (Estaleiro quando não vem nenhum).
   const setor = SETORES.some(([id]) => id === params.setor) ? (params.setor as string) : 'estaleiro';

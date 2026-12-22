@@ -1,7 +1,9 @@
+import { requirePatioAcesso } from '@/lib/services/requirePatioAcesso';
 import Link from 'next/link';
 import { ChecklistVagaoForm } from './ChecklistVagaoForm';
 
-export default function NovaChegadaVagaoPage() {
+export default async function NovaChegadaVagaoPage() {
+  await requirePatioAcesso(); // a trava do layout não cobre pedidos só do miolo da página
   return (
     <main className="mx-auto max-w-md p-4 md:max-w-3xl lg:max-w-4xl">
       <Link href="/patio" className="back-link">

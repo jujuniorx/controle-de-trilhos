@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/services/requireAdmin';
 import Link from 'next/link';
 import { informativoDoAno } from '@/lib/services/informativo';
 import { cartoesDoFiltro, montarGrafico, niceEixo, parseSeries, rotuloFiltro, CHAVES_SERIE, ROTULO_CURTO, UNIDADES, type ChaveSerie, type Unidade } from '@/lib/services/informativoGrafico';
@@ -61,6 +62,7 @@ const ANIMACAO = `
 `;
 
 export default async function InformativoPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireAdmin(); // a trava do layout não cobre pedidos só do miolo da página
   const p = await searchParams;
   const primeiro = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const dia = /^\d{4}-\d{2}-\d{2}$/.test(primeiro(p.dia) ?? '') ? primeiro(p.dia)! : hojeSP();

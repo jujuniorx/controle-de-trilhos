@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/services/requireAdmin';
 import Link from 'next/link';
 import { TrilhoTls } from '@/components/producao/TrilhoTls';
 import { conjuntoFeriados, quandoProximoDiaUtil } from '@/lib/usina/diasUteis';
@@ -61,6 +62,7 @@ function Indicador({ rotulo, valor, detalhe }: { rotulo: string; valor: string |
 
 /** Producao do dia no Administrativo: resumo, ritmo por hora, a tabela completa e impressao. */
 export default async function ProducaoAdminPage({ searchParams }: { searchParams: Promise<{ data?: string; de?: string; ate?: string }> }) {
+  await requireAdmin(); // a trava do layout não cobre pedidos só do miolo da página
   const params = await searchParams;
   // Período: com "de" (e "até", ou hoje), mostra a soma dia a dia da faixa, na ordem certa mesmo se vier invertida.
   const isoValido = (v?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? (v as string) : null);

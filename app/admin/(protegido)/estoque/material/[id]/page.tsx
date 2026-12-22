@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/services/requireAdmin';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FormularioUsina } from '@/components/usina/FormularioUsina';
@@ -32,6 +33,7 @@ const dec = (n: number | null) => (n == null ? '' : String(n).replace('.', ','))
 
 /** Página de um item do estoque: saldo, movimentar, calibração, histórico e dados. */
 export default async function MaterialPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin(); // a trava do layout não cobre pedidos só do miolo da página
   const { id } = await params;
   const achado = await buscarMaterial(id);
   if (!achado) notFound();

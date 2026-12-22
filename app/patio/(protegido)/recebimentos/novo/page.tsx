@@ -1,3 +1,4 @@
+import { requirePatioAcesso } from '@/lib/services/requirePatioAcesso';
 import { redirect } from 'next/navigation';
 import { listarLocais } from '@/lib/services/locais';
 import { listarFatoresCadastrados } from '@/lib/services/calculo';
@@ -10,6 +11,7 @@ export default async function NovoRecebimentoPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requirePatioAcesso(); // a trava do layout não cobre pedidos só do miolo da página
   const parametro = (await searchParams).chegada;
   const chegadaId = typeof parametro === 'string' ? parametro : null;
   // Sem uma carreta registrada pela Portaria, não há descarga para lançar.

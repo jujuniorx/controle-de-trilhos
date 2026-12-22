@@ -1,3 +1,4 @@
+import { requirePatioAcesso } from '@/lib/services/requirePatioAcesso';
 import { notFound, redirect } from 'next/navigation';
 import { listarLocais } from '@/lib/services/locais';
 import { buscarRemetidoDetalhe } from '@/lib/services/remetido';
@@ -14,6 +15,7 @@ const TIPO_REMETIDO_LABEL: Record<string, string> = {
 };
 
 export default async function ConfirmarRemetidoPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePatioAcesso(); // a trava do layout não cobre pedidos só do miolo da página
   const { id } = await params;
   const remetido = await buscarRemetidoDetalhe(id);
   if (!remetido) notFound();

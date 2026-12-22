@@ -1,3 +1,4 @@
+import { requirePatioAcesso } from '@/lib/services/requirePatioAcesso';
 import Link from 'next/link';
 import { listarSaidasCarretas } from '@/lib/services/saidasCarretas';
 import { normalizarLocal } from '@/lib/domain/local';
@@ -35,6 +36,7 @@ export default async function SaidasCarretasPage({
 }: {
   searchParams: Promise<{ q?: string | string[]; tipo?: string | string[]; dias?: string | string[] }>;
 }) {
+  await requirePatioAcesso(); // a trava do layout não cobre pedidos só do miolo da página
   const params = await searchParams;
   const texto = (v: string | string[] | undefined) => (typeof v === 'string' ? v : '');
   const busca = texto(params.q).slice(0, 80);

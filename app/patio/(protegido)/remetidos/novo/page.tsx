@@ -1,8 +1,10 @@
+import { requirePatioAcesso } from '@/lib/services/requirePatioAcesso';
 import Link from 'next/link';
 import { listarLocais } from '@/lib/services/locais';
 import { NovoRemetido } from './NovoRemetido';
 
 export default async function NovoRemetidoPage() {
+  await requirePatioAcesso(); // a trava do layout não cobre pedidos só do miolo da página
   const locais = await listarLocais();
   return (
     <main className="mx-auto max-w-md lg:max-w-none p-4">

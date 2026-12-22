@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/services/requireAdmin';
 import { montarDadosRelatorio, montarTrilheirosRelatorio } from '@/lib/services/onePageUsina';
 import { totaisDoAnoAte } from '@/lib/services/usina';
 import { fmtMetros } from '@/lib/format';
@@ -23,6 +24,7 @@ function legendaColunas(colunas: Coluna[], modo: string): string {
 }
 
 export default async function RelatorioGerencialUsina({ searchParams }: { searchParams: Promise<{ data?: string; modo?: string; col?: string | string[]; desde?: string }> }) {
+  await requireAdmin(); // a trava do layout não cobre pedidos só do miolo da página
   const params = await searchParams;
   // O relatório gerencial é sempre diário, com o dia e o acumulado do mês.
   const modo = 'diario' as ModoRelatorio;

@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/services/requireAdmin';
 import { AbasEstoque } from '@/components/estoque/AbasEstoque';
 import { ResumoEstoque } from '@/components/estoque/ResumoEstoque';
 import { EstoqueTrilhos } from '@/components/estoque/trilhos/EstoqueTrilhos';
@@ -21,6 +22,7 @@ type Busca = { area?: string; q?: string; cat?: string; prateleira?: string; fil
 
 /** Estoque com abas: Resumo e as áreas (Trilhos, Almoxarifado, Metrologia e Materiais, Sala de Óleo). */
 export default async function EstoquePage({ searchParams }: { searchParams: Promise<Busca> }) {
+  await requireAdmin(); // a trava do layout não cobre pedidos só do miolo da página
   const busca = await searchParams;
   const { area, q = '', prateleira = '', filtro = '' } = busca;
   const areas = await listarAreasEstoque();

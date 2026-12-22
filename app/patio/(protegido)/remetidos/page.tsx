@@ -1,3 +1,4 @@
+import { requirePatioAcesso } from '@/lib/services/requirePatioAcesso';
 import Link from 'next/link';
 import { listarAguardandoChegada } from '@/lib/services/remetido';
 import { normalizarLocal } from '@/lib/domain/local';
@@ -27,6 +28,7 @@ export default async function RemetidosAguardandoPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requirePatioAcesso(); // a trava do layout não cobre pedidos só do miolo da página
   const salvo = (await searchParams).salvo;
   const mensagem = typeof salvo === 'string' ? MENSAGEM_SALVO[salvo] : undefined;
   const liberadasComNota = await listarCarretasLiberadasComNota();

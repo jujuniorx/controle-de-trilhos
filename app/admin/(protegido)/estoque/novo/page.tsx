@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/services/requireAdmin';
 import { notFound } from 'next/navigation';
 import { NovoItemEstoque } from '@/components/estoque/NovoItemEstoque';
 import { fatoresPerfil, listarAreasEstoque, listarMateriaisDaArea } from '@/lib/services/estoqueAreas';
@@ -7,6 +8,7 @@ export const dynamic = 'force-dynamic';
 
 /** Cadastro de item numa área do estoque (/admin/estoque/novo?area=...). */
 export default async function NovoItemPage({ searchParams }: { searchParams: Promise<{ area?: string }> }) {
+  await requireAdmin(); // a trava do layout não cobre pedidos só do miolo da página
   const { area } = await searchParams;
   const areas = await listarAreasEstoque();
   const achada = areas.find((a) => a.id === area);
