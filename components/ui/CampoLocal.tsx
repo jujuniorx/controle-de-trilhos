@@ -1,14 +1,18 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { normalizarLocal } from '@/lib/domain/local';
-import { buscarLocais, mesmoLocal, sugerirLocal } from '@/lib/domain/locais';
+import { buscarLocais, mesmoLocal } from '@/lib/domain/locais';
+import type { OpcaoCidade } from '@/lib/domain/cidades';
+
+/** Municípios do Brasil e estações: baixados uma vez, no primeiro toque num campo de cidade. Sem internet, vale o cadastro. */
+type Cidades = typeof import('@/lib/domain/cidades');
+let carregando: Promise<Cidades | null> | null = null;
+const carregarCidades = () => (carregando ??= import('@/lib/domain/cidades').catch(() => { carregando = null; return null; }));
 
 /**
- * Campo de cidade (origem ou destino) com o cadastro de locais: mostra as cidades que combinam enquanto a pessoa
- * digita (perdoa acento, sigla do estado e erro de digitação), troca sozinho a mesma cidade escrita de outro jeito
- * pela grafia certa ao sair do campo, e oferece "Quis dizer...?" quando parece erro. Cidade nova pode ser salva:
- * o escritório confere depois.
+ * Campo de cidade (origem ou destino). Mostra as cidades que combinam enquanto a pessoa digita e, ao sair do campo,
+ * põe a grafia certa sozinho: acento, sigla do estado e erro de digitação. Não pede para escolher nem confirmar.
  */
 export function CampoLocal({
   id,
@@ -45,13 +49,34 @@ export function CampoLocal({
     onChange?.(v);
   };
 
-  const opcoes = useMemo(() => (aberto ? buscarLocais(texto, locais, 6) : []), [aberto, texto, locais]);
+  const [cidades, setCidades] = useState<Cidades | null>(null);
+  const [naoAchou, setNaoAchou] = useState(false);
+  const montado = useRef(true);
+  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
+
+  const opcoes = useMemo<OpcaoCidade[]>(() => {
+    if (!aberto) return [];
+    if (cidades && texto.trim()) return cidades.buscarCidades(texto, locais, 6);
+    return buscarLocais(texto, locais, 6).map((nome) => ({ nome, uf: null }));
+  }, [aberto, texto, locais, cidades]);
   const igual = texto.trim() ? mesmoLocal(texto, locais) : null;
-  const sugestao = texto.trim() && !igual ? sugerirLocal(texto, locais) : null;
-  const novo = texto.trim() && !igual && !sugestao;
+
+  const acertar = async () => {
+    const digitado = texto;
+    if (!digitado.trim()) return setNaoAchou(false);
+    if (igual) { setNaoAchou(false); if (igual !== normalizarLocal(digitado)) mudar(igual); return; }
+    const c = await carregarCidades();
+    // a pessoa pode ter voltado a digitar enquanto a lista chegava
+    if (!c || !montado.current || campo.current?.value !== digitado || document.activeElement === campo.current) return;
+    const r = c.reconhecerCidade(digitado, locais);
+    setNaoAchou(!r.reconhecida);
+    if (r.reconhecida && r.nome !== normalizarLocal(digitado)) mudar(r.nome);
+  };
+  const campo = useRef<HTMLInputElement>(null);
 
   const escolher = (l: string) => {
     mudar(l);
+    setNaoAchou(false);
     setAberto(false);
   };
 
@@ -62,24 +87,28 @@ export function CampoLocal({
         {required ? ' *' : ''}
       </label>
       <input
+        ref={campo}
         id={id}
         name={name}
         value={texto}
         onChange={(e) => {
           mudar(e.target.value);
+          setNaoAchou(false);
           setAberto(true);
         }}
-        onFocus={() => setAberto(true)}
-        // A mesma cidade escrita de outro jeito vira a grafia do cadastro ao sair do campo.
+        onFocus={() => {
+          setAberto(true);
+          void carregarCidades().then((c) => { if (c && montado.current) setCidades(() => c); });
+        }}
         onBlur={() => {
           setTimeout(() => setAberto(false), 150);
-          if (igual && igual !== normalizarLocal(texto)) mudar(igual);
+          void acertar();
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setAberto(false);
-          if (e.key === 'Enter' && aberto && opcoes[0] && opcoes[0] !== texto) {
+          if (e.key === 'Enter' && aberto && opcoes[0] && opcoes[0].nome !== texto) {
             e.preventDefault();
-            escolher(opcoes[0]);
+            escolher(opcoes[0].nome);
           }
         }}
         className={`${className} uppercase`}
@@ -96,23 +125,16 @@ export function CampoLocal({
       {opcoes.length > 0 && (
         <ul id={lista} role="listbox" className="local-opcoes">
           {opcoes.map((l) => (
-            <li key={l} role="option" aria-selected={l === igual}>
-              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(l)}>
-                {l}
+            <li key={l.nome} role="option" aria-selected={l.nome === igual}>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(l.nome)}>
+                {l.nome}
+                {l.uf && <small className="local-uf">{l.uf}</small>}
               </button>
             </li>
           ))}
         </ul>
       )}
-      {sugestao && !disabled && (
-        <p className="local-aviso">
-          Quis dizer <b>{sugestao}</b>?{' '}
-          <button type="button" className="local-usar" onClick={() => escolher(sugestao)}>
-            Usar {sugestao}
-          </button>
-        </p>
-      )}
-      {novo && !aberto && !disabled && <p className="local-aviso">Cidade nova: pode salvar, o escritório confere o nome depois.</p>}
+      {naoAchou && !aberto && !disabled && <p className="local-aviso">Não conheço essa cidade. Confira se está escrita certo; dá para salvar assim mesmo.</p>}
     </div>
   );
 }

@@ -16,9 +16,9 @@ export type Aba = {
 
 /**
  * Barra de navegação fixa no rodapé, igual em todos os setores (o modelo da Manutenção).
- * `largura="celular"` some no computador, onde o Administrativo tem o menu lateral.
+ * `largura="celular"` some no computador, onde o Administrativo mostra a barra `larga`, com todas as seções.
  */
-export function BarraAbas({ abas, raiz, largura = 'todas' }: { abas: Aba[]; raiz: string; largura?: 'celular' | 'todas' }) {
+export function BarraAbas({ abas, raiz, largura = 'todas' }: { abas: Aba[]; raiz: string; largura?: 'celular' | 'larga' | 'todas' }) {
   const pathname = usePathname().replace(/\/$/, '') || '/';
 
   function ativa(a: Aba): boolean {

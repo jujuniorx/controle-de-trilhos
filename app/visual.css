@@ -179,14 +179,24 @@ html[data-tema]:root .aviso-sucesso { bottom: calc(80px + env(safe-area-inset-bo
 body[data-menu-aberto] { overflow: hidden; }
 html[data-tema]:root:has(.etapa-sem-abas) .barra-setor { display: none; }
 
-/* ---------- menu lateral do Administrativo e folha "Mais" ---------- */
-.menu-lateral { display: none; }
-@media (min-width: 1024px) {
-  .menu-lateral { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; flex: none; width: 232px; height: 100vh; overflow-y: auto; padding: 18px 12px; background: var(--v-side); border-right: 1px solid var(--v-side-line); }
-  .menu-lateral > .marca-setor { padding: 0 12px 4px; }
-  html[data-tema]:root .setor-admin .barra-setor { display: none; }
-  html[data-tema]:root .setor-admin.com-abas { padding-bottom: 0 !important; }
+/* ---------- Administrativo no computador: barra flutuante com todas as seções ---------- */
+html[data-tema]:root .barra-setor[data-largura="larga"] { display: none; }
+@media (min-width: 1320px) {
+  html[data-tema]:root .barra-setor[data-largura="celular"] { display: none; }
+  html[data-tema]:root .barra-setor[data-largura="larga"] {
+    display: flex; gap: 2px; left: 50%; right: auto; bottom: 16px; width: max-content; max-width: calc(100vw - 24px); transform: translateX(-50%);
+    padding: 6px 8px; border: 1px solid var(--v-menu-line); border-radius: 20px; background: var(--v-menu); box-shadow: 0 16px 44px rgba(0, 0, 0, .34);
+  }
+  .barra-setor[data-largura="larga"] .aba { min-width: 80px; min-height: 58px; padding: 9px 7px 7px; border-radius: 14px; }
+  .barra-setor[data-largura="larga"] .aba svg { width: 23px; height: 23px; }
+  .barra-setor[data-largura="larga"] .aba:hover { background: var(--v-side-hover); color: var(--ink); }
+  .barra-setor[data-largura="larga"] .aba[data-ativa="true"] { background: var(--sc-fundo); color: var(--sc); }
+  html[data-tema]:root .setor-admin.com-abas { padding-bottom: 104px !important; }
 }
+@media (min-width: 1320px) and (max-width: 1500px) { .barra-setor[data-largura="larga"] .aba { min-width: 72px; padding-inline: 5px; } .barra-setor[data-largura="larga"] .aba-rotulo { font-size: 12px; } }
+@media (min-width: 1024px) { html[data-tema]:root .setor-admin .pagina-admin main.max-w-7xl { max-width: 1720px; } }
+
+/* ---------- folha "Mais" ---------- */
 .menu-secoes-titulo { margin: 14px 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: var(--ink-dim); }
 .menu-secoes-item { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 12px; font-size: .95rem; font-weight: 700; color: var(--v-side-ink); text-decoration: none; }
 .menu-secoes-item svg { flex: none; width: 20px; height: 20px; }
@@ -215,6 +225,17 @@ html[data-tema="claro"]:root .mt :is(.mt-card--perto, .mt-parte--RESTRICAO, .mt-
 html[data-tema="claro"]:root .mt :is(.mt-card--ok, .mt-aviso--OK) { border-color: #a9d9c0; }
 .mt-tema { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
+/* ---------- Locais ---------- */
+.local-opcoes .local-uf { margin-left: 8px; font-size: .8rem; font-weight: 600; color: var(--ink-dim); }
+.cidades-usadas { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); align-items: start; margin: 0; padding: 0; list-style: none; }
+html[data-tema]:root .card.cidade-usada { padding: 0; border-radius: 14px !important; }
+.cidade-usada summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 62px; padding: 10px 14px; list-style: none; cursor: pointer; }
+.cidade-usada summary::-webkit-details-marker { display: none; }
+.cidade-usada summary b { flex: 1 1 100%; font-size: 1.02rem; color: var(--ink); overflow-wrap: anywhere; }
+.cidade-usada summary span:not(.badge) { font-size: .86rem; color: var(--ink-muted); }
+.cidade-usada-form { display: flex; gap: 8px; padding: 0 14px 14px; }
+.cidade-usada-form input[name="nome"] { flex: 1; min-width: 0; }
+
 /* ---------- acertos de telas ---------- */
 @media (max-width: 767px) { html[data-tema]:root .inf-so-pc { display: none !important; } }
 @media (max-width: 767px) { html[data-tema]:root .setor-admin .planilha-producao { padding-left: 0; padding-right: 0; padding-top: 0; } }
@@ -240,5 +261,5 @@ html[data-tema]:root .tema-amostra[data-amostra="escuro"] { background: linear-g
 
 /* No papel sai só o conteúdo: menus, topo e saudação ficam na tela. */
 @media print {
-  html[data-tema]:root :is(.menu-lateral, .barra-setor, .folha-mais, .folha-fundo, .saudacao-setor, .ct-topbar) { display: none !important; }
+  html[data-tema]:root :is(.barra-setor, .folha-mais, .folha-fundo, .saudacao-setor, .ct-topbar) { display: none !important; }
 }

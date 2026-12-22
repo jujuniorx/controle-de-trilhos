@@ -1165,10 +1165,6 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .papel-estacao small { color: var(--t2); white-space: nowrap; }
 .papel-estacao[aria-checked="true"] { border-color: var(--ok, #2e9e5b); background: color-mix(in srgb, var(--ok, #2e9e5b) 14%, transparent); }
 .local-aviso b { color: var(--t1); }
-.local-usar { margin-left: 4px; padding: 6px 10px; min-height: 36px; border: 1px solid var(--ln2); border-radius: 8px; font-weight: 700; color: var(--t1); }
-.local-revisar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--ln2); }
-.local-revisar:first-of-type { border-top: 0; }
-.local-revisar-acoes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
 .local-lista { display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .local-lista summary { display: flex; justify-content: space-between; gap: 8px; min-height: 44px; align-items: center; padding: 0 10px; border-radius: 10px; cursor: pointer; }
 .local-lista summary:hover { background: var(--ln2); }
@@ -1182,10 +1178,6 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .local-adicionar { background: transparent; justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px dashed var(--ln2); border-radius: 10px; font-weight: 700; color: var(--t1); }
 
 /* Locais para revisar: nome em cima, ações embaixo, sempre no mesmo alinhamento. */
-.local-revisar { flex-direction: column; align-items: stretch; }
-.local-revisar-acoes { align-items: center; }
-.local-revisar-acoes form:first-child { flex-wrap: nowrap; }
-.local-revisar-acoes select { min-width: 220px; }
 .local-varios-rotulo { font-size: .85rem; font-weight: 600; color: var(--t2); margin: 0; }
 
 /* Painel dos trilheiros (Usina): um cartão por trilheiro com as etapas do ciclo e as barras que faltam. */

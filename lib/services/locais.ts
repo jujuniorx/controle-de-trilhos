@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import { normalizarLocal } from '@/lib/domain/local';
-import { chaveBusca, juntarLocais, separarLocais, sugerirLocal } from '@/lib/domain/locais';
+import { reconhecerCidade } from '@/lib/domain/cidades';
+import { chaveBusca, juntarLocais, separarLocais } from '@/lib/domain/locais';
 
 /** Nomes certos dos locais, para a Portaria e o Pátio escolherem (os que estão em revisão ficam de fora). */
 export async function listarLocais(): Promise<string[]> {
@@ -10,11 +11,10 @@ export async function listarLocais(): Promise<string[]> {
 }
 
 /**
- * Local como vai para o banco. A mesma cidade escrita de outro jeito ("embuguacu-sp") vira a grafia do cadastro
- * ("EMBU-GUAÇU"). Um local que não está no cadastro é gravado como foi digitado (em maiúsculas) e fica para o
- * escritório revisar, com o local mais parecido como sugestão. Vários destinos no mesmo campo ("SÃO VICENTE /
- * PARATINGA") passam um a um e são gravados juntos. Nunca impede de salvar: se o cadastro falhar, grava o texto
- * padronizado.
+ * Local como vai para o banco, com a cidade reconhecida sozinha ("sao jose do rio preto" vira "SÃO JOSÉ DO RIO PRETO",
+ * "embuguacu-sp" vira "EMBU-GUAÇU"). Lugar que o sistema não conhece é gravado como foi digitado, sem pedir nada a
+ * ninguém. Vários destinos no mesmo campo ("SÃO VICENTE / PARATINGA") passam um a um e são gravados juntos. Nunca
+ * impede de salvar.
  */
 export async function localParaGravar(valor: string | null | undefined, quem: string | null = null): Promise<string> {
   const partes = separarLocais(normalizarLocal(valor));
@@ -26,22 +26,20 @@ export async function localParaGravar(valor: string | null | undefined, quem: st
 
 async function umLocalParaGravar(valor: string, quem: string | null): Promise<string> {
   const texto = normalizarLocal(valor);
-  const chave = chaveBusca(texto);
-  if (!chave) return texto;
+  if (!chaveBusca(texto)) return texto;
+  const { nome, reconhecida } = reconhecerCidade(texto, await listarLocais());
+  const chave = chaveBusca(nome);
   try {
-    const existente = await prisma.local.findUnique({ where: { chave }, select: { nome: true } });
-    if (existente) return existente.nome;
-    const sugestao = sugerirLocal(texto, await listarLocais());
-    await prisma.local.create({ data: { nome: texto, chave, revisar: true, sugestao, criadoPor: quem } });
+    // Entra na lista das cidades usadas; `revisar` marca só o que o sistema não reconheceu.
+    await prisma.local.upsert({
+      where: { chave },
+      create: { nome, chave, revisar: !reconhecida, criadoPor: quem },
+      update: reconhecida ? { nome, revisar: false, sugestao: null } : {},
+    });
   } catch {
-    // Duas pessoas cadastrando o mesmo local ao mesmo tempo, ou o cadastro fora do ar: grava o texto e segue.
+    // Duas pessoas gravando a mesma cidade ao mesmo tempo, ou o cadastro fora do ar: grava o texto e segue.
   }
-  return texto;
-}
-
-/** Quantas cidades digitadas esperam o escritório (selo no Início). Nunca derruba a página. */
-export async function contarLocaisParaRevisar(): Promise<number> {
-  return prisma.local.count({ where: { revisar: true } }).catch(() => 0);
+  return nome;
 }
 
 /** Locais gravados em cada coluna: origem e destino dos caminhões (vagão tem origem própria, ZSO/LSE). */
@@ -111,18 +109,13 @@ async function trocarNosRegistros(de: string, para: string): Promise<number> {
   return n;
 }
 
-/** Local em revisão era outro já cadastrado: os lançamentos passam para o certo e o da revisão some. */
-export async function juntarLocal(id: string, destinoId: string): Promise<number> {
+/** Dois registros da mesma cidade: os lançamentos passam para o certo e o outro some. */
+async function juntarLocal(id: string, destinoId: string): Promise<number> {
   const [l, destino] = await Promise.all([prisma.local.findUnique({ where: { id } }), prisma.local.findUnique({ where: { id: destinoId } })]);
   if (!l || !destino || l.id === destino.id) throw new Error('Local não encontrado.');
   const n = await trocarNosRegistros(l.chave, destino.nome);
   await prisma.local.delete({ where: { id: l.id } });
   return n;
-}
-
-/** Local em revisão é uma cidade nova de verdade: entra no cadastro. */
-export async function aprovarLocal(id: string): Promise<void> {
-  await prisma.local.update({ where: { id }, data: { revisar: false, sugestao: null } });
 }
 
 /** Corrige o nome de um local (ex.: acento que faltou) em todos os lançamentos. Nome de outro local já existente: junta. */
@@ -135,6 +128,6 @@ export async function renomearLocal(id: string, novoNome: string): Promise<numbe
   const outro = await prisma.local.findUnique({ where: { chave } });
   if (outro && outro.id !== l.id) return juntarLocal(l.id, outro.id);
   const n = await trocarNosRegistros(l.chave, nome);
-  await prisma.local.update({ where: { id: l.id }, data: { nome, chave } });
+  await prisma.local.update({ where: { id: l.id }, data: { nome, chave, revisar: false, sugestao: null } });
   return n;
 }

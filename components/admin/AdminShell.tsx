@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { NavegacaoTopo } from '@/components/ui/NavegacaoTopo';
 import { MarcaSetor } from '@/components/ui/MarcaSetor';
 import { MobileNav } from './MobileNav';
-import { SidebarNav } from './SidebarNav';
+import { ICONES_NAV as ICONES_MENU, NAV_GRUPOS } from './navItens';
 import { MenuExcluir } from '@/components/admin/MenuExcluir';
 import { InstalarApp } from '@/components/InstalarApp';
 import { AlternarTema } from '@/components/ui/AlternarTema';
@@ -78,6 +78,16 @@ function abasDoAdmin(): Aba[] {
   ];
 }
 
+/** Ficam no menu da conta: o relatório gerencial também abre pela Usina, e a lixeira é pouco usada. */
+const FORA_DA_BARRA = ['/admin/usina/relatorio-gerencial', '/admin/lixeira'];
+
+/** Computador: todas as seções na barra de baixo, para a tela ficar inteira para o conteúdo. */
+function abasLargasDoAdmin(): Aba[] {
+  return NAV_GRUPOS.flatMap((g) => g.itens)
+    .filter((i) => !FORA_DA_BARRA.includes(i.href))
+    .map((i) => ({ href: i.href, rotulo: i.label === 'Para conferir' ? 'Conferir' : i.label, icone: ICONES_MENU[i.href] }));
+}
+
 /** Menu da conta no topo (celular e telas largas): nome, trocar de área, trocar senha e sair. */
 function MenuContaAdmin({ nome, iniciais, papel, areas }: { nome: string; iniciais: string; papel: string; areas: { href: string; rotulo: string }[] }) {
   return (
@@ -93,6 +103,12 @@ function MenuContaAdmin({ nome, iniciais, papel, areas }: { nome: string; inicia
             {a.rotulo}
           </Link>
         ))}
+        <Link href="/admin/usina/relatorio-gerencial" className="portaria-menu-item">
+          Relatório gerencial
+        </Link>
+        <Link href="/admin/lixeira" className="portaria-menu-item">
+          Lixeira
+        </Link>
         <Link href="/" className="portaria-menu-item">
           Trocar de área
         </Link>
@@ -117,19 +133,13 @@ function iniciaisDe(nome: string): string {
 export function AdminShell({ nome, ehDono = false, areas = [], children }: { nome: string; ehDono?: boolean; areas?: { href: string; rotulo: string }[]; children: ReactNode }) {
   const conta = <MenuContaAdmin nome={nome} iniciais={iniciaisDe(nome) || '?'} papel={ehDono ? 'Dono do sistema' : 'Administrativo'} areas={areas} />;
   return (
-    <div className="area-admin setor-admin com-abas flex min-h-screen flex-col bg-background lg:flex-row">
+    <div className="area-admin setor-admin com-abas flex min-h-screen flex-col bg-background">
       <GestosApp />
-      {/* Computador: menu lateral com todas as seções. Celular e tablet: barra de baixo. */}
-      <aside className="menu-lateral">
-        <MarcaSetor setor="Administrativo" nome="Controle de Trilhos" href="/admin" />
-        <SidebarNav />
-      </aside>
-
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="ct-topbar sticky top-0 z-30 flex flex-none items-center justify-between gap-3 px-4 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <NavegacaoTopo inicioArea="/admin" semInicio />
-            <span className="lg:hidden"><MarcaSetor setor="Administrativo" nome="Controle de Trilhos" /></span>
+            <MarcaSetor setor="Administrativo" nome="Controle de Trilhos" />
             <span className="hidden lg:block"><TrilhaTopo /></span>
           </div>
           <div className="flex flex-none items-center gap-2">
@@ -144,6 +154,7 @@ export function AdminShell({ nome, ehDono = false, areas = [], children }: { nom
         </main>
       </div>
       <BarraAbas abas={abasDoAdmin()} raiz="/admin" largura="celular" />
+      <BarraAbas abas={abasLargasDoAdmin()} raiz="/admin" largura="larga" />
       <MobileNav />
     </div>
   );

@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { contarLocaisParaRevisar } from '@/lib/services/locais';
 import type { ReactNode } from 'react';
 import { listarPendentesConferencia } from '@/lib/services/movimentacao';
 import { listarAguardandoChegada } from '@/lib/services/remetido';
@@ -54,7 +53,7 @@ function Numero({ href, valor, rotulo, tom }: { href: string; valor: ReactNode; 
 export default async function AdminInicioPage() {
   const { nome } = await requireAdmin();
   const hoje = new Date(`${hojeSP()}T00:00:00Z`);
-  const [movimentacoes, aguardandoChegada, dia, locaisRevisar, carretas, caminhoes] = await Promise.all([listarPendentesConferencia(), listarAguardandoChegada(), buscarDia(hoje), contarLocaisParaRevisar(), listarPortaria(), listarChegadasPortaria()]);
+  const [movimentacoes, aguardandoChegada, dia, carretas, caminhoes] = await Promise.all([listarPendentesConferencia(), listarAguardandoChegada(), buscarDia(hoje), listarPortaria(), listarChegadasPortaria()]);
 
   // Manutenção dos trilheiros: se falhar, o resto do início continua aparecendo.
   const manutencao = await (async () => {
@@ -99,7 +98,6 @@ export default async function AdminInicioPage() {
     ...(parados.length ? [{ href: '/admin/manutencao', texto: `${parados.join(', ')}: defeito que parou o equipamento`, botao: 'Ver', urgente: true }] : []),
     ...(movimentacoes.length ? [{ href: '/admin/pendencias', texto: `${n(movimentacoes.length, 'movimentação', 'movimentações')} para conferir`, botao: 'Conferir' }] : []),
     ...(preventivasPendentes ? [{ href: '/admin/manutencao', texto: `${n(preventivasPendentes, 'preventiva pendente', 'preventivas pendentes')}`, botao: 'Ver' }] : []),
-    ...(locaisRevisar ? [{ href: '/admin/locais', texto: `${n(locaisRevisar, 'cidade digitada', 'cidades digitadas')} para revisar`, botao: 'Revisar' }] : []),
   ];
 
   return (
