@@ -29,7 +29,7 @@ export function ObservacaoRelatorioPainel({ setor, ano, inicial }: { setor: stri
     <section className="card space-y-3" aria-label="Observação da imagem">
       <div>
         <h2 className="card-title !mb-1">Observação da imagem ({ano})</h2>
-        <p className="text-sm text-ink-muted">Sai numa faixa abaixo dos gráficos. Deixe em branco para não mostrar.</p>
+        <p className="text-sm text-ink-muted">Sai nas notas do fim da imagem. Deixe em branco para não mostrar.</p>
       </div>
       <textarea className="w-full" rows={3} maxLength={500} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: CW02 parado em FMT de 26/03 a 17/08." />
       <div className="flex flex-wrap items-center gap-3">

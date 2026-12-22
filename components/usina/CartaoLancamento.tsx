@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from 'react';
 import { IconeCheck } from '@/components/icones/Icones';
 import { SeletorObservacao } from '@/components/usina/CampoObservacaoPadrao';
 import { CausaDoDia, type DadosCausa } from '@/components/usina/CausaEstaleiro';
+import { lerMotivoCaminhao, motivoCaminhao } from '@/lib/domain/caminhaoMotivos';
 import type { SetorObservacao } from '@/lib/domain/observacoesPadrao';
 
 type Resultado = { ok: boolean; erro?: string };
@@ -76,6 +77,8 @@ export function CartaoLancamento({
 
   const situacaoAtual = situacoes.find((s) => obs.trim().toLocaleLowerCase('pt-BR').startsWith(s.observacao.toLocaleLowerCase('pt-BR')));
   const semProducao = situacaoAtual?.semProducao ?? false;
+  // Caminhão sem solda: mostra o motivo que o relatório vai usar, lido da observação.
+  const motivoCw = observacao.setor === 'caminhao' && obs.trim() && !(Number(valores.producao) > 0) ? motivoCaminhao(lerMotivoCaminhao(obs)) : null;
 
   function mudar(nome: string, v: string) {
     setValores((x) => ({ ...x, [nome]: v }));
@@ -155,6 +158,8 @@ export function CartaoLancamento({
         <span>Observação</span>
         <SeletorObservacao key={versaoObs} setor={observacao.setor} valor={obs} aoMudar={(t) => { setObs(t); setSujo(true); }} rotulo={`Observação ${titulo}`} largura="w-full" />
       </div>
+
+      {motivoCw && <p className="text-xs text-ink-dim">Motivo no relatório: {motivoCw.rotulo}.</p>}
 
       {causa && <CausaDoDia dados={causa} soldas={valores.soldas ?? ''} observacao={obs} valor={motivo} aoMudar={(v) => { setMotivo(v); setSujo(true); }} />}
 

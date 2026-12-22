@@ -515,6 +515,18 @@ model GeracaoMotivoDia {
   @@id([data, equipe])
 }
 
+/// Motivo do dia de um caminhão de solda, conferido por alguém. Sem linha aqui, é lido do lançamento do dia.
+model CaminhaoMotivoDia {
+  data          DateTime @db.Date
+  caminhao      String
+  motivo        String
+  fonte         String   @default("ESCOLHA")
+  atualizadoPor String?
+  atualizadoEm  DateTime @default(now()) @updatedAt
+
+  @@id([data, caminhao])
+}
+
 /// Cargas da geração até 30/11/2026, da planilha. De dezembro em diante valem os recebimentos do sistema.
 model GeracaoCargaHistorico {
   id     Int      @id

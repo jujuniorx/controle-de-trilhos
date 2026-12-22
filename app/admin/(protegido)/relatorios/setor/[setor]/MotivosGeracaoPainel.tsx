@@ -1,86 +1,50 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { nomeEquipeGeracao, rotuloMotivoGeracao } from '@/lib/domain/geracaoMotivos';
 import { MOTIVOS_GERACAO } from '@/lib/domain/relatorioGeracao';
 import type { DiaMotivoGeracao, RecebimentoSemEquipe } from '@/lib/services/relatorioGeracao';
+import { LinhaEscolha, rotuloDia, type GrupoEscolha } from './LinhaEscolha';
 import { salvarEquipeRecebimentoAction, salvarMotivoGeracaoAction } from './actions';
 
-const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const rotuloDia = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}, ${SEMANA[new Date(`${d}T12:00:00Z`).getUTCDay()]}`;
 const metros = (n: number) => `${n.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} m`;
-const GRUPOS = [
-  { rotulo: 'Produção', tipo: 'PRODUCAO' },
-  { rotulo: 'Indisponível', tipo: 'PERDA' },
-  { rotulo: 'Atividades programadas', tipo: 'ATIVIDADE' },
-] as const;
-const EQUIPES = ['ALECIO', 'JEAN', 'REGINALDO'];
-
-/** Salva a escolha na hora e desfaz se der erro. */
-function useEscolha(inicial: string, salvar: (v: string) => Promise<{ ok: boolean; erro?: string }>) {
-  const router = useRouter();
-  const [valor, setValor] = useState(inicial);
-  const [erro, setErro] = useState<string | null>(null);
-  const [espera, iniciar] = useTransition();
-  const mudar = (v: string) => {
-    setValor(v);
-    setErro(null);
-    iniciar(async () => {
-      const r = await salvar(v).catch(() => ({ ok: false, erro: 'Sem conexão. Tente de novo.' }));
-      if (r.ok) router.refresh();
-      else {
-        setValor(inicial);
-        setErro(r.erro ?? 'Não foi possível salvar.');
-      }
-    });
-  };
-  return { valor, mudar, erro, espera };
-}
+const doTipo = (tipo: string) => MOTIVOS_GERACAO.filter((m) => m.tipo === tipo).map((m) => ({ valor: m.codigo, rotulo: m.rotulo }));
+const MOTIVOS: GrupoEscolha[] = [
+  { rotulo: 'Produção', itens: doTipo('PRODUCAO') },
+  { rotulo: 'Indisponível', itens: doTipo('PERDA') },
+  { rotulo: 'Atividades programadas', itens: doTipo('ATIVIDADE') },
+];
+const EQUIPES: GrupoEscolha[] = [{ rotulo: 'Equipes', itens: ['ALECIO', 'JEAN', 'REGINALDO'].map((e) => ({ valor: e, rotulo: nomeEquipeGeracao(e) })) }];
 
 function LinhaDia({ d }: { d: DiaMotivoGeracao }) {
-  const { valor, mudar, erro, espera } = useEscolha(d.origem === 'conferido' ? (d.motivo ?? '') : '', (v) => salvarMotivoGeracaoAction(d.data, d.equipe, v));
   const feito = [d.carregadoM && `carregou ${metros(d.carregadoM)}`, d.corteM && `cortou ${metros(d.corteM)}`, d.viaM && `deixou na via ${metros(d.viaM)}`].filter(Boolean).join(', ');
-  const nome = `${rotuloDia(d.data)}, ${nomeEquipeGeracao(d.equipe)}`;
   return (
-    <li className="cau-linha">
-      <div className="cau-dia">
-        <b>{rotuloDia(d.data)}</b>
-        <span>{nomeEquipeGeracao(d.equipe)}</span>
-      </div>
-      <p className="cau-obs">{[d.observacao?.trim(), feito].filter(Boolean).join(' · ') || 'Sem lançamento'}</p>
-      <div className="cau-escolha">
-        <select value={valor} onChange={(e) => mudar(e.target.value)} disabled={espera} className="h-11 w-full" aria-label={`Motivo do dia ${nome}`}>
-          <option value="">{d.origem === 'lancamento' && d.motivo ? `${rotuloMotivoGeracao(d.motivo)} (automático)` : d.origem === 'conferido' ? 'Ler do lançamento' : 'Escolha o motivo'}</option>
-          {GRUPOS.map((g) => (
-            <optgroup key={g.tipo} label={g.rotulo}>
-              {MOTIVOS_GERACAO.filter((m) => m.tipo === g.tipo).map((m) => <option key={m.codigo} value={m.codigo}>{m.rotulo}</option>)}
-            </optgroup>
-          ))}
-        </select>
-        <span className={erro ? 'text-danger' : ''} role={erro ? 'alert' : undefined}>{erro ?? (espera ? 'Salvando…' : d.origem === 'conferido' ? 'Conferido' : d.origem ? 'Pelo lançamento' : 'Falta o motivo')}</span>
-      </div>
-    </li>
+    <LinhaEscolha
+      titulo={rotuloDia(d.data)}
+      sub={nomeEquipeGeracao(d.equipe)}
+      texto={[d.observacao?.trim(), feito].filter(Boolean).join(' · ') || 'Sem lançamento'}
+      gravado={d.origem === 'conferido' ? (d.motivo ?? '') : ''}
+      vazio={d.origem === 'lancamento' && d.motivo ? `${rotuloMotivoGeracao(d.motivo)} (automático)` : d.origem === 'conferido' ? 'Ler do lançamento' : 'Escolha o motivo'}
+      grupos={MOTIVOS}
+      situacao={d.origem === 'conferido' ? 'Conferido' : d.origem ? 'Pelo lançamento' : 'Falta o motivo'}
+      nomeCampo={`Motivo do dia ${rotuloDia(d.data)}, ${nomeEquipeGeracao(d.equipe)}`}
+      salvar={(v) => salvarMotivoGeracaoAction(d.data, d.equipe, v)}
+    />
   );
 }
 
 function LinhaRecebimento({ r }: { r: RecebimentoSemEquipe }) {
-  const { valor, mudar, erro, espera } = useEscolha('', (v) => (v ? salvarEquipeRecebimentoAction(r.id, v) : Promise.resolve({ ok: true })));
   return (
-    <li className="cau-linha">
-      <div className="cau-dia">
-        <b>{rotuloDia(r.data)}</b>
-        <span>{metros(r.metros)}</span>
-      </div>
-      <p className="cau-obs">{r.origem ? `Veio de ${r.origem}` : 'Origem não informada'}</p>
-      <div className="cau-escolha">
-        <select value={valor} onChange={(e) => mudar(e.target.value)} disabled={espera} className="h-11 w-full" aria-label={`Equipe do recebimento de ${rotuloDia(r.data)}`}>
-          <option value="">{r.sugerida ? `${nomeEquipeGeracao(r.sugerida)} (automático)` : 'Escolha a equipe'}</option>
-          {EQUIPES.map((e) => <option key={e} value={e}>{nomeEquipeGeracao(e)}</option>)}
-        </select>
-        <span className={erro ? 'text-danger' : ''} role={erro ? 'alert' : undefined}>{erro ?? (espera ? 'Salvando…' : r.sugerida ? 'Pela carreta lançada' : 'Fora da conta até escolher')}</span>
-      </div>
-    </li>
+    <LinhaEscolha
+      titulo={rotuloDia(r.data)}
+      sub={metros(r.metros)}
+      texto={r.origem ? `Veio de ${r.origem}` : 'Origem não informada'}
+      gravado=""
+      vazio={r.sugerida ? `${nomeEquipeGeracao(r.sugerida)} (automático)` : 'Escolha a equipe'}
+      grupos={EQUIPES}
+      situacao={r.sugerida ? 'Pela carreta lançada' : 'Fora da conta até escolher'}
+      nomeCampo={`Equipe do recebimento de ${rotuloDia(r.data)}`}
+      salvar={(v) => (v ? salvarEquipeRecebimentoAction(r.id, v) : Promise.resolve({ ok: true }))}
+    />
   );
 }
 

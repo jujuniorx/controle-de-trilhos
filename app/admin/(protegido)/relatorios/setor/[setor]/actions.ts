@@ -5,6 +5,9 @@ import { requireAdmin } from '@/lib/services/requireAdmin';
 import { ehSetor } from '@/lib/services/relatorioSetor';
 import { salvarCausaEstaleiro } from '@/lib/services/relatorioEstaleiro';
 import { salvarMotivoGeracao } from '@/lib/services/relatorioGeracao';
+import { salvarMotivoCaminhao } from '@/lib/services/relatorioCaminhoes';
+import { ehMotivoCaminhao } from '@/lib/domain/caminhaoMotivos';
+import { CODIGOS_CAMINHAO } from '@/lib/config/padroes';
 import { EQUIPES_GERACAO, ehMotivoGeracao } from '@/lib/domain/geracaoMotivos';
 import { informarEquipeGeracao, type EquipeGeracaoConferencia } from '@/lib/services/conferencia';
 import { ehCausaEstaleiro, type CausaEstaleiro } from '@/lib/domain/estaleiroCausas';
@@ -63,6 +66,20 @@ export async function salvarEquipeRecebimentoAction(id: string, equipe: string):
     return { ok: true };
   } catch (erro) {
     console.error('Erro ao salvar a equipe do recebimento:', erro);
+    return { ok: false, erro: 'Não foi possível salvar. Tente de novo.' };
+  }
+}
+
+/** Troca o motivo de um dia sem solda de um caminhão. Vazio volta para a leitura do lançamento. */
+export async function salvarMotivoCaminhaoAction(data: string, caminhao: string, motivo: string): Promise<{ ok: boolean; erro?: string }> {
+  const { nome } = await requireAdmin();
+  if (!ehIsoValido(data) || !CODIGOS_CAMINHAO.includes(caminhao) || (motivo !== '' && !ehMotivoCaminhao(motivo))) return { ok: false, erro: 'Motivo inválido.' };
+  try {
+    await salvarMotivoCaminhao(data, caminhao, ehMotivoCaminhao(motivo) ? motivo : null, nome);
+    revalidatePath('/admin/relatorios/setor/caminhoes');
+    return { ok: true };
+  } catch (erro) {
+    console.error('Erro ao salvar o motivo do caminhão:', erro);
     return { ok: false, erro: 'Não foi possível salvar. Tente de novo.' };
   }
 }
