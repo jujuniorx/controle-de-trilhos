@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { ESTACOES_LINHA } from '@/lib/linhaProducao';
 import { fonte } from './fonte';
-import { barraNaParede, carimbar, feixeDeLuz, pintarPisoComum, poeiraNoFeixe, pintarBlocoDoRolo, pintarCacamba, pintarParedeDeBaixo, pintarPedestal, pintarPisoDaSchlatter, pintarTelha, posteRedondo, refletirNoPiso } from './galpaoRealista';
+import { AREA_CORTE, barraNaParede, carimbar, feixeDeLuz, pintarPisoComum, poeiraNoFeixe, pintarAreaDeCorte, pintarBlocoDoRolo, pintarCacamba, pintarParedeDeBaixo, pintarPedestal, pintarPisoDaSchlatter, pintarTelha, posteRedondo, refletirNoPiso } from './galpaoRealista';
 import { desenharOperario, type PoseOperario } from './operario';
 import { luzSolda } from './operarioPerfil';
 import { desenharMarcaRumo } from './logoRumo';
@@ -1425,7 +1425,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
             ctx.fillStyle = cor(tom([200, 36, 36], 0.4));
             ctx.beginPath(); ctx.roundRect(cx + 0.24 * M, piso - 1.5 * M, 0.16 * M, 0.5 * M, 0.06 * M); ctx.fill();
             ctx.fillStyle = cor(tom([40, 40, 44], 0.4)); ctx.fillRect(cx + 0.29 * M, piso - 1.6 * M, 0.06 * M, 0.1 * M);
-          } else if (h < 0.6) {
+          } else if (h < 0.6 && Math.abs(cx - xm + 16 * M) > 4 * M) { // atrás da área de corte não tem ventilador
             const vx = cx + 0.55 * M, vy = piso - 3.0 * M, r = 0.38 * M;
             ctx.strokeStyle = cor(tom([30, 30, 34], 0.4)); ctx.lineWidth = Math.max(1, 0.02 * M);
             ctx.beginPath(); ctx.arc(vx, vy, r, 0, 6.283); ctx.stroke();
@@ -1804,42 +1804,9 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     if (vis(xPR3 - 2.5 * M, xPR3 + 2.5 * M)) talha(xPR3, yVigaPrep, topo - 2.0 * M);
     // área de corte: plataforma amarela com escadinhas dos dois lados e as cortinas pretas de solda em cima, atrás da
     // linha; ao lado, os quadros elétricos de 380 V. Se uma solda dá errado, o trecho é cortado aqui.
-    if (vis(xCorte - 4 * M, xCorte + 4 * M)) {
-      const pL = xCorte - 2.0 * M, pR = xCorte + 1.6 * M, yP = piso - 0.95 * M;
-      // painel preto alto atrás de tudo
-      ctx.fillStyle = cor(mq([26, 28, 32])); ctx.fillRect(xCorte - 0.6 * M, piso - 3.0 * M, 3.2 * M, 2.4 * M);
-      // plataforma e as pernas
-      ctx.fillStyle = amarelo(AM_S);
-      for (const lx of [pL + 0.1 * M, xCorte - 0.2 * M, pR - 0.15 * M]) ctx.fillRect(lx, yP, 0.08 * M, piso - yP);
-      ctx.fillStyle = amarelo(AM); ctx.fillRect(pL, yP - 0.08 * M, pR - pL, 0.1 * M);
-      // cortinas pretas (lona de solda), com o brilho do plástico
-      for (const [cx0, cw] of [[pL + 0.1 * M, 1.7 * M], [xCorte - 0.1 * M, 1.5 * M]] as [number, number][]) {
-        const gc = ctx.createLinearGradient(cx0, 0, cx0 + cw, 0);
-        gc.addColorStop(0, 'rgb(20,30,26)'); gc.addColorStop(0.5, 'rgb(44,56,50)'); gc.addColorStop(1, 'rgb(18,24,22)');
-        ctx.fillStyle = gc; ctx.fillRect(cx0, yP - 1.25 * M, cw, 1.15 * M);
-        ctx.fillStyle = 'rgba(255,255,255,.18)';
-        for (let k = 0; k < 4; k++) ctx.fillRect(cx0 + (0.2 + k * 0.4) * M, yP - 1.15 * M, Math.max(1, 0.03 * M), 0.5 * M);
-      }
-      // guarda-corpo de tubo amarelo
-      ctx.strokeStyle = amarelo(AM); ctx.lineWidth = Math.max(1.5, 0.05 * M);
-      ctx.beginPath();
-      ctx.moveTo(pL, yP - 1.3 * M); ctx.lineTo(pR, yP - 1.3 * M);
-      for (const lx of [pL, xCorte - 0.15 * M, pR]) { ctx.moveTo(lx, yP - 0.05 * M); ctx.lineTo(lx, yP - 1.3 * M); }
-      // escadinhas dos dois lados
-      ctx.moveTo(pL, yP); ctx.lineTo(pL - 0.9 * M, piso); ctx.moveTo(pR, yP); ctx.lineTo(pR + 0.9 * M, piso);
-      ctx.stroke();
-      ctx.lineWidth = Math.max(1, 0.03 * M);
-      ctx.beginPath();
-      for (let k = 1; k < 4; k++) { const f = k / 4; for (const [a0, a1] of [[pL, pL - 0.9 * M], [pR, pR + 0.9 * M]]) { const sx = mix(a0, a1, f), sy = mix(yP, piso, f); ctx.moveTo(sx - 0.15 * M, sy); ctx.lineTo(sx + 0.15 * M, sy); } }
-      ctx.stroke();
-      // quadros elétricos bege com as placas vermelhas de perigo
-      for (const qx of [pR + 1.2 * M, pR + 2.0 * M]) {
-        ctx.fillStyle = cor(mq([206, 200, 182])); ctx.fillRect(qx, piso - 2.0 * M, 0.75 * M, 1.85 * M);
-        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(qx + 0.37 * M, piso - 2.0 * M, 1, 1.85 * M);
-        ctx.fillStyle = cor(mq([196, 40, 40])); ctx.fillRect(qx + 0.1 * M, piso - 1.85 * M, 0.55 * M, 0.2 * M);
-        ctx.fillStyle = 'rgb(250,250,250)'; ctx.fillRect(qx + 0.15 * M, piso - 1.6 * M, 0.45 * M, 0.12 * M);
-        ctx.fillStyle = cor(mq([90, 92, 96])); ctx.fillRect(qx + 0.05 * M, piso - 0.15 * M, 0.1 * M, 0.15 * M); ctx.fillRect(qx + 0.6 * M, piso - 0.15 * M, 0.1 * M, 0.15 * M);
-      }
+    if (vis(xCorte - AREA_CORTE.esq * M, xCorte + AREA_CORTE.dir * M)) {
+      const wA = (AREA_CORTE.esq + AREA_CORTE.dir) * M, hA = AREA_CORTE.alto * M, letraA = fonte('--font-barlow-cond', '"Barlow Condensed", "Arial Narrow", sans-serif');
+      carimbar(ctx, 'corte', `${M.toFixed(1)}|${(cv.width / Math.max(1, W))}|${escuro}|${letraA}`, xCorte - AREA_CORTE.esq * M, piso - hA, wA, hA, (cv.width / Math.max(1, W)), (c) => pintarAreaDeCorte(c, M, hA, mq, letraA));
     }
     // grade de tela preta com postes amarelos atrás da linha, por todo o galpão (como nas fotos); abre na Schlatter,
     // na área de corte e na passarela

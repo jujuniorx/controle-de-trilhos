@@ -207,3 +207,120 @@ export function poeiraNoFeixe(ctx: C2D, x: number, y0: number, y1: number, desce
   }
   ctx.globalAlpha = 1;
 }
+
+/** Tamanho do desenho da área de corte, em metros: quanto vai para a esquerda e para a direita do centro, e a altura. */
+export const AREA_CORTE = { esq: 3.5, dir: 4.9, alto: 4.25 };
+
+/**
+ * Área de corte: biombo de chapa preta, cortinas de lona de solda em tiras, plataforma amarela com guarda-corpo e
+ * escadas, e os quadros elétricos de 380 V. Origem: canto de cima, à esquerda; o chão fica no pé da tela.
+ */
+export function pintarAreaDeCorte(c: C2D, M: number, h: number, mq: Tinta, letra: string) {
+  const { chapa, gastar, sombraEmVolta, encosto, sextavado, rebite, cano, r } = pinceis(c, M, mq, 101);
+  const X = (m: number) => (m + AREA_CORTE.esq) * M, Y = (m: number) => h - m * M;
+  const pL = -2, pR = 1.6, alt = 0.95, topoGC = alt + 1.3, AM2 = misturar(AMARELO, PRETO, 0.12);
+  const placa = (t: string, x: number, y: number, w: number, a: number, fundo: string, tinta: string) => {
+    c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(x + 0.01 * M, y + 0.015 * M, w, a); c.fillStyle = fundo; c.fillRect(x, y, w, a);
+    let s = a * 0.74; c.font = `700 ${s}px ${letra}`; const l = c.measureText(t).width; if (l > w * 0.86) { s *= (w * 0.86) / l; c.font = `700 ${s}px ${letra}`; }
+    c.fillStyle = tinta; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x + w / 2, y + a * 0.54); c.textAlign = 'left';
+  };
+
+  // ---------- biombo: quadro de cantoneira com chapas pretas, queimadas de solda ----------
+  const bL = -0.75, bR = 2.6, bT = 3.05, bB = 0.42;
+  sombraEmVolta(X(bL), Y(bT), (bR - bL) * M, (bT - bB) * M, 0.2 * M);
+  const nP = 3, lP = (bR - bL) / nP;
+  for (let i = 0; i < nP; i++) {
+    const x = X(bL + i * lP);
+    chapa(x, Y(bT), lP * M, (bT - bB) * M, [58, 60, 66], { uso: 1.5, luz: 0.16, sombra: 0.5 });
+    // vinco em X da chapa, que dá rigidez, e a fuligem que sobe
+    for (const [d, k] of [[0.012, 'rgba(0,0,0,.4)'], [0, 'rgba(255,255,255,.1)']] as const) { c.strokeStyle = k; c.lineWidth = Math.max(0.7, 0.014 * M); c.beginPath(); c.moveTo(x + 0.09 * M, Y(bT - 0.1 - d)); c.lineTo(x + (lP - 0.09) * M, Y(bB + 0.1 - d)); c.moveTo(x + (lP - 0.09) * M, Y(bT - 0.1 - d)); c.lineTo(x + 0.09 * M, Y(bB + 0.1 - d)); c.stroke(); }
+    const g = c.createRadialGradient(x + lP * M * 0.5, Y(1.2), 0, x + lP * M * 0.5, Y(1.2), 1.1 * M); g.addColorStop(0, `rgba(8,6,6,${0.4 + r() * 0.2})`); g.addColorStop(1, 'rgba(8,6,6,0)'); c.fillStyle = g; c.fillRect(x, Y(bT), lP * M, (bT - bB) * M);
+  }
+  for (let i = 0; i <= nP; i++) { const x = X(bL + i * lP) - 0.035 * M; chapa(x, Y(bT), 0.07 * M, bT * M, [88, 92, 100], { uso: 1 }); for (let y = 0.7; y < bT; y += 0.55) rebite(x + 0.035 * M, Y(y)); chapa(x - 0.05 * M, Y(0.035), 0.17 * M, 0.035 * M, [88, 92, 100]); }
+  for (const y of [bT, bB + 0.06]) chapa(X(bL) - 0.035 * M, Y(y), (bR - bL + 0.07) * M, 0.065 * M, [96, 100, 108], { uso: 1 });
+  // aviso de solda no biombo
+  placa('USE VISEIRA', X(1.68), Y(2.76), 0.72 * M, 0.2 * M, cor(mq([32, 84, 160])), 'rgba(255,255,255,.95)');
+
+  // ---------- embaixo da plataforma: sombra, bancada e os tocos de trilho cortados ----------
+  { const g = c.createLinearGradient(0, Y(alt), 0, Y(0)); g.addColorStop(0, 'rgba(0,0,0,.72)'); g.addColorStop(0.7, 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; c.fillRect(X(pL), Y(alt), (pR - pL) * M, alt * M); }
+  for (const [x, y, w] of [[-1.55, 0, 0.95], [-1.4, 0.13, 0.8], [0.3, 0, 0.9]] as const) {
+    chapa(X(x), Y(y + 0.05), w * M, 0.05 * M, [104, 74, 56], { uso: 1.6 }); chapa(X(x + 0.01), Y(y + 0.1), (w - 0.02) * M, 0.06 * M, [82, 60, 48], { uso: 1.4 }); chapa(X(x), Y(y + 0.13), w * M, 0.04 * M, [150, 142, 136], { uso: 1 });
+  }
+
+  // ---------- cortinas de lona de solda: tiras verde-escuras que passam uma por cima da outra ----------
+  const cT = topoGC - 0.1, cB = alt + 0.03;
+  for (const [x0, x1] of [[pL + 0.08, -0.24], [-0.06, pR - 0.08]] as const) {
+    c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(X(x0), Y(cT), (x1 - x0) * M, (cT - cB) * M);
+    const n = 9, l = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) {
+      const x = X(x0 + i * l), w = l * 1.22 * M, fim = Y(cB + (r() - 0.5) * 0.05), torce = (r() - 0.5) * 0.05 * M;
+      c.save(); c.beginPath(); c.moveTo(x, Y(cT)); c.lineTo(x + w, Y(cT)); c.quadraticCurveTo(x + w + torce, (Y(cT) + fim) / 2, x + w, fim); c.lineTo(x, fim + 0.012 * M); c.quadraticCurveTo(x + torce, (Y(cT) + fim) / 2, x, Y(cT)); c.closePath();
+      c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 0.05 * M; c.shadowOffsetX = 0.02 * M;
+      const g = c.createLinearGradient(x, 0, x + w, 0), b = mq([44, 74, 58]);
+      g.addColorStop(0, cor(misturar(b, PRETO, 0.55))); g.addColorStop(0.2, cor(misturar(b, BRANCO, 0.12))); g.addColorStop(0.3, cor(misturar(b, BRANCO, 0.34 + r() * 0.12))); g.addColorStop(0.42, cor(b)); g.addColorStop(0.75, cor(misturar(b, PRETO, 0.3))); g.addColorStop(0.92, cor(misturar(b, BRANCO, 0.08))); g.addColorStop(1, cor(misturar(b, PRETO, 0.5)));
+      c.fillStyle = g; c.fill(); c.shadowColor = 'transparent'; c.clip();
+      const v = c.createLinearGradient(0, Y(cT), 0, fim); v.addColorStop(0, 'rgba(255,255,255,.1)'); v.addColorStop(0.35, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = v; c.fillRect(x - w, Y(cT), w * 3, h);
+      // furinhos e pingos de solda na parte de baixo
+      for (let k = 0; k < 7; k++) { c.fillStyle = r() < 0.4 ? 'rgba(210,150,90,.4)' : 'rgba(4,4,4,.6)'; c.beginPath(); c.arc(x + r() * w, mix(Y(cB), Y(cT), r() ** 2 * 0.6), (0.004 + r() * 0.008) * M, 0, 6.283); c.fill(); }
+      c.restore();
+      c.strokeStyle = cor(mq([176, 178, 180])); c.lineWidth = Math.max(0.7, 0.012 * M); c.beginPath(); c.arc(x + w * 0.45, Y(cT + 0.03), 0.03 * M, 0, 6.283); c.stroke();
+    }
+    cano([[X(x0) - 0.02 * M, Y(cT + 0.045)], [X(x1) + 0.04 * M, Y(cT + 0.045)]], 0.03 * M, mq([150, 152, 156]));
+  }
+
+  // ---------- escadas dos dois lados: longarina, degrau de chapa xadrez e corrimão ----------
+  for (const [topoX, d] of [[pL, -1], [pR, 1]] as const) {
+    const pe = topoX + d * 0.95;
+    cano([[X(topoX), Y(alt - 0.04)], [X(pe), Y(0.03)]], 0.06 * M, mq(misturar(AMARELO, PRETO, 0.38)));
+    for (let k = 1; k <= 4; k++) { const f = k / 4.6, x = mix(topoX, pe, f), y = alt * (1 - f); chapa(X(x) - 0.15 * M, Y(y), 0.3 * M, 0.045 * M, [148, 150, 154], { uso: 1.2 }); encosto(X(x) - 0.13 * M, Y(y) + 0.045 * M, 0.26 * M, 0.07 * M, 0.5); }
+    cano([[X(topoX + d * 0.05), Y(alt - 0.02)], [X(pe + d * 0.05), Y(0.03)]], 0.05 * M, mq(AMARELO));
+    cano([[X(topoX), Y(topoGC - 0.22)], [X(pe + d * 0.02), Y(0.92)], [X(pe + d * 0.05), Y(0.03)]], 0.042 * M, mq(AMARELO));
+    chapa(X(pe + d * 0.05) - 0.07 * M, Y(0.03), 0.14 * M, 0.03 * M, AM2);
+  }
+
+  // ---------- plataforma: pernas, mão-francesa, viga e rodapé ----------
+  for (const x of [pL + 0.1, -0.16, pR - 0.1]) {
+    chapa(X(x) - 0.05 * M, Y(alt), 0.1 * M, alt * M, AMARELO, { uso: 1.5, sombra: 0.45 }); chapa(X(x) - 0.11 * M, Y(0.035), 0.22 * M, 0.035 * M, AM2); encosto(X(x) - 0.05 * M, Y(alt - 0.09), 0.1 * M, 0.2 * M, 0.6);
+    for (const k of [-0.08, 0.08]) sextavado(X(x + k), Y(0.045), 0.014 * M);
+  }
+  for (const [a, b] of [[pL + 0.14, pL + 0.5], [-0.2, -0.56], [-0.12, 0.24], [pR - 0.14, pR - 0.5]] as const) cano([[X(a), Y(alt - 0.46)], [X(b), Y(alt - 0.08)]], 0.04 * M, mq(AM2));
+  chapa(X(pL) - 0.03 * M, Y(alt + 0.02), (pR - pL + 0.06) * M, 0.13 * M, AMARELO, { uso: 1.7, sombra: 0.4 });
+  c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(X(pL), Y(alt - 0.02), (pR - pL) * M, Math.max(0.8, 0.012 * M)); c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(X(pL), Y(alt - 0.034), (pR - pL) * M, Math.max(0.7, 0.008 * M));
+  for (let x = pL + 0.2; x < pR; x += 0.42) rebite(X(x), Y(alt - 0.075));
+  chapa(X(pL), Y(alt + 0.13), (pR - pL) * M, 0.11 * M, AM2, { uso: 1.4 }); // rodapé
+  { const z = 0.11 * M; c.save(); c.beginPath(); c.rect(X(pL), Y(alt + 0.13), (pR - pL) * M, z); c.clip(); c.fillStyle = 'rgba(16,16,18,.82)'; for (let x = X(pL) - z; x < X(pR) + z; x += z * 2) { c.beginPath(); c.moveTo(x, Y(alt + 0.02)); c.lineTo(x + z, Y(alt + 0.02)); c.lineTo(x + z * 2, Y(alt + 0.13)); c.lineTo(x + z, Y(alt + 0.13)); c.fill(); } c.restore(); gastar(X(pL), Y(alt + 0.13), (pR - pL) * M, z, 1.6); }
+
+  // ---------- guarda-corpo de tubo, com a luz correndo em cima ----------
+  for (const x of [pL, -0.15, pR]) { posteRedondo(c, X(x) - 0.03 * M, Y(topoGC), 0.06 * M, (topoGC - alt - 0.02) * M, mq(AMARELO)); chapa(X(x) - 0.07 * M, Y(alt + 0.05), 0.14 * M, 0.035 * M, AM2); }
+  cano([[X(pL), Y(topoGC)], [X(pR), Y(topoGC)]], 0.06 * M, mq(AMARELO)); cano([[X(pL), Y(alt + 0.66)], [X(pR), Y(alt + 0.66)]], 0.042 * M, mq(AMARELO));
+  placa('ÁREA DE CORTE', X(-1.5), Y(alt + 0.76), 0.86 * M, 0.2 * M, cor(mq([244, 240, 228])), 'rgba(20,20,24,.92)');
+
+  // ---------- quadros elétricos de 380 V, com o leito de cabos subindo pela parede ----------
+  const qT = 2.05, qB = 0.14, qw = 0.78, q0 = pR + 1.2;
+  chapa(X(q0 + 0.5), Y(AREA_CORTE.alto), 0.5 * M, (AREA_CORTE.alto - qT) * M, [126, 130, 134], { uso: 0.9, sombra: 0.4 });
+  for (let i = 0; i < 6; i++) cano([[X(q0 + 0.56 + i * 0.076), Y(AREA_CORTE.alto)], [X(q0 + 0.56 + i * 0.076), Y(qT)]], 0.045 * M, i === 2 ? [96, 40, 34] : [34, 35, 38]);
+  for (const y of [2.4, 2.85, 3.3, 3.75]) chapa(X(q0 + 0.47), Y(y), 0.56 * M, 0.04 * M, [168, 172, 176]);
+  chapa(X(q0 + 0.42), Y(AREA_CORTE.alto), 0.66 * M, 0.2 * M, [150, 154, 158], { uso: 0.8 }); // caixa que encontra a eletrocalha da parede
+  for (let i = 0; i < 2; i++) {
+    const a = q0 + i * (qw + 0.03), x = X(a), w = qw * M, creme: RGB = [204, 198, 180];
+    sombraEmVolta(x, Y(qT), w, (qT - qB) * M, 0.12 * M);
+    chapa(x + 0.02 * M, Y(qB), w - 0.04 * M, qB * M, [52, 54, 60], { uso: 1.2 }); // rodapé
+    chapa(x, Y(qT), w, (qT - qB) * M, creme, { uso: 1.1, luz: 0.22, sombra: 0.34 });
+    chapa(x - 0.02 * M, Y(qT + 0.045), w + 0.04 * M, 0.06 * M, misturar(creme, BRANCO, 0.14), { uso: 0.8 }); encosto(x, Y(qT - 0.015), w, 0.09 * M, 0.4);
+    // a porta, com a borracha em volta, as dobradiças e o fecho
+    const px = x + 0.05 * M, pw = w - 0.1 * M, pT = Y(qT - 0.09), pH = (qT - qB - 0.15) * M;
+    c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = Math.max(0.8, 0.014 * M); c.strokeRect(px, pT, pw, pH); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = Math.max(0.6, 0.007 * M); c.strokeRect(px + 0.013 * M, pT + 0.013 * M, pw, pH);
+    for (const y of [qT - 0.28, 1.1, qB + 0.24]) chapa(px - 0.022 * M, Y(y), 0.035 * M, 0.11 * M, [120, 122, 124]);
+    chapa(px + pw - 0.12 * M, Y(1.22), 0.06 * M, 0.2 * M, [42, 44, 48], { uso: 0.4 }); cano([[px + pw - 0.09 * M, Y(1.17)], [px + pw - 0.09 * M, Y(1.07)]], 0.022 * M, mq([170, 172, 176]));
+    // placas: perigo, o raio e a tensão
+    placa('PERIGO', px + 0.08 * M, pT + 0.07 * M, pw - 0.16 * M, 0.15 * M, cor(mq([188, 34, 32])), 'rgba(255,255,255,.96)');
+    placa('380 V', px + 0.08 * M, pT + 0.235 * M, pw - 0.16 * M, 0.1 * M, cor(mq([240, 238, 230])), 'rgba(20,20,24,.92)');
+    { const tx = px + pw * 0.5, ty = pT + 0.5 * M, s = 0.12 * M; c.lineJoin = 'round'; c.beginPath(); c.moveTo(tx, ty - s); c.lineTo(tx + s, ty + s * 0.75); c.lineTo(tx - s, ty + s * 0.75); c.closePath(); c.fillStyle = cor(mq([238, 192, 40])); c.fill(); c.strokeStyle = 'rgba(18,16,12,.95)'; c.lineWidth = 0.018 * M; c.stroke(); c.fillStyle = 'rgba(18,16,12,.95)'; c.beginPath(); c.moveTo(tx + s * 0.16, ty - s * 0.5); c.lineTo(tx - s * 0.3, ty + s * 0.2); c.lineTo(tx - s * 0.02, ty + s * 0.16); c.lineTo(tx - s * 0.14, ty + s * 0.62); c.lineTo(tx + s * 0.32, ty - s * 0.08); c.lineTo(tx + s * 0.04, ty - s * 0.06); c.closePath(); c.fill(); }
+    // sinaleiros, a chave geral e a grade de ventilação
+    for (const [k, luz] of [[0.2, [70, 214, 110]], [0.34, [236, 178, 52]], [0.48, [214, 52, 44]]] as [number, RGB][]) { const sx = px + pw * k, sy = Y(1.14); c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(sx, sy, 0.034 * M, 0, 6.283); c.fill(); const aceso = k < 0.3, g = c.createRadialGradient(sx - 0.008 * M, sy - 0.01 * M, 0, sx, sy, 0.026 * M); g.addColorStop(0, cor(misturar(luz, BRANCO, aceso ? 0.7 : 0.2))); g.addColorStop(1, cor(misturar(luz, PRETO, aceso ? 0 : 0.5))); c.fillStyle = g; c.beginPath(); c.arc(sx, sy, 0.026 * M, 0, 6.283); c.fill(); }
+    { const sx = px + pw * 0.3, sy = Y(0.94); c.fillStyle = cor(mq([232, 190, 44])); c.beginPath(); c.arc(sx, sy, 0.065 * M, 0, 6.283); c.fill(); c.fillStyle = cor(mq([186, 34, 32])); c.beginPath(); c.arc(sx, sy, 0.044 * M, 0, 6.283); c.fill(); chapa(sx - 0.014 * M, sy - 0.055 * M, 0.028 * M, 0.11 * M, [206, 50, 44], { uso: 0.2 }); }
+    for (let k = 0; k < 6; k++) { const y = Y(0.66 - k * 0.05); c.fillStyle = 'rgba(0,0,0,.62)'; c.fillRect(px + pw * 0.2, y, pw * 0.6, 0.022 * M); c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(px + pw * 0.2, y + 0.022 * M, pw * 0.6, Math.max(0.6, 0.008 * M)); }
+  }
+  // sombra de tudo no encontro com o chão
+  for (const [a, b] of [[pL - 1, pR + 1], [q0 - 0.05, q0 + 1.65]] as const) { const g = c.createLinearGradient(0, Y(0.1), 0, Y(0)); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.42)'); c.fillStyle = g; c.fillRect(X(a), Y(0.1), (b - a) * M, 0.1 * M); }
+}
