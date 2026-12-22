@@ -14,6 +14,7 @@ const RESPONSAVEL = 'Teste Seguranca Patio';
 function dadosBase() {
   return {
     data: '2026-09-20',
+    dataCarregamento: '2026-09-19',
     numeroDocumento: String(Math.floor(Math.random() * 900000) + 100000),
     origem: 'Rondonópolis',
     placaCavalo: 'ABC1D23',

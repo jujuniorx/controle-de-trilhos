@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Decimal } from '@prisma/client/runtime/library';
 import { prisma } from '@/lib/db';
+import { ErroRegraNegocio } from '@/lib/services/errors';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { z } from 'zod';
 import { dentroDoLimite } from '@/lib/services/limiteTaxa';

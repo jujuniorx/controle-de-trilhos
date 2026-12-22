@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { ErroRegraNegocio } from '@/lib/services/errors';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { dentroDoLimite } from '@/lib/services/limiteTaxa';
 import { ipDoCliente } from '@/lib/services/clienteIp';
@@ -25,7 +26,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     await editarMedicao(id, medicaoId, usuario, entrada.data);
     return resposta({ sucesso: true });
   } catch (err) {
-    return resposta({ erro: err instanceof Error ? err.message : 'Não foi possível corrigir a medição.' }, 400);
+    return resposta({ erro: err instanceof ErroRegraNegocio ? err.message : 'Não foi possível corrigir a medição.' }, 400);
   }
 }
 
@@ -38,6 +39,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     await removerMedicao(id, medicaoId, usuario);
     return resposta({ sucesso: true });
   } catch (err) {
-    return resposta({ erro: err instanceof Error ? err.message : 'Não foi possível apagar a medição.' }, 400);
+    return resposta({ erro: err instanceof ErroRegraNegocio ? err.message : 'Não foi possível apagar a medição.' }, 400);
   }
 }

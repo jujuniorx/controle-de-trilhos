@@ -1,3 +1,4 @@
+import { ErroRegraNegocio } from '@/lib/services/errors';
 import { prisma } from '@/lib/db';
 import { Decimal } from '@prisma/client/runtime/library';
 
@@ -17,7 +18,7 @@ async function recalcularGrupo(tx: Parameters<Parameters<typeof prisma.$transact
 async function medicaoDoRecebimento(movimentacaoId: string, medicaoId: string) {
   const medicao = await prisma.medicao.findUnique({ where: { id: medicaoId }, include: { grupo: true } });
   if (!medicao || medicao.grupo.movimentacaoId !== movimentacaoId) {
-    throw new Error('Medição não encontrada neste recebimento.');
+    throw new ErroRegraNegocio('Medição não encontrada neste recebimento.');
   }
   return medicao;
 }

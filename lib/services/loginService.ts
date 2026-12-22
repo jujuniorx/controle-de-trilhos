@@ -1,8 +1,7 @@
 import { prisma } from '@/lib/db';
 import { verificarSegredo, criarSessao, gastarTempoDeVerificacao } from '@/lib/services/auth';
-
-const MAX_TENTATIVAS = 5;
-const BLOQUEIO_MINUTOS = 15;
+import { registrarAuditoria } from '@/lib/services/auditoria';
+import { contarTentativa, limparTentativas } from '@/lib/services/tentativas';
 
 export interface ResultadoLogin {
   ok: boolean;
@@ -19,18 +18,18 @@ export interface ResultadoLogin {
  * script de criação, então comparar em minúsculas nunca rejeita um login
  * válido e evita o usuário "Paula" não bater com "paula".
  */
-const TETO_GLOBAL = 20; // tentativas erradas por usuário, vindas de qualquer computador
-
 export async function autenticar(identificador: string, senha: string, ip = 'desconhecido'): Promise<ResultadoLogin> {
-  const chave = identificador.trim().toLowerCase();
-  // Bloqueio por usuário E computador: quem erra a senha só trava a própria tentativa, não a conta de todos.
+  // Tamanho máximo: um texto gigante só serviria para gastar o servidor no cálculo da senha.
+  const chave = identificador.trim().toLowerCase().slice(0, 120);
+  if (!chave || !senha || senha.length > 200) return { ok: false, erro: 'Usuário/e-mail ou senha inválidos.' };
+  // Por usuário E computador (quem erra só trava a própria tentativa), por computador (testar a mesma senha em várias contas)
+  // e por conta (tentativas vindas de vários computadores).
   const chaveIp = `${chave}@${ip}`;
-  const tentativa = await prisma.loginAttempt.findUnique({ where: { identificador: chaveIp } });
-  const global = await prisma.loginAttempt.findUnique({ where: { identificador: chave } });
-  const agora = new Date();
-  if ((tentativa?.bloqueadoAte && tentativa.bloqueadoAte > agora) || (global?.bloqueadoAte && global.bloqueadoAte > agora)) {
+  const { pode, ultima } = await contarTentativa([{ chave: chaveIp, maximo: 5 }, { chave: `computador@${ip}`, maximo: 40 }, { chave, maximo: 20 }]);
+  if (!pode) {
     return { ok: false, erro: 'Conta temporariamente bloqueada. Tente novamente mais tarde.' };
   }
+  const agora = new Date();
 
   const user = await prisma.user.findFirst({
     where: { OR: [{ email: { equals: chave, mode: 'insensitive' } }, { username: { equals: chave, mode: 'insensitive' } }] },
@@ -39,26 +38,12 @@ export async function autenticar(identificador: string, senha: string, ip = 'des
 
   // Conta desativada é tratada como credencial inválida (não revela que a conta existe).
   if (!user || !user.ativo || !senhaValida) {
-    // Se o bloqueio anterior já venceu, a contagem recomeça do zero (senão uma falha renova o bloqueio para sempre).
-    const baseIp = tentativa?.bloqueadoAte && tentativa.bloqueadoAte <= agora ? 0 : (tentativa?.tentativas ?? 0);
-    const baseGlobal = global?.bloqueadoAte && global.bloqueadoAte <= agora ? 0 : (global?.tentativas ?? 0);
-    const novasTentativas = baseIp + 1;
-    const novasGlobais = baseGlobal + 1;
-    const bloqueio = new Date(Date.now() + BLOQUEIO_MINUTOS * 60 * 1000);
-    await prisma.loginAttempt.upsert({
-      where: { identificador: chaveIp },
-      create: { identificador: chaveIp, tentativas: 1 },
-      update: { tentativas: novasTentativas, bloqueadoAte: novasTentativas >= MAX_TENTATIVAS ? bloqueio : null },
-    });
-    await prisma.loginAttempt.upsert({
-      where: { identificador: chave },
-      create: { identificador: chave, tentativas: 1 },
-      update: { tentativas: novasGlobais, bloqueadoAte: novasGlobais >= TETO_GLOBAL ? bloqueio : null },
-    });
+    // Fica em Usuários > Segurança, para o dono ver.
+    if (ultima && user?.ativo) await registrarAuditoria({ userId: user.id, nome: user.nome }, 'Entrada bloqueada', `5 senhas erradas seguidas na conta de ${user.nome}`);
     return { ok: false, erro: 'Usuário/e-mail ou senha inválidos.' };
   }
 
-  await prisma.loginAttempt.deleteMany({ where: { identificador: { in: [chaveIp, chave] } } });
+  await limparTentativas([chaveIp, chave, `computador@${ip}`]);
   // Registra o último acesso (a tela de Usuários mostra). Falha aqui não pode impedir o login.
   await prisma.user.update({ where: { id: user.id }, data: { ultimoLoginEm: agora } }).catch(() => undefined);
   const { token, expiresAt } = await criarSessao(user.id);

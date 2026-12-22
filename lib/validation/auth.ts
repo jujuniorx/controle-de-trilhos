@@ -5,7 +5,8 @@ export const trocarSenhaSchema = z
     senhaAtual: z.string().min(1, 'Informe a senha atual.'),
     novaSenha: z
       .string()
-      .min(8, 'A nova senha precisa ter ao menos 8 caracteres.')
+      .min(10, 'A nova senha precisa ter ao menos 10 caracteres.')
+      .max(200, 'A nova senha é longa demais.')
       .regex(/[A-Za-z]/, 'A nova senha precisa ter ao menos uma letra.')
       .regex(/[0-9]/, 'A nova senha precisa ter ao menos um número.'),
     confirmacao: z.string().min(1, 'Confirme a nova senha.'),

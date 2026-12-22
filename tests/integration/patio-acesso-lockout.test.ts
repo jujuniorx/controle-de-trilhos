@@ -11,11 +11,11 @@ const PIN_IDENTIFICADOR = 'PATIO_PIN';
 describe('verificarPinComBloqueio — proteção contra força bruta do PIN do Pátio', () => {
   beforeAll(async () => {
     process.env.PATIO_PIN_HASH = await hashSegredo('1234');
-    await prisma.loginAttempt.deleteMany({ where: { identificador: PIN_IDENTIFICADOR } });
+    await prisma.loginAttempt.deleteMany({ where: { identificador: { startsWith: PIN_IDENTIFICADOR } } });
   });
 
   afterEach(async () => {
-    await prisma.loginAttempt.deleteMany({ where: { identificador: PIN_IDENTIFICADOR } });
+    await prisma.loginAttempt.deleteMany({ where: { identificador: { startsWith: PIN_IDENTIFICADOR } } });
   });
 
   it('bloqueia após 5 tentativas falhas, mesmo informando o PIN correto em seguida', async () => {
@@ -41,7 +41,7 @@ describe('verificarPinComBloqueio — proteção contra força bruta do PIN do P
   });
 
   afterAll(async () => {
-    await prisma.loginAttempt.deleteMany({ where: { identificador: PIN_IDENTIFICADOR } });
+    await prisma.loginAttempt.deleteMany({ where: { identificador: { startsWith: PIN_IDENTIFICADOR } } });
     await prisma.$disconnect();
   });
 });

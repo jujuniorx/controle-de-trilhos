@@ -7,6 +7,7 @@ export type TipoDeConta = (typeof TIPOS_DE_CONTA)[number];
 const senha = z
   .string()
   .min(10, 'A senha precisa ter ao menos 10 caracteres.')
+  .max(200, 'A senha é longa demais.')
   .regex(/[A-Za-z]/, 'A senha precisa ter ao menos uma letra.')
   .regex(/[0-9]/, 'A senha precisa ter ao menos um número.');
 

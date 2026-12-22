@@ -15,6 +15,12 @@ export async function registrarAuditoria(
   }
 }
 
+/** O que mexe com contas e entrada: é o que o dono acompanha em Usuários > Segurança. */
+const ACOES_DE_CONTA = ['Entrada bloqueada', 'Conta criada', 'Conta desativada', 'Conta reativada', 'Senha redefinida', 'Senha trocada', 'Tipo de conta alterado', 'Acessos alterados', 'Aparelhos desconectados'];
+export function listarAvisosDeConta(limite = 8) {
+  return prisma.logAuditoria.findMany({ where: { acao: { in: ACOES_DE_CONTA } }, orderBy: { criadoEm: 'desc' }, take: limite });
+}
+
 export function listarAuditoria(limite = 200) {
   return prisma.logAuditoria.findMany({ orderBy: { criadoEm: 'desc' }, take: limite });
 }

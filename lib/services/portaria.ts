@@ -79,7 +79,7 @@ export async function listarPortaria() {
 export type ItemPortaria = Awaited<ReturnType<typeof listarPortaria>>[number];
 
 async function carregarRemetido(id: string) {
-  const mov = await prisma.movimentacao.findFirst({ where: { id, tipo: 'REMETIDO' }, select: SELECT_PORTARIA });
+  const mov = await prisma.movimentacao.findFirst({ where: { id: String(id), tipo: 'REMETIDO' }, select: SELECT_PORTARIA });
   if (!mov) throw new ErroRegraNegocio('Remetido não encontrado.');
   return mov;
 }
@@ -146,7 +146,7 @@ export async function registrarChegadaCarreta(id: string, dados: DadosPortaria, 
  * remetido (vai para a Lixeira, restaurável por qualquer admin). Depois de liberada, não pode mais.
  */
 export async function apagarCarretaPelaPortaria(id: string, ator: { userId: string; nome: string }): Promise<void> {
-  const mov = await prisma.movimentacao.findFirst({ where: { id, tipo: 'REMETIDO' }, select: { chegadaPortariaEm: true, carretaLiberadaEm: true, saidaPortariaEm: true } });
+  const mov = await prisma.movimentacao.findFirst({ where: { id: String(id), tipo: 'REMETIDO' }, select: { chegadaPortariaEm: true, carretaLiberadaEm: true, saidaPortariaEm: true } });
   if (!mov) throw new ErroRegraNegocio('Carreta não encontrada.');
   if (!mov.chegadaPortariaEm || mov.carretaLiberadaEm || mov.saidaPortariaEm) {
     throw new ErroRegraNegocio('Só dá para apagar a carreta que chegou e ainda não foi liberada pelo Pátio.');
@@ -260,7 +260,7 @@ export async function dadosPortariaDoRemetido(id: string) {
 
 /** Dados para a ficha em PDF da Portaria (nenhuma medição). */
 export async function buscarFichaPortaria(id: string) {
-  const m = await prisma.movimentacao.findFirst({ where: { id, tipo: 'REMETIDO' }, select: SELECT_PORTARIA });
+  const m = await prisma.movimentacao.findFirst({ where: { id: String(id), tipo: 'REMETIDO' }, select: SELECT_PORTARIA });
   if (!m) return null;
   const estado = estadoPortaria(m);
   return {

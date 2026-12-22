@@ -2,11 +2,7 @@ import crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { verificarSegredo } from '@/lib/services/auth';
-
-// Mesmos parâmetros de lockout usados em lib/services/loginService.ts, para
-// consistência entre os dois fluxos de autenticação da aplicação.
-const MAX_TENTATIVAS = 5;
-const BLOQUEIO_MINUTOS = 15;
+import { freiosDoCodigo, limparTentativas, podeTentar } from '@/lib/services/tentativas';
 
 // O PIN do Pátio é um segredo único compartilhado (não por usuário), então o
 // LoginAttempt correspondente usa um identificador fixo em vez de um e-mail.
@@ -63,78 +59,22 @@ export async function verificarPin(pinInformado: string): Promise<boolean> {
 }
 
 /**
- * Verifica o PIN do Pátio com proteção contra força bruta, reaproveitando o
- * modelo LoginAttempt (mesmo mecanismo de lockout de autenticar() em
- * loginService.ts: 5 tentativas / bloqueio de 15 minutos, limpo no sucesso).
- * Deve ser o ponto de entrada usado pela Server Action de acesso do Pátio —
- * verificarPin() sozinho não tem proteção contra força bruta.
+ * Verifica o PIN do Pátio com proteção contra força bruta (ver lib/services/tentativas.ts).
+ * É o ponto de entrada da ação de acesso: verificarPin() sozinho não tem freio.
+ * Banco fora do ar nega o acesso (nunca libera sem ter contado a tentativa).
  */
 export async function verificarPinComBloqueio(pinInformado: string, ip = 'desconhecido'): Promise<ResultadoVerificacaoPin> {
-  // Bloqueio por computador (um aparelho errando não trava o Pátio inteiro) e teto global para tentativa em massa.
-  const chaveIp = `${PIN_IDENTIFICADOR}@${ip}`;
-  const TETO_GLOBAL_PIN = 30;
-  let tentativa;
-  let global;
+  const freios = freiosDoCodigo(PIN_IDENTIFICADOR, ip);
   try {
-    tentativa = await prisma.loginAttempt.findUnique({ where: { identificador: chaveIp } });
-    global = await prisma.loginAttempt.findUnique({ where: { identificador: PIN_IDENTIFICADOR } });
+    if (pinInformado.length > 40) return { ok: false, erro: 'Código inválido.' };
+    if (!(await podeTentar(freios))) return { ok: false, erro: 'Código bloqueado temporariamente. Tente novamente mais tarde.' };
+    if (!(await verificarPin(pinInformado))) return { ok: false, erro: 'Código inválido.' };
+    await limparTentativas(freios.map((f) => f.chave));
+    return { ok: true };
   } catch (erro) {
     if (!erroDeConexaoComBanco(erro)) throw erro;
     return { ok: false, erro: MSG_BANCO_INDISPONIVEL };
   }
-
-  const agora = new Date();
-  if ((tentativa?.bloqueadoAte && tentativa.bloqueadoAte > agora) || (global?.bloqueadoAte && global.bloqueadoAte > agora)) {
-    return { ok: false, erro: 'Código bloqueado temporariamente. Tente novamente mais tarde.' };
-  }
-
-  // Puramente Argon2 contra a variável de ambiente — não toca o banco, então
-  // nenhum catch de indisponibilidade é necessário aqui.
-  const valido = await verificarPin(pinInformado);
-
-  if (!valido) {
-    // O PIN em si não bateu (não é falha de infraestrutura): registra a
-    // tentativa normalmente. Se o próprio registro falhar por indisponibilidade
-    // do banco, não dá para distinguir com segurança "PIN errado" de "não sei
-    // dizer" — nega com a mensagem de indisponibilidade em vez de "Código
-    // inválido.", para não contar silenciosamente um problema de infra como
-    // tentativa incorreta nem deixar passar sem registrar no rate limiting.
-    try {
-      // Se o bloqueio anterior já venceu, a contagem recomeça do zero (senão uma falha renova o bloqueio para sempre).
-      const baseIp = tentativa?.bloqueadoAte && tentativa.bloqueadoAte <= agora ? 0 : (tentativa?.tentativas ?? 0);
-      const baseGlobal = global?.bloqueadoAte && global.bloqueadoAte <= agora ? 0 : (global?.tentativas ?? 0);
-      const novasTentativas = baseIp + 1;
-      const novasGlobais = baseGlobal + 1;
-      const bloqueio = new Date(Date.now() + BLOQUEIO_MINUTOS * 60 * 1000);
-      await prisma.loginAttempt.upsert({
-        where: { identificador: chaveIp },
-        create: { identificador: chaveIp, tentativas: 1 },
-        update: { tentativas: novasTentativas, bloqueadoAte: novasTentativas >= MAX_TENTATIVAS ? bloqueio : null },
-      });
-      await prisma.loginAttempt.upsert({
-        where: { identificador: PIN_IDENTIFICADOR },
-        create: { identificador: PIN_IDENTIFICADOR, tentativas: 1 },
-        update: { tentativas: novasGlobais, bloqueadoAte: novasGlobais >= TETO_GLOBAL_PIN ? bloqueio : null },
-      });
-    } catch (erro) {
-      if (!erroDeConexaoComBanco(erro)) throw erro;
-      return { ok: false, erro: MSG_BANCO_INDISPONIVEL };
-    }
-    return { ok: false, erro: 'Código inválido.' };
-  }
-
-  // PIN certo, mas ainda falta limpar o contador de tentativas. Se o banco
-  // cair bem aqui, nega o acesso mesmo assim (fail-safe) em vez de devolver
-  // ok:true sem ter confirmado a limpeza — criarAcessoPatio() mais adiante
-  // também depende do banco, então não haveria acesso de verdade de qualquer
-  // forma, e negar aqui evita um ok:true que não se sustenta.
-  try {
-    await prisma.loginAttempt.deleteMany({ where: { identificador: { in: [chaveIp, PIN_IDENTIFICADOR] } } });
-  } catch (erro) {
-    if (!erroDeConexaoComBanco(erro)) throw erro;
-    return { ok: false, erro: MSG_BANCO_INDISPONIVEL };
-  }
-  return { ok: true };
 }
 
 function hashToken(token: string): string {
@@ -152,4 +92,15 @@ export async function validarAcessoPatio(token: string): Promise<boolean> {
   const registro = await prisma.patioAcessoToken.findUnique({ where: { tokenHash: hashToken(token) } });
   if (!registro || registro.revokedAt || registro.expiresAt < new Date()) return false;
   return true;
+}
+
+/** Quantos aparelhos continuam com o acesso do Pátio valendo. */
+export function contarAparelhosDoPatio(): Promise<number> {
+  return prisma.patioAcessoToken.count({ where: { revokedAt: null, expiresAt: { gt: new Date() } } });
+}
+
+/** Celular perdido ou gente que saiu: todos os aparelhos do Pátio precisam do código de novo. */
+export async function desconectarPatio(): Promise<number> {
+  const { count } = await prisma.patioAcessoToken.updateMany({ where: { revokedAt: null, expiresAt: { gt: new Date() } }, data: { revokedAt: new Date() } });
+  return count;
 }

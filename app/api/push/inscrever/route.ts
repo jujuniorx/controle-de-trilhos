@@ -8,8 +8,19 @@ import { dentroDoLimite } from '@/lib/services/limiteTaxa';
 import { ipDoCliente } from '@/lib/services/clienteIp';
 import { papelNaManutencao, podeEntrar } from '@/lib/domain/acessos';
 
+// Só os serviços de aviso dos navegadores: o servidor manda mensagem para esse endereço, então ele não pode ser qualquer um.
+const SERVICOS_DE_AVISO = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+function enderecoDeAviso(texto: string): boolean {
+  try {
+    const u = new URL(texto);
+    return u.protocol === 'https:' && u.port === '' && !u.username && SERVICOS_DE_AVISO.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 const inscricaoSchema = z.object({
-  endpoint: z.url().max(1000),
+  endpoint: z.string().max(1000).refine(enderecoDeAviso, 'Endereço de aviso desconhecido.'),
   keys: z.object({ p256dh: z.string().min(1).max(300), auth: z.string().min(1).max(100) }),
   // Tela onde a pessoa ligou os avisos: quem tem mais de um setor recebe os avisos dessa área.
   area: z.enum(['manutencao']).optional(),

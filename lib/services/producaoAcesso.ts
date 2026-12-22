@@ -1,31 +1,40 @@
 import crypto from 'crypto';
-import { prisma } from '@/lib/db';
 import { verificarSegredo } from '@/lib/services/auth';
+import { freiosDoCodigo, limparTentativas, podeTentar } from '@/lib/services/tentativas';
 
-// Mesmo lockout do Pátio: 5 tentativas por aparelho, bloqueio de 15 minutos, teto global de 30.
-const MAX_TENTATIVAS = 5;
-const BLOQUEIO_MINUTOS = 15;
-const TETO_GLOBAL = 30;
 const IDENTIFICADOR = 'PRODUCAO_PIN';
 
 export const COOKIE_PRODUCAO = 'acesso_producao';
 
-/** Cookie assinado com o próprio hash do PIN: trocar o PIN invalida as sessões antigas. */
-function assinatura(hash: string): string {
-  return crypto.createHmac('sha256', hash).update('producao-ok').digest('hex');
+const DIAS = 90;
+export const DURACAO_COOKIE_PRODUCAO = 60 * 60 * 24 * DIAS;
+/** Até aqui vale também o formato antigo do cookie (sem validade), para ninguém do turno ser desconectado na troca. */
+const FIM_DO_FORMATO_ANTIGO = Date.UTC(2027, 0, 31);
+
+/** Assinatura feita com o próprio hash do PIN: trocar o PIN desconecta todos os aparelhos. */
+function assinar(hash: string, texto: string): string {
+  return crypto.createHmac('sha256', hash).update(texto).digest('hex');
 }
 
-export function cookieProducaoValido(valor: string | undefined): boolean {
+function iguais(a: string, b: string): boolean {
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+/** O cookie é "validade.assinatura": a validade é conferida no servidor, não só pelo navegador. */
+export function cookieProducaoValido(valor: string | undefined, agora = Date.now()): boolean {
   const hash = process.env.PRODUCAO_PIN_HASH;
   if (!hash || !valor) return false;
-  const esperado = Buffer.from(assinatura(hash));
-  const recebido = Buffer.from(valor);
-  return esperado.length === recebido.length && crypto.timingSafeEqual(esperado, recebido);
+  const [ate, assinatura] = valor.split('.');
+  if (assinatura === undefined) return agora < FIM_DO_FORMATO_ANTIGO && iguais(valor, assinar(hash, 'producao-ok'));
+  return /^\d{13}$/.test(ate) && Number(ate) > agora && iguais(assinatura, assinar(hash, `producao:${ate}`));
 }
 
-export function valorCookieProducao(): string | null {
+export function valorCookieProducao(agora = Date.now()): string | null {
   const hash = process.env.PRODUCAO_PIN_HASH;
-  return hash ? assinatura(hash) : null;
+  if (!hash) return null;
+  const ate = String(agora + DURACAO_COOKIE_PRODUCAO * 1000);
+  return `${ate}.${assinar(hash, `producao:${ate}`)}`;
 }
 
 export interface ResultadoPinProducao {
@@ -37,34 +46,10 @@ export async function verificarPinProducaoComBloqueio(pin: string, ip = 'desconh
   const hash = process.env.PRODUCAO_PIN_HASH;
   if (!hash) return { ok: false, erro: 'Acesso da Produção não configurado. Avise o escritório.' };
 
-  const chave = `${IDENTIFICADOR}@${ip}`;
-  const [tentativa, global] = await Promise.all([
-    prisma.loginAttempt.findUnique({ where: { identificador: chave } }),
-    prisma.loginAttempt.findUnique({ where: { identificador: IDENTIFICADOR } }),
-  ]);
-  const agora = new Date();
-  if ((tentativa?.bloqueadoAte && tentativa.bloqueadoAte > agora) || (global?.bloqueadoAte && global.bloqueadoAte > agora)) {
-    return { ok: false, erro: 'Código bloqueado temporariamente. Tente novamente mais tarde.' };
-  }
-
-  const valido = await verificarSegredo(pin.trim(), hash);
-  if (!valido) {
-    const bloqueio = new Date(Date.now() + BLOQUEIO_MINUTOS * 60 * 1000);
-    const novoIp = (tentativa?.bloqueadoAte && tentativa.bloqueadoAte <= agora ? 0 : (tentativa?.tentativas ?? 0)) + 1;
-    const novoGlobal = (global?.bloqueadoAte && global.bloqueadoAte <= agora ? 0 : (global?.tentativas ?? 0)) + 1;
-    await prisma.loginAttempt.upsert({
-      where: { identificador: chave },
-      create: { identificador: chave, tentativas: 1 },
-      update: { tentativas: novoIp, bloqueadoAte: novoIp >= MAX_TENTATIVAS ? bloqueio : null },
-    });
-    await prisma.loginAttempt.upsert({
-      where: { identificador: IDENTIFICADOR },
-      create: { identificador: IDENTIFICADOR, tentativas: 1 },
-      update: { tentativas: novoGlobal, bloqueadoAte: novoGlobal >= TETO_GLOBAL ? bloqueio : null },
-    });
-    return { ok: false, erro: 'Código inválido.' };
-  }
-
-  await prisma.loginAttempt.deleteMany({ where: { identificador: { in: [chave, IDENTIFICADOR] } } });
+  if (pin.length > 40) return { ok: false, erro: 'Código inválido.' };
+  const freios = freiosDoCodigo(IDENTIFICADOR, ip);
+  if (!(await podeTentar(freios))) return { ok: false, erro: 'Código bloqueado temporariamente. Tente novamente mais tarde.' };
+  if (!(await verificarSegredo(pin.trim(), hash))) return { ok: false, erro: 'Código inválido.' };
+  await limparTentativas(freios.map((f) => f.chave));
   return { ok: true };
 }

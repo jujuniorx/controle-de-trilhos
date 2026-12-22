@@ -1,8 +1,10 @@
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
 import { prisma } from '@/lib/db';
 import { hashSegredo } from '@/lib/services/auth';
 import { autenticar } from '@/lib/services/loginService';
 import { loginAction } from '@/app/admin/login/actions';
+
+vi.mock('next/headers', () => ({ headers: async () => new Headers(), cookies: async () => ({ set: () => {} }) }));
 
 describe('autenticar', () => {
   it('bloqueia após 5 tentativas falhas', async () => {

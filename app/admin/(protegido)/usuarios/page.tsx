@@ -2,6 +2,10 @@ import { requireAdmin } from '@/lib/services/requireAdmin';
 import { listarUsuarios } from '@/lib/services/usuarios';
 import { NovoUsuarioForm } from './NovoUsuarioForm';
 import { AcoesUsuario } from './AcoesUsuario';
+import { Seguranca } from './Seguranca';
+import { listarAvisosDeConta } from '@/lib/services/auditoria';
+import { contarSessoesAbertas } from '@/lib/services/auth';
+import { contarAparelhosDoPatio } from '@/lib/services/patioAcesso';
 import { AtualizarBanco } from './AtualizarBanco';
 import { esquemaPrecisaAtualizar } from '@/lib/services/esquema';
 import { SETORES_EXTRAS, limparExtras } from '@/lib/domain/acessos';
@@ -15,7 +19,11 @@ function fmtDataHora(d: Date | null): string {
 export default async function UsuariosPage() {
   const sessao = await requireAdmin();
   const ehDono = sessao.role === 'DONO';
-  const [usuarios, bancoPendente] = await Promise.all([listarUsuarios(), esquemaPrecisaAtualizar()]);
+  const [usuarios, bancoPendente, seguranca] = await Promise.all([
+    listarUsuarios(),
+    esquemaPrecisaAtualizar(),
+    ehDono ? Promise.all([contarAparelhosDoPatio(), contarSessoesAbertas(), listarAvisosDeConta()]) : null,
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6">
@@ -66,6 +74,15 @@ export default async function UsuariosPage() {
           </tbody>
         </table>
       </div>
+
+      {seguranca && (
+        <Seguranca
+          patio={seguranca[0]}
+          pessoas={seguranca[1].pessoas}
+          aparelhos={seguranca[1].aparelhos}
+          avisos={seguranca[2].map((a) => ({ id: a.id, quando: fmtDataHora(a.criadoEm), acao: a.acao, descricao: a.descricao, quem: a.usuarioNome }))}
+        />
+      )}
     </main>
   );
 }

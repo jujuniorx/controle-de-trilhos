@@ -1,6 +1,7 @@
 import argon2 from 'argon2';
 import crypto from 'crypto';
 import { prisma } from '@/lib/db';
+import { limparTentativas, podeTentar } from '@/lib/services/tentativas';
 
 export async function hashSegredo(valor: string): Promise<string> {
   return argon2.hash(valor);
@@ -66,13 +67,35 @@ export async function trocarSenha(
   userId: string,
   senhaAtual: string,
   novaSenha: string,
+  tokenAtual?: string,
 ): Promise<{ ok: boolean; erro?: string }> {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) return { ok: false, erro: 'Usuário não encontrado.' };
 
+  // Quem pega o computador aberto não pode ficar testando a senha atual.
+  const freio = `troca-senha:${userId}`;
+  if (!(await podeTentar([{ chave: freio, maximo: 5 }]))) return { ok: false, erro: 'Muitas tentativas. Espere 15 minutos.' };
   const senhaAtualValida = await verificarSegredo(senhaAtual, user.senhaHash);
   if (!senhaAtualValida) return { ok: false, erro: 'Senha atual incorreta.' };
 
   await prisma.user.update({ where: { id: userId }, data: { senhaHash: await hashSegredo(novaSenha) } });
+  await limparTentativas([freio]);
+  // Se alguém estava usando a senha antiga em outro aparelho, cai agora. Só este continua conectado.
+  await prisma.session.updateMany({ where: { userId, revokedAt: null, ...(tokenAtual ? { NOT: { tokenHash: hashToken(tokenAtual) } } : {}) }, data: { revokedAt: new Date() } });
   return { ok: true };
+}
+
+/** Pessoas com sessão aberta agora (uma pessoa pode estar em mais de um aparelho). */
+export async function contarSessoesAbertas(): Promise<{ aparelhos: number; pessoas: number }> {
+  const abertas = await prisma.session.groupBy({ by: ['userId'], where: { revokedAt: null, expiresAt: { gt: new Date() } }, _count: { _all: true } });
+  return { pessoas: abertas.length, aparelhos: abertas.reduce((n, a) => n + a._count._all, 0) };
+}
+
+/** Todo mundo precisa entrar de novo, menos quem apertou o botão (neste aparelho). */
+export async function desconectarTodos(tokenAtual: string | undefined): Promise<number> {
+  const { count } = await prisma.session.updateMany({
+    where: { revokedAt: null, expiresAt: { gt: new Date() }, ...(tokenAtual ? { NOT: { tokenHash: hashToken(tokenAtual) } } : {}) },
+    data: { revokedAt: new Date() },
+  });
+  return count;
 }

@@ -1,6 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
+import { desconectarTodos } from '@/lib/services/auth';
+import { desconectarPatio } from '@/lib/services/patioAcesso';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { registrarAuditoria } from '@/lib/services/auditoria';
 import { alterarAtivo, criarUsuario, redefinirSenha, salvarAcessosExtras, trocarTipoDeConta } from '@/lib/services/usuarios';
@@ -101,6 +104,21 @@ export async function salvarAcessosAction(userId: string, setores: string[], tip
     await registrarAuditoria(ator, 'Acessos alterados', `${nome}: acessos extras ${resumo}`);
     revalidatePath('/admin/usuarios');
     return { sucesso: `Conta de ${nome} salva.` };
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+}
+
+/** Segurança: derruba os aparelhos do Pátio (código) ou todas as contas abertas, menos esta. Só o dono. */
+export async function desconectarAction(quem: 'patio' | 'contas'): Promise<EstadoUsuarios> {
+  try {
+    const ator = await exigirDono();
+    if (quem !== 'patio' && quem !== 'contas') return { erro: 'Opção inválida.' };
+    const n = quem === 'patio' ? await desconectarPatio() : await desconectarTodos((await cookies()).get('sessao_admin')?.value);
+    const texto = quem === 'patio' ? `${n} acesso(s) do Pátio encerrado(s)` : `${n} sessão(ões) de contas encerrada(s)`;
+    await registrarAuditoria(ator, 'Aparelhos desconectados', texto);
+    revalidatePath('/admin/usuarios');
+    return { sucesso: `${texto}. Para voltar, é só entrar de novo.` };
   } catch (e) {
     return { erro: mensagem(e) };
   }

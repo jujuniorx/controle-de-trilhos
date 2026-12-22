@@ -2,7 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { verificarPinProducaoComBloqueio, valorCookieProducao, COOKIE_PRODUCAO } from '@/lib/services/producaoAcesso';
+import { verificarPinProducaoComBloqueio, valorCookieProducao, COOKIE_PRODUCAO, DURACAO_COOKIE_PRODUCAO } from '@/lib/services/producaoAcesso';
 import { ipDoCliente } from '@/lib/services/clienteIp';
 
 export interface EstadoLoginProducao {
@@ -14,6 +14,6 @@ export async function loginProducaoAction(_anterior: EstadoLoginProducao, formDa
   if (!resultado.ok) return { erro: resultado.erro };
   const valor = valorCookieProducao();
   if (!valor) return { erro: 'Acesso da Produção não configurado. Avise o escritório.' };
-  (await cookies()).set(COOKIE_PRODUCAO, valor, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 90, path: '/' });
+  (await cookies()).set(COOKIE_PRODUCAO, valor, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: DURACAO_COOKIE_PRODUCAO, path: '/' });
   redirect('/producao');
 }

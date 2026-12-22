@@ -69,6 +69,8 @@ export function middleware(request: NextRequest) {
     // para um destino do atacante.
     "base-uri 'self'",
     "form-action 'self'",
+    "connect-src 'self'",
+    "worker-src 'self'",
   ].join('; ');
 
   // Propaga o nonce e o CSP na própria requisição: é assim que o Next.js

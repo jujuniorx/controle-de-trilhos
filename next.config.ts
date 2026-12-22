@@ -1,8 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  // Redeploy attempt
+  poweredByHeader: false, // não conta qual tecnologia roda aqui
   agentRules: false,
   // Relato da manutenção leva foto e áudio juntos (o áudio do iPhone chega a ~2 MB): passa de 1 MB. Abaixo dos 4,5 MB da Vercel.
   experimental: { serverActions: { bodySizeLimit: '4mb' } },
@@ -14,7 +13,7 @@ const nextConfig: NextConfig = {
     return [
       // Páginas autenticadas nunca ficam em cache (botão Voltar depois de sair não mostra dados).
       {
-        source: "/(admin|portaria|patio|manutencao)/:path*",
+        source: "/(admin|portaria|patio|manutencao|producao)/:path*",
         headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
       },
       {
