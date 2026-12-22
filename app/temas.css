@@ -76,10 +76,7 @@ html[data-tema="escuro"]:root :is(.area-admin, .area-patio) {
 
 /* ---------- AZUL-MARINHO ---------- */
 /* A entrada e os logins continuam no azul da marca quando o tema é o Escuro. */
-html[data-tema="escuro"]:root body:has(.home-entrada, .entrada-tela),
-html[data-tema="escuro"]:root body:has(.home-entrada, .entrada-tela) :is(.area-admin, .area-patio),
-html[data-tema="azul"]:root,
-html[data-tema="azul"]:root :is(.area-admin, .area-patio) {
+html[data-tema="escuro"]:root body:has(.home-entrada, .entrada-tela), html[data-tema="escuro"]:root body:has(.home-entrada, .entrada-tela) :is(.area-admin, .area-patio) {
   color-scheme: dark;
   --g0: #050a1c; --g1: #0a1130; --g2: #0f1840; --g3: #16214f; --g4: #1e2b63; --g5: #2c3b7d; --g6: #4a5a9e;
   --b0: #101c4a; --b1: #18286a; --b2: #2f48c9; --b3: #4f6bff; --b4: #8098ff; --b5: #b4c2ff; --b6: #dbe2ff;
@@ -110,71 +107,6 @@ html[data-tema="azul"]:root :is(.area-admin, .area-patio) {
   --v-accent: #6b86ff; --v-scroll: #2c3b7d;
   --v-home-haze: radial-gradient(closest-side, rgba(5, 10, 28, .78) 35%, transparent); --v-tile-icon-radius: 16px;
   --home-topo: #050a1c; --home-base: #050a1c; --via-neblina: rgba(91, 123, 255, .16); --via-lastro-borda: rgba(125, 150, 255, .14); --via-trilho-corpo: #3a4ea8; --via-trilho-topo: #dbe2ff;
-  --pilula-fundo: var(--v-pill); --pilula-sombra: var(--v-pill-shadow);
-}
-
-/* ---------- PASTEL ---------- */
-html[data-tema="pastel"]:root,
-html[data-tema="pastel"]:root :is(.area-admin, .area-patio) {
-  color-scheme: light;
-  --g0: #ffffff; --g1: #faf7ff; --g2: #f3eeff; --g3: #e9e1ff; --g4: #dcd1fb; --g5: #c5b8ee; --g6: #a79bd0;
-  --b0: #efe9ff; --b1: #e0d6ff; --b2: #c7b6ff; --b3: #7c5cff; --b4: #6a48f0; --b5: #3c2a8c; --b6: #1b1530;
-  --t1: #1b1530; --t2: #6f6790; --t3: #9b94b8; --ln: rgba(60, 40, 120, .08); --ln2: rgba(60, 40, 120, .15);
-  --ok: #1f9d55; --ok-bg: #dff5e6; --warn: #c2710c; --warn-bg: #fdeccd; --err: #d14343; --err-bg: #fde3e3;
-  --background: #ece4ff; --foreground: #1b1530;
-  --primary: #7c5cff; --primary-dark: #6a48f0; --primary-light: #efe9ff; --on-primary: #ffffff;
-  --surface: #ffffff; --surface-2: #f6f2ff; --surface-3: #e9e1ff; --line: var(--ln); --line-2: var(--ln2);
-  --ink: #1b1530; --ink-muted: #6f6790; --ink-dim: #9b94b8;
-
-  --v-bg: linear-gradient(135deg, #fbd9e8 0%, #ece4ff 38%, #d9d4ff 70%, #cfd8ff 100%);
-  --v-card: #ffffff; --v-card-line: rgba(60, 40, 120, .06); --v-radius: 24px;
-  --v-shadow: 0 8px 24px rgba(108, 84, 190, .10); --v-shadow-hover: 0 18px 40px rgba(108, 84, 190, .22); --v-lift: -5px;
-  --v-side: rgba(255, 255, 255, .38); --v-side-line: rgba(255, 255, 255, .7); --v-side-ink: #6f6790; --v-side-strong: #1b1530; --v-side-hover: rgba(255, 255, 255, .7);
-  --v-pill: #1b1530; --v-pill-ink: #ffffff; --v-pill-shadow: 0 10px 24px rgba(27, 21, 48, .28); --v-pill-radius: 999px;
-  --v-icon: #ffffff; --v-pill-icon: rgba(255, 255, 255, .18); --v-icon-radius: 50%;
-  --v-top: rgba(243, 236, 255, .9); --v-top-line: rgba(255, 255, 255, .7);
-  --v-field: #ffffff; --v-field-line: rgba(60, 40, 120, .14); --v-field-radius: 14px; --v-focus: #7c5cff;
-  --v-btn: #1b1530; --v-btn-ink: #ffffff; --v-btn-shadow: 0 8px 20px rgba(27, 21, 48, .22); --v-btn-radius: 999px;
-  --v-ghost: #ffffff; --v-ghost-ink: #1b1530; --v-ghost-line: rgba(60, 40, 120, .14); --v-sec: #f3eeff;
-  --v-hero: linear-gradient(135deg, #cdbbff, #f3b9dc); --v-hero-ink: #1b1530; --v-hero-sub: #4a3f72; --v-hero-line: rgba(255, 255, 255, .7);
-  --v-hero-haze: radial-gradient(closest-side, rgba(255, 255, 255, .5) 40%, transparent);
-  --v-accent: #7c5cff; --v-scroll: #c5b8ee;
-  --v-home-haze: radial-gradient(closest-side, rgba(243, 236, 255, .9) 35%, transparent); --v-tile-icon-radius: 50%;
-  --home-topo: #ece4ff; --home-base: #ece4ff; --via-neblina: rgba(200, 170, 250, .25); --via-lastro-borda: rgba(140, 110, 210, .14); --via-trilho-corpo: #b9a4e8; --via-trilho-topo: #6f55c8;
-  --pilula-fundo: var(--v-pill); --pilula-sombra: var(--v-pill-shadow);
-}
-
-/* ---------- VERMELHO ---------- */
-html[data-tema="vermelho"]:root,
-html[data-tema="vermelho"]:root :is(.area-admin, .area-patio) {
-  color-scheme: dark;
-  --g0: #0b0b0b; --g1: #121212; --g2: #181818; --g3: #202020; --g4: #2a2a2a; --g5: #3a3a3a; --g6: #5a5a5a;
-  --b0: #1c1c1c; --b1: #2a2a2a; --b2: #e6282e; --b3: #ff3b3f; --b4: #ff5a5e; --b5: #ff9a9c; --b6: #ffd0d1;
-  --t1: #ffffff; --t2: #b8b8b8; --t3: #7d7d7d; --ln: rgba(255, 255, 255, .09); --ln2: rgba(255, 255, 255, .16);
-  --ok: #4ade80; --ok-bg: rgba(74, 222, 128, .12); --warn: #fbbf24; --warn-bg: rgba(251, 191, 36, .12); --err: #ff5a5e; --err-bg: rgba(255, 90, 94, .14);
-  --background: #0b0b0b; --foreground: #ffffff;
-  --primary: #e6282e; --primary-dark: #b71217; --primary-light: #2a1214; --on-primary: #ffffff;
-  --surface: #161616; --surface-2: #1d1d1d; --surface-3: #262626; --line: var(--ln); --line-2: var(--ln2);
-  --ink: #ffffff; --ink-muted: #b8b8b8; --ink-dim: #7d7d7d;
-
-  --v-bg:
-    radial-gradient(60% 50% at 95% -5%, rgba(230, 40, 46, .36), transparent 70%),
-    radial-gradient(45% 45% at 0% 110%, rgba(230, 40, 46, .22), transparent 70%),
-    #0b0b0b;
-  --v-card: linear-gradient(180deg, #1a1a1a, #111111); --v-card-line: rgba(255, 255, 255, .09); --v-radius: 16px;
-  --v-shadow: 0 10px 28px rgba(0, 0, 0, .5); --v-shadow-hover: 0 18px 40px rgba(0, 0, 0, .6), 0 0 0 1px rgba(230, 40, 46, .45); --v-lift: -3px;
-  --v-side: #0b0b0b; --v-side-line: rgba(255, 255, 255, .08); --v-side-ink: #b8b8b8; --v-side-strong: #ffffff; --v-side-hover: rgba(255, 255, 255, .07);
-  --v-pill: linear-gradient(90deg, #e6282e, #ff4a4f); --v-pill-ink: #ffffff; --v-pill-shadow: 0 8px 22px rgba(230, 40, 46, .4); --v-pill-radius: 10px;
-  --v-icon: rgba(255, 255, 255, .07); --v-pill-icon: rgba(255, 255, 255, .2); --v-icon-radius: 9px;
-  --v-top: rgba(11, 11, 11, .94); --v-top-line: rgba(255, 255, 255, .08);
-  --v-field: #111111; --v-field-line: rgba(255, 255, 255, .16); --v-field-radius: 10px; --v-focus: #ff4a4f;
-  --v-btn: linear-gradient(180deg, #ff3b3f, #d91d22); --v-btn-ink: #ffffff; --v-btn-shadow: 0 6px 18px rgba(230, 40, 46, .35); --v-btn-radius: 10px;
-  --v-ghost: transparent; --v-ghost-ink: #ffffff; --v-ghost-line: rgba(255, 255, 255, .22); --v-sec: #1d1d1d;
-  --v-hero: linear-gradient(120deg, #e6282e, #6e0d10 60%, #161616); --v-hero-ink: #ffffff; --v-hero-sub: #ffd0d1; --v-hero-line: rgba(255, 90, 94, .35);
-  --v-hero-haze: radial-gradient(closest-side, rgba(11, 11, 11, .55) 40%, transparent);
-  --v-accent: #ff4a4f; --v-scroll: #3a3a3a;
-  --v-home-haze: radial-gradient(closest-side, rgba(11, 11, 11, .9) 35%, transparent); --v-tile-icon-radius: 12px;
-  --home-topo: #0b0b0b; --home-base: #000000; --via-neblina: rgba(255, 60, 63, .10); --via-lastro-borda: rgba(255, 255, 255, .08); --via-trilho-corpo: #3a3a3a; --via-trilho-topo: #ff4a4f;
   --pilula-fundo: var(--v-pill); --pilula-sombra: var(--v-pill-shadow);
 }
 
@@ -269,15 +201,6 @@ html[data-tema]:root :is(.saudacao-hero-sub, .patio-hero-sub) { color: var(--v-h
 html[data-tema="claro"]:root :is(.ct-logo-mark, .logo-animada) .logo-tile { fill: #141414; stroke: none; }
 html[data-tema="claro"]:root :is(.ct-logo-mark, .logo-animada) .logo-dorm { fill: #8e8e89; }
 html[data-tema="claro"]:root :is(.ct-logo-mark, .logo-animada) .logo-trilho { fill: #ffffff; }
-html[data-tema="azul"]:root :is(.ct-logo-mark, .logo-animada) .logo-tile { fill: #3b5bff; stroke: none; }
-html[data-tema="azul"]:root :is(.ct-logo-mark, .logo-animada) .logo-dorm { fill: #b4c2ff; }
-html[data-tema="azul"]:root :is(.ct-logo-mark, .logo-animada) .logo-trilho { fill: #ffffff; }
-html[data-tema="pastel"]:root :is(.ct-logo-mark, .logo-animada) .logo-tile { fill: #1b1530; stroke: none; }
-html[data-tema="pastel"]:root :is(.ct-logo-mark, .logo-animada) .logo-dorm { fill: #b9a6ff; }
-html[data-tema="pastel"]:root :is(.ct-logo-mark, .logo-animada) .logo-trilho { fill: #ffffff; }
-html[data-tema="vermelho"]:root :is(.ct-logo-mark, .logo-animada) .logo-tile { fill: #e6282e; stroke: none; }
-html[data-tema="vermelho"]:root :is(.ct-logo-mark, .logo-animada) .logo-dorm { fill: #ff9a9c; }
-html[data-tema="vermelho"]:root :is(.ct-logo-mark, .logo-animada) .logo-trilho { fill: #ffffff; }
 
 /* Tela inicial (escolha do setor): mesmo fundo e mesmos cartoes do tema */
 html[data-tema]:root .home-entrada {
@@ -313,32 +236,12 @@ html[data-tema]:root .entrada-form-caixa {
 
 /* Nos temas claros, o leito da via das telas de entrada tambem fica claro */
 html[data-tema="claro"]:root .entrada-marca .fundo-trilhos-via { background: linear-gradient(to bottom, transparent 0, rgba(214, 214, 210, .5) 16%, rgba(190, 190, 185, .9) 100%) !important; }
-html[data-tema="pastel"]:root .entrada-marca .fundo-trilhos-via { background: linear-gradient(to bottom, transparent 0, rgba(214, 200, 245, .5) 16%, rgba(190, 172, 232, .9) 100%) !important; }
 
 /* ---------- Detalhes de cada referencia ---------- */
-
-/* Pastel: metricas em cartoes coloridos (lilas, azul, verde), como os cartoes de curso da referencia */
-html[data-tema="pastel"]:root .stat-tile:nth-child(3n + 1):not([class*="bg-"]) { background: #e9e1ff !important; border-color: transparent !important; }
-html[data-tema="pastel"]:root .stat-tile:nth-child(3n + 2):not([class*="bg-"]) { background: #dcebff !important; border-color: transparent !important; }
-html[data-tema="pastel"]:root .stat-tile:nth-child(3n):not([class*="bg-"]) { background: #ddf5e3 !important; border-color: transparent !important; }
-html[data-tema="pastel"]:root .ct-sidebar-nav .nav-icone { box-shadow: 0 2px 8px rgba(108, 84, 190, .12) !important; }
-html[data-tema="pastel"]:root .saudacao-hero .fundo-trilhos, html[data-tema="pastel"]:root .patio-hero .fundo-trilhos { opacity: .35; }
-
-/* Azul-marinho: linha de luz no topo dos cards */
-html[data-tema="azul"]:root :is(.card, .stat-tile):not([class*="bg-"]) { background-clip: padding-box !important; }
 
 /* Visao geral do dono: o subtitulo da faixa e os numeros seguem o tema */
 html[data-tema]:root .vg-saud { color: var(--v-hero-sub) !important; opacity: .85; }
 html[data-tema]:root .vg-tile:hover { border-color: var(--v-card-line) !important; border-top-color: var(--cor) !important; }
-
-/* Pastel: os quatro numeros do dono tambem em cartoes coloridos */
-html[data-tema="pastel"]:root .vg-tile { border-top-width: 1px !important; border-color: transparent !important; }
-html[data-tema="pastel"]:root .vg-tile:nth-child(4n + 1) { background: #e9e1ff !important; }
-html[data-tema="pastel"]:root .vg-tile:nth-child(4n + 2) { background: #dcebff !important; }
-html[data-tema="pastel"]:root .vg-tile:nth-child(4n + 3) { background: #ffe9d6 !important; }
-html[data-tema="pastel"]:root .vg-tile:nth-child(4n) { background: #ddf5e3 !important; }
-html[data-tema="pastel"]:root .vg-tile .stat-value { color: #1b1530 !important; }
-html[data-tema="pastel"]:root .vg-tile::after { opacity: .18; }
 
 /* Claro: a faixa de saudacao e o cartao preto de destaque da referencia */
 html[data-tema="claro"]:root .saudacao-hero .fundo-trilhos, html[data-tema="claro"]:root .patio-hero .fundo-trilhos { opacity: .55; }
@@ -350,9 +253,6 @@ html[data-tema="claro"]:root .saudacao-hero .fundo-trilhos, html[data-tema="clar
    ====================================================================== */
 html[data-tema="claro"]:root  { --v-menu: #ffffff; --v-menu-line: rgba(20, 20, 20, .10); --v-menu-shadow: 0 18px 44px rgba(20, 20, 20, .16); }
 html[data-tema="escuro"]:root { --v-menu: #161616; --v-menu-line: rgba(255, 255, 255, .12); --v-menu-shadow: 0 18px 44px rgba(0, 0, 0, .6); }
-html[data-tema="azul"]:root   { --v-menu: #0b1332; --v-menu-line: rgba(125, 150, 255, .26); --v-menu-shadow: 0 18px 44px rgba(2, 6, 23, .6), 0 0 0 1px rgba(91, 123, 255, .08); }
-html[data-tema="pastel"]:root { --v-menu: #ffffff; --v-menu-line: rgba(27, 21, 48, .08); --v-menu-shadow: 0 18px 44px rgba(90, 70, 160, .20); }
-html[data-tema="vermelho"]:root  { --v-menu: #161616; --v-menu-line: rgba(255, 255, 255, .14); --v-menu-shadow: 0 18px 44px rgba(0, 0, 0, .6); }
 
 /* Botoes: peso, foco visivel, subida leve ao passar o mouse e estado "em andamento" */
 html[data-tema]:root .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; letter-spacing: .005em; white-space: nowrap; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -412,7 +312,6 @@ html[data-tema]:root .tema-amostra { width: 18px; height: 18px; flex: none; bord
 html[data-tema]:root .tema-amostra[data-amostra="claro"]  { background: linear-gradient(135deg, #f4f4f2 50%, #141414 50%); }
 html[data-tema]:root .tema-amostra[data-amostra="escuro"] { background: linear-gradient(135deg, #0a0a0a 50%, #fafafa 50%); }
 html[data-tema]:root .tema-amostra[data-amostra="azul"]   { background: linear-gradient(135deg, #0b1332 50%, #5b7bff 50%); }
-html[data-tema]:root .tema-amostra[data-amostra="pastel"] { background: linear-gradient(135deg, #d9ccff 50%, #ffc4dc 50%); }
 html[data-tema]:root .tema-menu {
   position: absolute; z-index: 60; top: calc(100% + 8px); right: 0; min-width: 190px; padding: 6px;
   display: flex; flex-direction: column; gap: 2px;
@@ -500,14 +399,6 @@ html[data-tema]:root .ct-nav-btn:focus-visible { outline: 2px solid var(--v-focu
 @media (pointer: coarse) {
   html[data-tema]:root .ct-nav-btn { width: 44px !important; height: 44px !important; }
 }
-
-
-/* Vermelho: detalhes vermelhos nos pontos de destaque */
-html[data-tema="vermelho"]:root :is(.area-admin, .area-patio) main h1::after { background: linear-gradient(90deg, #ff3b3f, transparent) !important; }
-html[data-tema="vermelho"]:root .stat-tile { border-top-color: rgba(255, 59, 63, .6) !important; }
-html[data-tema="vermelho"]:root .badge-info { color: #ff9a9c !important; background: rgba(255, 59, 63, .16) !important; }
-html[data-tema="vermelho"]:root .ct-user-avatar, html[data-tema="vermelho"]:root .ct-topbar .bg-primary { background: linear-gradient(180deg, #ff3b3f, #b71217) !important; color: #ffffff !important; }
-html[data-tema="vermelho"]:root ::selection { background: rgba(255, 59, 63, .45); color: #fff; }
 
 
 /* Producao: tabela de paradas (Inicio, Fim, Tempo calculado, Descricao) */
@@ -802,7 +693,6 @@ html[data-tema]:root .inicio-cartao-selo {
    cada tema muda a distancia e a curva: Claro quase so aparece, Pastel da uma quicada, os outros sobem. */
 html[data-tema]:root { --ct-dy: 12px; --ct-curva: cubic-bezier(.2, .8, .2, 1); --ct-tempo: .42s; }
 html[data-tema="claro"]:root { --ct-dy: 4px; --ct-tempo: .32s; }
-html[data-tema="pastel"]:root { --ct-dy: 16px; --ct-curva: cubic-bezier(.34, 1.56, .64, 1); --ct-tempo: .5s; }
 @keyframes ct-surge { from { opacity: 0; transform: translateY(var(--ct-dy)); } to { opacity: 1; transform: none; } }
 html[data-tema]:root :is(.inicio-resumos, .inicio-grade, .hora-lista) > * {
   animation: ct-surge var(--ct-tempo) var(--ct-curva) backwards; animation-delay: calc(var(--ordem, 0) * 45ms);
@@ -948,7 +838,7 @@ html[data-tema]:root .inicio-resumo-itens > [data-destaque="true"] { font-weight
 
 /* Cores da cena da ferrovia na abertura (tela inicial, logins e abertura do app), por tema.
    Valores "R G B". Os temas escuros são noite com estrelas; claro e pastel são amanhecer. */
-:root, html[data-tema="azul"]:root {
+:root {
   --cena-ceu-topo: 5 9 18; --cena-ceu-horizonte: 26 42 66; --cena-neblina: 44 66 98; --cena-brita: 36 47 64; --cena-brita-perto: 46 56 72;
   --cena-dormente: 22 27 36; --cena-aco: 232 241 252; --cena-aco-lado: 74 97 128; --cena-farol: 255 214 160; --cena-poste: 120 140 165;
   --cena-sinal-1: 90 230 160; --cena-sinal-2: 255 170 70; --cena-estrelas: 1;
@@ -958,20 +848,10 @@ html[data-tema="escuro"]:root {
   --cena-dormente: 18 18 22; --cena-aco: 245 245 248; --cena-aco-lado: 90 92 102; --cena-farol: 255 220 170; --cena-poste: 120 122 130;
   --cena-sinal-1: 120 230 170; --cena-sinal-2: 255 180 80; --cena-estrelas: 1;
 }
-html[data-tema="vermelho"]:root {
-  --cena-ceu-topo: 10 6 7; --cena-ceu-horizonte: 46 14 16; --cena-neblina: 90 28 30; --cena-brita: 40 30 32; --cena-brita-perto: 50 38 40;
-  --cena-dormente: 22 16 17; --cena-aco: 255 240 240; --cena-aco-lado: 120 70 72; --cena-farol: 255 200 160; --cena-poste: 140 110 112;
-  --cena-sinal-1: 255 70 76; --cena-sinal-2: 255 180 90; --cena-estrelas: .8;
-}
 html[data-tema="claro"]:root {
   --cena-ceu-topo: 196 208 222; --cena-ceu-horizonte: 240 226 210; --cena-neblina: 232 230 226; --cena-brita: 168 170 172; --cena-brita-perto: 140 142 146;
   --cena-dormente: 92 84 78; --cena-aco: 255 255 255; --cena-aco-lado: 110 118 130; --cena-farol: 255 240 220; --cena-poste: 80 84 92;
   --cena-sinal-1: 40 170 110; --cena-sinal-2: 230 140 40; --cena-estrelas: 0;
-}
-html[data-tema="pastel"]:root {
-  --cena-ceu-topo: 214 200 250; --cena-ceu-horizonte: 250 214 232; --cena-neblina: 238 226 250; --cena-brita: 186 172 220; --cena-brita-perto: 160 146 200;
-  --cena-dormente: 100 86 140; --cena-aco: 255 255 255; --cena-aco-lado: 130 110 180; --cena-farol: 255 236 245; --cena-poste: 110 96 150;
-  --cena-sinal-1: 90 200 170; --cena-sinal-2: 255 150 190; --cena-estrelas: 0;
 }
 
 /* Celular: a tela inicial reserva o espaço do estaleiro (trilho, Schlatter e soldador) embaixo dos cartões. */

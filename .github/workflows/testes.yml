@@ -1,0 +1,18 @@
+name: testes
+# Confere tipos, testes e bibliotecas com falha conhecida a cada envio. Não usa nenhuma senha do sistema.
+on:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-fund --no-audit
+      - run: npx next typegen && npx tsc --noEmit
+      - run: npx vitest run tests/unit
+      - run: npm audit --omit=dev --audit-level=high

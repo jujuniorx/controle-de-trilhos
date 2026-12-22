@@ -1,6 +1,8 @@
 name: migrar-banco
 on:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   migrar:
     runs-on: ubuntu-latest
