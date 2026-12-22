@@ -252,6 +252,12 @@ html[data-tema="claro"]:root .home-entrada.entrada-via .cordao-tls { color: #fff
 html[data-tema]:root:has(.entrada-via), html[data-tema]:root body:has(.entrada-via) { background: var(--home-base) !important; }
 html[data-tema="escuro"]:root:has(.entrada-via) { background: #050a1c !important; }
 html[data-tema]:root .home-entrada.entrada-via { margin-top: calc(-1 * env(safe-area-inset-top, 0px)); margin-bottom: calc(-1 * env(safe-area-inset-bottom, 0px)); }
+/* Logins no tema claro: sem o branco atrás da marca; letra branca com sombra, como na entrada. */
+html[data-tema="claro"]:root .entrada-marca .entrada-marca-conteudo::before { background: radial-gradient(closest-side, rgba(20, 16, 12, .5) 30%, transparent) !important; }
+html[data-tema="claro"]:root .entrada-marca :is(.entrada-marca-nome, .entrada-marca-frase) { color: #fff !important; text-shadow: 0 1px 3px rgba(0, 0, 0, .75), 0 0 14px rgba(0, 0, 0, .45); }
+html[data-tema="claro"]:root .entrada-marca .cordao-tls { color: #fff; }
+/* Logins no celular: a cena passa por trás do relógio, sem faixa em cima. */
+@media (max-width: 859px) { html[data-tema]:root .entrada-marca { margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(30px + env(safe-area-inset-top, 0px)); min-height: calc(400px + env(safe-area-inset-top, 0px)); } }
 @media (display-mode: standalone) { html[data-tema]:root .home-entrada.entrada-via { height: var(--altura-tela, 100vh); } }
 
 /* opções do seletor de tema */

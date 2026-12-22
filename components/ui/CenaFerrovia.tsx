@@ -1304,8 +1304,8 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     // Escala de verdade: a máquina (2,6 m de altura) ocupa cerca de 30% da altura da tela; o soldador tem 1,75 m.
     // O perfil (TR68, 186 mm) sai só um pouco maior que o real (23 cm), para continuar lendo como trilho.
     // No celular a máquina fica menor e embaixo de tudo (a tela inicial e o login reservam esse espaço no CSS).
-    // no celular em pé, um pouco maior (a linha aparecia miúda embaixo dos botões)
-    const M = W < 600 ? Math.max(34, Math.min(62, Htela > W * 1.15 ? W / 6.8 : W / 9)) : Math.max(40, Math.min(H * 0.115, W / 11)); // um metro
+    // no celular cabem 9 m de linha: a máquina, o operário da régua e o rolo opressor aparecem juntos (entrada e logins)
+    const M = W < 600 ? Math.max(34, Math.min(62, W / 9)) : Math.max(40, Math.min(H * 0.115, W / 11)); // um metro
     const R = 0.23 * M; // altura do perfil
     const L = 12 * M; // uma barra de 12 m
     const piso = H * 0.95;

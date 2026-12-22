@@ -3188,11 +3188,9 @@ html[data-tema]:root .via-rodape .btn { min-height: 40px; padding: 0 8px; border
 .entrada-via .via-estacoes[data-indo] .via-estacao[data-alvo] { opacity: 1; }
 .via-estacao[data-alvo] .via-bola { transform: scale(1.14); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1) .16s; }
 .entrada-via .via-estacao[data-alvo] .via-bola::after { opacity: 1; animation: none; transition: opacity .16s ease .2s; }
-/* Cena mais perto e mais clara: a máquina cresce a partir do chão e as luminárias acendem o galpão. */
-.entrada-via .cena-ferrovia { transform: scale(1.2); transform-origin: 54% 100%; }
+/* Cena mais clara: as luminárias acendem o galpão. */
 .entrada-via .fundo-trilhos { clip-path: inset(-200px 0 0 0); }
 .entrada-via .fundo-trilhos::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(70% 46% at 54% 76%, rgba(255, 226, 180, .2), transparent); }
-@media (min-width: 900px) { .entrada-via .cena-ferrovia { transform: none; } }
 /* Aparelho fraco (a cena mede e marca o <html>): os brilhos param de pulsar e saem metade das faíscas. */
 html[data-leve] .via-botao::before, html[data-leve] .via-emenda { animation: none; opacity: .85; }
 html[data-leve] .entrada-via:not([data-via="fechado"]) .via-botao::before, html[data-leve] .entrada-via:not([data-via="fechado"]) .via-emenda { opacity: 0; }
