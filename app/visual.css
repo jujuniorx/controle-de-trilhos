@@ -221,6 +221,17 @@ html[data-tema="claro"]:root .mt :is(.mt-card--ok, .mt-aviso--OK) { border-color
 html[data-tema]:root .vg-filtros { margin-top: 14px; }
 html[data-tema="claro"]:root :is(.setor-admin, .setor-patio) nav { box-shadow: none !important; }
 
+/* ---------- entrada ---------- */
+/* Tema claro: sem clarão atrás da logo; o nome em branco lê direto sobre o galpão. */
+html[data-tema="claro"]:root .home-entrada.entrada-via .home-conteudo { color: #fff; }
+html[data-tema="claro"]:root .home-entrada.entrada-via .home-conteudo::before { content: none; }
+html[data-tema="claro"]:root .home-entrada.entrada-via .home-titulo { color: #fff !important; text-shadow: 0 1px 2px rgba(20, 16, 12, .75), 0 2px 14px rgba(20, 16, 12, .7); }
+html[data-tema="claro"]:root .home-entrada.entrada-via .cordao-tls { color: #fff; filter: drop-shadow(0 1px 2px rgba(20, 16, 12, .7)); }
+/* A cena vai até as bordas da tela, por baixo do relógio e da barra do celular. */
+html[data-tema]:root body:has(.entrada-via) { background: var(--home-base) !important; }
+html[data-tema]:root .home-entrada.entrada-via { margin-top: calc(-1 * env(safe-area-inset-top, 0px)); margin-bottom: calc(-1 * env(safe-area-inset-bottom, 0px)); }
+@media (display-mode: standalone) { html[data-tema]:root .home-entrada.entrada-via { height: 100vh; } }
+
 /* opções do seletor de tema */
 html[data-tema]:root .tema-amostra[data-amostra="claro"] { background: linear-gradient(135deg, #eef1f4 50%, #157f4e 50%); }
 html[data-tema]:root .tema-amostra[data-amostra="escuro"] { background: linear-gradient(135deg, #0d1014 50%, #2fb878 50%); }
