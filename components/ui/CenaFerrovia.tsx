@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { ESTACOES_LINHA } from '@/lib/linhaProducao';
+import { acompanharPasso, clarearComSolda, desenharPerfil, jeitoDe, luzSolda } from './operarioPerfil';
 import { desenharMarcaRumo } from './logoRumo';
 import { desenharSaudacao } from '@/components/ui/cenaSaudacao';
 
@@ -228,7 +229,7 @@ function laco(
 }
 
 /** Faíscas de solda saindo da emenda dos trilhos do logo, desenhadas no mesmo canvas. */
-interface Faisca { x: number; y: number; vx: number; vy: number; v: number; clarao?: boolean }
+interface Faisca { x: number; y: number; vx: number; vy: number; v: number; clarao?: boolean; quicou?: number }
 function soldarLogo(cv: HTMLCanvasElement, faiscas: Faisca[]) {
   const raiz = cv.closest('main, section, .abertura') ?? document;
   const logo = raiz.querySelector('.logo-animada');
@@ -249,44 +250,50 @@ function soldarLogo(cv: HTMLCanvasElement, faiscas: Faisca[]) {
     }
   }
 }
-function desenharFaiscas(ctx: CanvasRenderingContext2D, faiscas: Faisca[], dt: number, H: number) {
+function desenharFaiscas(ctx: CanvasRenderingContext2D, faiscas: Faisca[], dt: number, H: number, chao = Infinity) {
   for (const s of faiscas) {
     if (s.clarao) { s.v -= dt * 2.6; continue; }
     s.vy += 820 * dt;
     s.vx *= 1 - dt * 0.8;
     s.x += s.vx * dt;
     s.y += s.vy * dt;
-    s.v -= dt * 1.25;
+    s.v -= dt * (s.quicou ? 1.7 : 1.05);
+    // bate no piso, quica baixinho e sai rolando até apagar
+    const piso = chao + ((s.x * 7.3) % 9 + 9) % 9;
+    if (s.y > piso && s.vy > 0) {
+      s.y = piso; s.quicou = (s.quicou ?? 0) + 1;
+      s.vy *= s.quicou > 2 ? 0 : -(0.26 + ((s.x * 3.1) % 1 + 1) % 1 * 0.2); s.vx *= 0.66;
+    }
   }
   for (let i = faiscas.length - 1; i >= 0; i--) if (faiscas[i].v <= 0 || faiscas[i].y > H) faiscas.splice(i, 1);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
   for (const s of faiscas) {
-    if (s.clarao) {
-      // Clarão da solda: branco no centro, laranja em volta, some rápido.
-      const r = 10 + (1 - s.v) * 26;
-      const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
-      g.addColorStop(0, `rgba(255,255,240,${0.95 * s.v})`);
-      g.addColorStop(0.35, `rgba(255,190,90,${0.6 * s.v})`);
-      g.addColorStop(1, 'rgba(255,120,40,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 6.283); ctx.fill();
-      continue;
-    }
-    const pisca = 0.7 + 0.3 * Math.sin(s.x * 0.7 + s.y);
-    const a = Math.min(1, s.v * 1.4) * pisca;
-    // Esfria do branco-amarelado para o laranja e o vermelho.
-    const g = Math.round(110 + 140 * s.v), b = Math.round(40 + 120 * Math.max(0, s.v - 0.6));
+    if (!s.clarao) continue;
+    // Clarão da solda: branco no centro, laranja em volta, some rápido.
+    const r = 10 + (1 - s.v) * 26;
+    const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
+    g.addColorStop(0, `rgba(255,255,240,${0.95 * s.v})`);
+    g.addColorStop(0.35, `rgba(255,190,90,${0.6 * s.v})`);
+    g.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 6.283); ctx.fill();
+  }
+  // As faíscas são desenhadas em cinco grupos por idade (branco-amarelado, laranja, vermelho): um traço só por grupo, em
+  // vez de dois por faísca, é o que mais alivia a cena na hora da solda.
+  const GRUPOS = 5;
+  for (let k = 0; k < GRUPOS; k++) {
+    const v = (k + 0.5) / GRUPOS, g = Math.round(110 + 140 * v), b = Math.round(40 + 120 * Math.max(0, v - 0.6)), a = Math.min(1, v * 1.4) * 0.85;
+    let tem = false;
     ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    ctx.lineTo(s.x - s.vx * 0.018, s.y - s.vy * 0.018);
-    ctx.strokeStyle = `rgba(255,${Math.round(g * 0.7)},40,${a * 0.25})`; // brilho em volta
-    ctx.lineWidth = 3.4;
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(255,${g},${b},${a})`;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    for (const s of faiscas) {
+      if (s.clarao || Math.min(GRUPOS - 1, Math.floor(s.v * GRUPOS)) !== k) continue;
+      tem = true; ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.018 - 0.4, s.y - s.vy * 0.018);
+    }
+    if (!tem) continue;
+    ctx.strokeStyle = `rgba(255,${Math.round(g * 0.7)},40,${a * 0.25})`; ctx.lineWidth = 3.4; ctx.stroke();
+    ctx.strokeStyle = `rgba(255,${g},${b},${a})`; ctx.lineWidth = 1.5; ctx.stroke();
   }
   ctx.restore();
 }
@@ -325,21 +332,23 @@ function horaDeBrasilia(): number {
   const h = Number(partes.find((x) => x.type === 'hour')?.value ?? 12), m = Number(partes.find((x) => x.type === 'minute')?.value ?? 0);
   return (h % 24) + m / 60;
 }
+/** Dia de Brasília como "2026-12-21": decide as datas comemorativas e os dias de chuva da saudação. */
+const diaDeBrasilia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 /** Desenho em components/ui/cenaSaudacao.ts; aqui ficam o relógio, o tema e o laço. */
 function iniciarSaudacao(cv: HTMLCanvasElement) {
   const faixa = cv.closest<HTMLElement>('[data-periodo]');
   const temaClaro = () => document.documentElement.dataset.tema === 'claro';
   let claro = temaClaro();
-  let hora = horaDeBrasilia();
+  let hora = horaDeBrasilia(), data = diaDeBrasilia();
   let conferir = 30;
   const controle = laco(cv, 2, () => { claro = temaClaro(); }, (ctx, W, H, t) => {
     // A hora é conferida a cada 30 s: com a tela aberta, o céu e a cor do texto acompanham o dia.
     if (t > conferir) {
       conferir = t + 30;
-      hora = horaDeBrasilia();
+      hora = horaDeBrasilia(); data = diaDeBrasilia();
       if (faixa) faixa.dataset.periodo = hora >= 6 && hora < 18 ? 'dia' : 'noite';
     }
-    desenharSaudacao(ctx, W, H, t, { hora, claro, fonte: fonte('--font-barlow', 'Arial, sans-serif') });
+    desenharSaudacao(ctx, W, H, t, { hora, claro, data, fonte: fonte('--font-barlow', 'Arial, sans-serif') });
   }, NIVEIS_SAUDACAO, CHAVE_NIVEL_SAUDACAO);
   return typeof controle === 'function' ? controle : controle.parar;
 }
@@ -765,6 +774,8 @@ interface PoseOperario {
   quente?: boolean;
   /** visto de frente (operário do outro lado da linha, olhando para o trilho e para quem vê a tela) */
   frente?: boolean;
+  /** nome de quem se desloca pela cena: com ele, anda de perfil em vez de escorregar de lado */
+  quem?: string;
 }
 
 /** Dois segmentos (ombro, cotovelo, mão): devolve o cotovelo, dobrando para baixo. */
@@ -802,6 +813,40 @@ function desenharLogoRumo(ctx: CanvasRenderingContext2D, cx: number, base: numbe
   ctx.restore();
 }
 
+/** Operário: anda de perfil e trabalha de costas (ou de frente). A virada é curta e a cabeça vai primeiro. */
+function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
+  const J = jeitoDe(p.fase);
+  p = { ...p, Hs: p.Hs * J.altura };
+  let olha = 0;
+  if (p.quem && !p.parado) {
+    const a = acompanharPasso(p.quem, p.sx, p.Hs, p.t), k = Math.abs(a.vira);
+    olha = a.olha;
+    if (k > 0.5) return desenharPerfil(ctx, p, Math.sign(a.vira), (k - 0.5) * 2, a, J);
+    if (k > 0.02) {
+      ctx.save(); ctx.translate(p.sx, 0); ctx.scale(mix(1, 0.62, k * 2), 1); ctx.translate(-p.sx, 0);
+      desenharParado(ctx, p, olha);
+      ctx.restore();
+      return;
+    }
+  }
+  if (!p.parado) {
+    const livre = p.alcE < 0.05 && p.alcD < 0.05 && p.anda < 0.05 && p.dPeito < 0.5;
+    if (livre) {
+      // parado e de mãos livres: de tempos em tempos olha em volta, ajeita o capacete ou põe as mãos na cintura
+      const ciclo = 7.5 + (p.fase % 1) * 4, tt = p.t + p.fase * 7, k = tt % ciclo, gesto = Math.floor(tt / ciclo) % 3;
+      const vem = suave(0, 0.5, k) * (1 - suave(1.7, 2.3, k));
+      if (gesto === 0) olha = Math.sin((Math.min(k, 3.2) / 3.2) * Math.PI * 2) * suave(0, 0.3, k);
+      else if (gesto === 1) p = { ...p, maoD: [p.sx + p.Hs * 0.085, p.piso - p.Hs * (0.905 + 0.008 * Math.sin(p.t * 9))], alcD: vem };
+      else p = { ...p, maoE: [p.sx - p.Hs * 0.1, p.piso - p.Hs * 0.47], maoD: [p.sx + p.Hs * 0.1, p.piso - p.Hs * 0.47], alcE: vem, alcD: vem };
+    } else if (p.inclina === 0) {
+      // mão longe do corpo ou no alto: o corpo pende para o lado dela e o joelho dobra antes da força
+      const f = Math.max(p.alcE, p.alcD), alvo = p.alcD >= p.alcE ? p.maoD : p.maoE;
+      if (alvo && f > 0.02) p = { ...p, inclina: Math.max(-0.4, Math.min(0.4, (alvo[0] - p.sx) / p.Hs)) * f, agacha: p.agacha + 0.1 * Math.sin(Math.PI * f) + 0.03 * f };
+    }
+  }
+  desenharParado(ctx, p, olha);
+}
+
 /**
  * Operário da Rumo visto de costas (como nas fotos do estaleiro): capacete com abafador 3M creme dos dois lados,
  * camisa azul-marinho de manga curta e calça com uma faixa refletiva no joelho, luvas e botinas pretas. Nas costas, a
@@ -809,30 +854,31 @@ function desenharLogoRumo(ctx: CanvasRenderingContext2D, cx: number, base: numbe
  * até a barra, e "rumo" pequeno no bolso do outro lado. Braços de fora e óculos 3M Solus 1000. Cada mão pode ir até um alvo; o tronco curva para
  * a frente (para dentro da tela), os joelhos dobram e os ombros pendem para o lado do alvo.
  */
-function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
-  const { sx, piso, Hs, t, mq } = p;
+function desenharParado(ctx: CanvasRenderingContext2D, p: PoseOperario, olha: number) {
+  const { sx, piso, Hs, t, mq } = p, J = jeitoDe(p.fase);
   const azul = cor(mq([36, 46, 102])), azulLuz = cor(mq([56, 70, 138])), azulSombra = cor(mq([23, 30, 70]));
   const calca = cor(mq([42, 48, 84])), calcaLuz = cor(mq([62, 70, 112])), calcaSombra = cor(mq([28, 33, 62]));
   const contorno = cor(mq([10, 13, 28]));
   const faixa = cor(mq([188, 238, 62])), prata = cor(mq([210, 216, 222]));
-  const pele = cor(mq([176, 126, 94])), peleSombra = cor(mq([134, 92, 66])), cabelo = cor(mq([36, 28, 24]));
+  const pele = cor(mq(J.pele)), peleSombra = cor(mq(J.sombra)), cabelo = cor(mq(J.cabelo));
   const capL = misturar(p.capacete, [255, 255, 255], 0.3), capS = misturar(p.capacete, [0, 0, 0], 0.32);
   const concha = cor(mq([222, 208, 160])), conchaS = cor(mq([160, 146, 104])), conchaArco = cor(mq([60, 62, 68]));
   const preto = cor(mq([20, 20, 24])), pretoLuz = cor(mq([62, 62, 70]));
   const branco = cor(mq([240, 242, 246]));
 
   const vivo = p.parado ? 0 : 1;
-  const peso = Math.sin(t * 0.42 + p.fase) * vivo * (1 - p.anda);
+  const balanca = Math.sin(t * 0.42 + p.fase);
+  const peso = Math.sign(balanca) * Math.abs(balanca) ** 0.5 * vivo * (1 - p.anda); // fica um tempo em cada perna
   const respira = Math.sin(t * 1.7 + p.fase) * Hs * 0.003 * vivo;
   const sobe = Math.abs(Math.cos(p.passo)) * p.anda * Hs * 0.01;
   // de costas, o passo aparece como um pé subindo de cada vez
   const peE: [number, number] = [sx - Hs * 0.058 - p.agacha * Hs * 0.03, piso - Math.max(0, Math.sin(p.passo)) * p.anda * Hs * 0.035];
   const peD: [number, number] = [sx + Hs * 0.058 + p.agacha * Hs * 0.03, piso - Math.max(0, -Math.sin(p.passo)) * p.anda * Hs * 0.035];
-  const qx = sx + peso * Hs * 0.012 + p.inclina * Hs * 0.015;
+  const qx = sx + peso * Hs * 0.016 + p.inclina * Hs * 0.015;
   const qy = piso - Hs * 0.5 + p.agacha * Hs * 0.15 + Math.abs(peso) * Hs * 0.003 - sobe;
   const hT = Hs * 0.3 * (1 - 0.45 * p.curva); // o tronco encurta quando se curva para dentro da tela
   const ox = qx + p.inclina * Hs * 0.06, oy = qy - hT + respira;
-  const cab: [number, number] = [ox + p.inclina * Hs * 0.02, oy - Hs * 0.1 * (1 - 0.7 * p.curva)];
+  const cab: [number, number] = [ox + p.inclina * Hs * 0.02 + olha * Hs * 0.01, oy - Hs * 0.1 * (1 - 0.7 * p.curva)];
 
   const linha = (pts: [number, number][], largura: number, c: string) => {
     ctx.strokeStyle = c; ctx.lineWidth = largura; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -975,6 +1021,7 @@ function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
       ctx.lineCap = 'round';
     }
   }
+  clarearComSolda(ctx, sx, Hs, ox - lo * 1.1, ox + lo * 1.1, oy - Hs * 0.03, barra + Hs * 0.03);
   ctx.restore();
   // gola: virada para baixo; de frente abre em "V"
   ctx.fillStyle = azulSombra;
@@ -1001,7 +1048,7 @@ function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
   ctx.fillStyle = cabelo;
   ctx.beginPath(); ctx.ellipse(cx, cy - Hs * 0.004, Hs * 0.047, Hs * 0.028, 0, 0, 6.283); ctx.fill();
   for (const lado of [-1, 1]) {
-    const kx = cx + lado * Hs * 0.054, ky = cy + Hs * 0.012;
+    const kx = cx + lado * Hs * 0.054 - olha * Hs * (lado === Math.sign(olha) ? 0.004 : 0.016), ky = cy + Hs * 0.012;
     ctx.strokeStyle = conchaArco; ctx.lineWidth = Math.max(1.5, Hs * 0.01);
     ctx.beginPath(); ctx.moveTo(kx, ky - Hs * 0.028); ctx.lineTo(kx - lado * Hs * 0.004, cy - Hs * 0.024); ctx.stroke();
     ctx.fillStyle = conchaS;
@@ -1011,10 +1058,18 @@ function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
     ctx.fillStyle = conchaArco;
     ctx.fillRect(kx - Hs * 0.008, ky + Hs * 0.018, Hs * 0.016, Math.max(1, Hs * 0.005));
   }
+  if (!p.frente && Math.abs(olha) > 0.35) { // virando a cabeça, aparece a ponta do rosto
+    ctx.fillStyle = pele; ctx.beginPath(); ctx.ellipse(cx + olha * Hs * 0.05, cy + Hs * 0.022, Hs * 0.014, Hs * 0.018, 0, 0, 6.283); ctx.fill();
+  }
   if (p.frente) {
     // rosto de frente: pele, sobrancelhas, óculos de proteção e a boca
     ctx.fillStyle = pele;
     ctx.beginPath(); ctx.ellipse(cx, cy + Hs * 0.014, Hs * 0.046, Hs * 0.05, 0, 0, 6.283); ctx.fill();
+    if (J.barba > 0) {
+      ctx.fillStyle = cor(mq(J.cabelo), J.barba);
+      ctx.beginPath(); ctx.ellipse(cx, cy + Hs * 0.014, Hs * 0.046, Hs * 0.05, 0, 0.35, Math.PI - 0.35); ctx.quadraticCurveTo(cx, cy + Hs * 0.026, cx + Hs * 0.043, cy + Hs * 0.031); ctx.fill();
+      ctx.fillStyle = pele; ctx.beginPath(); ctx.ellipse(cx, cy + Hs * 0.034, Hs * 0.014, Hs * 0.005, 0, 0, 6.283); ctx.fill();
+    }
     // óculos 3M Solus 1000: duas lentes incolores curvas numa ponte só, vedação preta em volta e haste preta e azul
     const yO = cy + Hs * 0.02;
     for (const lado of [-1, 1]) {
@@ -1128,15 +1183,16 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
   const DL = 6.5;
   const limpaNa = (k: number) => k % 2 === 1;
   const FB = {
-    solta: 0.15, vaiJan: 0.25, chegaJan: 0.75, gradeFecha0: 0.8, gradeFecha1: 1.35,
-    voltaCtrl0: 1.4, voltaCtrl1: 1.9, botao0: 1.95, botao1: 2.25,
-    garraIni: 2.3, garra: 2.6, centelha: 4.0, recalque: 4.2, rebarba: 4.5, sobe: 4.8,
-    vaiJan2: 4.9, chegaJan2: 5.4, gradeAbre0: 5.45, gradeAbre1: 6.0,
-    pega0: 6.05, pega1: 6.55, raspa0: 6.6, raspa1: 9.3, guarda0: 9.35, guarda1: 9.85,
-    voltaCtrl2: 9.9, chegaCtrl2: 10.4,
-    moveA0: 10.55, moveA1: 12.0,
-    regua0: 12.15, regua1: 15.5,
-    moveB0: 15.7, moveB1: 18.4, fim: 18.6,
+    // cada ida e volta entre o painel e a janelinha (1,3 m) leva perto de um segundo, passo de gente andando
+    solta: 0.15, vaiJan: 0.25, chegaJan: 1.2, gradeFecha0: 1.25, gradeFecha1: 1.8,
+    voltaCtrl0: 1.85, voltaCtrl1: 2.8, botao0: 2.85, botao1: 3.15,
+    garraIni: 3.2, garra: 3.5, centelha: 4.9, recalque: 5.1, rebarba: 5.4, sobe: 5.7,
+    vaiJan2: 5.8, chegaJan2: 6.75, gradeAbre0: 6.8, gradeAbre1: 7.35,
+    pega0: 7.4, pega1: 7.9, raspa0: 7.95, raspa1: 10.65, guarda0: 10.7, guarda1: 11.2,
+    voltaCtrl2: 11.25, chegaCtrl2: 12.2,
+    moveA0: 12.35, moveA1: 13.8,
+    regua0: 13.95, regua1: 17.3,
+    moveB0: 17.5, moveB1: 20.2, fim: 20.4,
   };
   // F é o ciclo da emenda atual (com a limpeza, guardar a espátula e tudo depois anda DL segundos)
   const F = { ...FB };
@@ -1147,7 +1203,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
   let cicloK = 0;
   let cicloInicio = CHEGA - FB.voltaCtrl1; // na abertura ele já fechou a grade e está chegando no painel
   let ciclo: { k: number; inicio: number } | null = null;
-  const fumaca: { x: number; y: number; r: number; v: number }[] = [];
+  const fumaca: { x: number; y: number; r: number; v: number; foge: boolean; giro: number }[] = [];
   let frente: HTMLCanvasElement | null = null; // frente da máquina desenhada uma vez e reaproveitada
   let chaveFrente = '';
   let portaCache: HTMLCanvasElement | null = null;
@@ -1208,6 +1264,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     }
   }
   let padrao: CanvasPattern | null = null;
+  let horaCena = horaDeBrasilia(), conferirHora = 60;
 
   /** Cor da solda pela idade (s): branco, amarelo, laranja, vermelho, e então some (fica o aço). */
   const calor = (idade: number): { c: RGB; a: number } => {
@@ -1240,6 +1297,8 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         else if (novo) raizHtml.setAttribute('data-cena', novo);
       }
     }
+    if (t > conferirHora) { conferirHora = t + 60; horaCena = horaDeBrasilia(); }
+    const dia = suave(5.6, 7.6, horaCena) * (1 - suave(16.8, 18.6, horaCena)); // 0 à noite, 1 com sol
     const escuro = pal.estrelas > 0;
     const xc = W / 2;
     // Escala de verdade: a máquina (2,6 m de altura) ocupa cerca de 30% da altura da tela; o soldador tem 1,75 m.
@@ -2029,6 +2088,31 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         ctx.restore();
         const liga = parado ? 1 : suave(0.15, 0.6, t * (completa ? 1 : 3));
         const yLuz = yParede - 1.3 * M + 0.32 * M;
+        // De dia o sol entra pelas telhas transparentes do telhado, mais deitado de manhã e à tarde; à noite quem ilumina
+        // são as luminárias, cada uma com o seu cone de luz.
+        {
+          const deita = Math.max(-1, Math.min(1, (horaCena - 12) / 6)), fim = piso, alto = yTopo;
+          const solC = misturar([255, 244, 214], [255, 190, 120], Math.abs(deita) ** 2);
+          const fS = dia * (escuro ? 0.13 : 0.26), fL = (1 - dia) * liga * (escuro ? 0.15 : 0.12);
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          if (fS > 0.01) {
+            const g = ctx.createLinearGradient(0, alto, 0, fim); g.addColorStop(0, cor(solC, fS)); g.addColorStop(0.7, cor(solC, fS * 0.45)); g.addColorStop(1, cor(solC, 0));
+            ctx.fillStyle = g; ctx.beginPath();
+            const desce = -deita * (fim - alto) * 0.55;
+            for (let c = c0 - 1; c <= c1 + 1; c++) if (hash(c + 40) < 0.62) {
+              const x = xm + c * vao + vao * 0.2, l = vao * 0.17;
+              ctx.moveTo(x, alto); ctx.lineTo(x + l, alto); ctx.lineTo(x + l * 1.5 + desce, fim); ctx.lineTo(x - l * 0.3 + desce, fim); ctx.closePath();
+            }
+            ctx.fill();
+          }
+          if (fL > 0.01) {
+            const g = ctx.createLinearGradient(0, yLuz, 0, fim); g.addColorStop(0, `rgba(255,232,190,${fL})`); g.addColorStop(1, 'rgba(255,220,170,0)');
+            ctx.fillStyle = g; ctx.beginPath();
+            for (let c = c0; c <= c1; c++) { const lx = xm + c * vao + 0.4 * M + vao / 2; if (lx < fimG) continue; ctx.moveTo(lx - 0.24 * M, yLuz); ctx.lineTo(lx + 0.24 * M, yLuz); ctx.lineTo(lx + 1.7 * M, fim); ctx.lineTo(lx - 1.7 * M, fim); ctx.closePath(); }
+            ctx.fill();
+          }
+          ctx.restore();
+        }
         for (let c = c0; c <= c1; c++) {
           const cx = xm + c * vao + 0.4 * M;
           if (cx < fimG + 0.2 * M || cx > gx1 + vao) continue;
@@ -2127,6 +2211,16 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       ctx.fillRect(cR - Math.max(2, 0.04 * M), piso, Math.max(2, 0.04 * M), hc);
       ctx.fillStyle = cor(escMaq([40, 120, 80]), 0.85);
       ctx.fillRect(Math.max(0, cL - 3.2 * M), piso + hc * 0.35, Math.min(cL, 3.0 * M), hc * 0.65);
+    }
+
+    // o clarão da solda pisca na parede, no teto e no chão do galpão; a roupa de quem está perto também acende
+    luzSolda.x = xm; luzSolda.alcance = 4.6 * M; luzSolda.forca = forcaCentelha * (0.72 + 0.28 * Math.sin(t * 57) * Math.sin(t * 23));
+    if (luzSolda.forca > 0.02) {
+      const r = 6.5 * M;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(xm, topo);
+      const g = ctx.createRadialGradient(0, 0, 0.4 * M, 0, 0, r);
+      g.addColorStop(0, `rgba(255,196,120,${0.34 * luzSolda.forca})`); g.addColorStop(0.35, `rgba(255,150,80,${0.15 * luzSolda.forca})`); g.addColorStop(1, 'rgba(255,120,50,0)');
+      ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r + H - topo); ctx.restore();
     }
 
     // ---------- Schlatter: medidas e o interior escuro que aparece pela janela ----------
@@ -2368,6 +2462,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         const engata2 = suave(tDesce1 + 0.6, tDesce1 + 0.8, f) * (1 - suave(tDesce1 + 1.05, tDesce1 + 1.2, f));
         const engata = Math.max(engata1, engata2);
         const segura = suave(3.4, 3.65, f) * (1 - suave(5.3, 5.6, f)) + suave(tDesce0 - 0.3, tDesce0, f) * (1 - suave(tDesce1 - 0.05, tDesce1 + 0.15, f));
+        const chama = i === 1 ? suave(tDesce0 - 1.5, tDesce0 - 1.2, f) * (1 - suave(tDesce0 - 0.6, tDesce0 - 0.35, f)) : 0; // "pode vir"
         const yG = prepT.yG;
         // botoeira: na mão enquanto ergue ou baixa; senão, pendurada pelo cabo ao lado do lugar dele
         const naMao: [number, number] = [sx - lado * 0.12 * M, piso - 1.18 * M];
@@ -2375,9 +2470,9 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         const bot: [number, number] = [mix(solta[0], naMao[0], segura), mix(solta[1], naMao[1], segura)];
         const gancho: [number, number] = [gx + lado * 0.06 * M, yG - 0.05 * M];
         operarioAtras({
-          sx, piso, Hs: 1.72 * M, t, mq, parado, anda: andando ? 1 : 0, passo: (sx - descanso) / (0.22 * M),
+          quem: `prep${i}`, sx, piso, Hs: 1.72 * M, t, mq, parado, anda: andando ? 1 : 0, passo: (sx - descanso) / (0.22 * M),
           maoE: engata > 0.01 ? gancho : segura > 0.01 ? bot : null, alcE: engata > 0.01 ? engata : segura,
-          maoD: engata > 0.01 ? [gancho[0] + lado * 0.08 * M, gancho[1] + 0.04 * M] : null, alcD: engata,
+          maoD: engata > 0.01 ? [gancho[0] + lado * 0.08 * M, gancho[1] + 0.04 * M] : chama > 0.01 ? [sx + 0.3 * M, piso - (1.72 + 0.14 * Math.sin(t * 11)) * M] : null, alcD: engata > 0.01 ? engata : chama,
           dPeito: 0, curva: 0.45 * engata1 + 0.2 * engata2, agacha: 0.42 * engata1, inclina: 0,
           capacete: i === 0 ? [150, 156, 162] : [196, 44, 38], fase: 0.4 + i * 1.3,
         });
@@ -2795,6 +2890,15 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
           ctx.beginPath();
           ctx.roundRect(x - 0.03 * M, topo - R * 0.06 - 0.02 * M * rebordo, 0.06 * M, R * 1.06 + 0.04 * M * rebordo, 0.01 * M);
           ctx.fill();
+        }
+        // o ar treme em cima da emenda quente
+        if (!parado && h.a > 0.12) {
+          ctx.strokeStyle = `rgba(255,226,196,${(escuro ? 0.16 : 0.3) * h.a})`; ctx.lineWidth = Math.max(1, 0.018 * M); ctx.beginPath();
+          for (let i = -2; i <= 2; i++) {
+            const bx = x + i * hw * 0.42, alt = (0.5 - Math.abs(i) * 0.09) * M, sobe = (t * 1.5 + i * 0.37) % 1;
+            for (let k = 0; k <= 7; k++) { const f = k / 7, y = topo - R * 0.1 - f * alt - sobe * 0.05 * M, xx = bx + Math.sin(f * 9 - t * 9 + i * 2) * 0.026 * M * (0.4 + f); if (k) ctx.lineTo(xx, y); else ctx.moveTo(xx, y); }
+          }
+          ctx.stroke();
         }
         // brasas subindo da solda quente
         if (!parado && h.a > 0.35 && Math.random() < dt * 14 * h.a) {
@@ -3378,11 +3482,11 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
           const mao: [number, number] = [gxs[iAqui] + 0.06 * M, yG - 0.06 * M];
           const radio: [number, number] = [sx - 0.18 * M, piso - 1.2 * M];
           desenharOperario(ctx, {
-            sx, piso, Hs: Hp, t, mq, parado, anda: op.anda ? 1 : 0, passo: sx / (0.22 * M),
+            quem: `talha${k}`, sx, piso, Hs: Hp, t, mq, parado, anda: op.anda ? 1 : 0, passo: sx / (0.22 * M),
             maoE: op.mexe > 0.01 ? mao : controla > 0.01 ? radio : null, alcE: op.mexe > 0.01 ? op.mexe : controla,
             maoD: op.mexe > 0.01 ? [mao[0] + 0.1 * M, mao[1] + 0.03 * M] : null, alcD: op.mexe,
             dPeito: 0, curva: (0.2 + Math.min(0.4, baixo)) * op.mexe, agacha: Math.min(0.5, baixo * 0.9) * op.mexe, inclina: 0,
-            capacete: k === 0 ? [196, 44, 38] : [150, 156, 162], fase: 3.1 + k,
+            capacete: k === 0 ? [196, 44, 38] : [150, 156, 162], fase: 3.1 + k * 1.3,
           });
           if (controla > 0.01) { ctx.fillStyle = amarelo(AM); ctx.fillRect(radio[0] - 0.06 * M, radio[1] - 0.12 * M, 0.12 * M, 0.18 * M); ctx.fillStyle = 'rgb(30,30,34)'; ctx.fillRect(radio[0] - 0.01 * M, radio[1] - 0.22 * M, 0.02 * M, 0.1 * M); }
         });
@@ -3646,20 +3750,23 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       tubo(M * 0.02, 'rgba(255,255,255,.5)');
 
       // fumaça da solda subindo e sendo puxada pelo tubo de exaustão
-      if (!parado && ciclo && fase > F.garra && fase < F.rebarba + 0.6 && Math.random() < dt * 9) {
-        fumaca.push({ x: xm + (Math.random() - 0.5) * 0.3 * M, y: wT + 0.15 * M, r: 0.06 * M, v: 1 });
+      if (!parado && ciclo && fase > F.garra && fase < F.rebarba + 0.6 && Math.random() < dt * 15 && fumaca.length < 34) {
+        // a maior parte sobe para o tubo; um pouco escapa pela porta e se espalha por cima da máquina
+        const foge = Math.random() < 0.35;
+        fumaca.push({ x: xm + (foge ? 0.5 * M : (Math.random() - 0.5) * 0.3 * M), y: wT + 0.15 * M, r: (foge ? 0.09 : 0.06) * M, v: foge ? 1.25 : 1, foge, giro: Math.random() * 6.28 });
       }
       for (const f of fumaca) {
         const alvoX = mL + 0.55 * M;
-        f.x += (alvoX - f.x) * dt * 0.8;
-        f.y -= dt * 0.35 * M;
-        f.r += dt * 0.18 * M;
+        if (f.foge) f.x += (0.1 + 0.16 * Math.sin(t * 1.6 + f.giro)) * M * dt;
+        else f.x += (alvoX - f.x) * dt * 0.8;
+        f.y -= dt * (f.foge ? 0.5 : 0.35) * M;
+        f.r += dt * (f.foge ? 0.3 : 0.18) * M;
         f.v -= dt * 0.35;
       }
-      for (let i = fumaca.length - 1; i >= 0; i--) if (fumaca[i].v <= 0 || fumaca[i].y < mT - 0.6 * M) fumaca.splice(i, 1);
+      for (let i = fumaca.length - 1; i >= 0; i--) if (fumaca[i].v <= 0 || fumaca[i].y < mT - (fumaca[i].foge ? 1.8 : 0.6) * M) fumaca.splice(i, 1);
       for (const f of fumaca) {
         const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
-        g.addColorStop(0, `rgba(170,170,165,${0.22 * f.v})`); g.addColorStop(1, 'rgba(170,170,165,0)');
+        g.addColorStop(0, `rgba(186,184,178,${Math.min(0.26, 0.24 * f.v)})`); g.addColorStop(1, 'rgba(170,170,165,0)');
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
       }
 
@@ -3911,7 +4018,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       ctx.scale(escAf, escAf);
       ctx.translate(-sxS, -piso);
       desenharOperario(ctx, {
-        sx: sxS, piso, Hs, t, mq, parado,
+        quem: 'soldador', sx: sxS, piso, Hs, t, mq, parado,
         anda: Math.max(andaS, andandoLonge, andaL), passo: (sxS - posCtrl) / (Hs * 0.13) + afasta * 5,
         maoE, alcE, maoD, alcD, dPeito: kv > 0.6 && !(emLimpeza && lf > 0.4) ? 1 : 0,
         curva: emLimpeza ? curvaL : 0.12 * kv, agacha: agachaL,
@@ -3947,7 +4054,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         const mRegE: [number, number] = [xR - 0.24 * M, yDeit - esp * 0.3];
         const mRegD: [number, number] = [mix(a1[0], xR + 0.26 * M, ergue), mix(a1[1] + 0.03 * M, yDeit - esp * 0.3, ergue)];
         desenharOperario(ctx, {
-          sx: sxR, piso, Hs: HsR, t, mq, parado,
+          quem: 'regua', sx: sxR, piso, Hs: HsR, t, mq, parado,
           anda: recuaR > 0 ? andandoLonge : 0, passo: afasta * 7,
           maoE: mRegE, alcE: ergue, maoD: mRegD, alcD: 1, dPeito: 0,
           curva: 0.12 * ergue + 0.22 * mira, agacha: 0, inclina: -0.25 * mira,
@@ -3983,7 +4090,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         } else { f.x += camX; f.y += offY; }
       }
     }
-    if (faiscas.length) desenharFaiscas(ctx, faiscas, dt, H);
+    if (faiscas.length) desenharFaiscas(ctx, faiscas, dt, H, piso + 0.02 * M);
 
     ctx.restore(); // mundo (câmera do passeio)
     ctx.restore(); // câmera da abertura ou rolagem

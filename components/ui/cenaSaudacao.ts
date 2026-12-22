@@ -9,7 +9,7 @@
  */
 import { COMPRIMENTO, ENTRE_EIXOS, FAROL, JANELAS, JANELA_Y, RAIO_RODA, TRUQUES, desenharLocomotiva } from './locomotivaAC44';
 
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 type Hora = { h: number; topo: RGB; meio: RGB; base: RGB; luz: RGB; nevoa: RGB };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -58,11 +58,31 @@ const acaso = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.545
 
 const AZUL: RGB = [24, 66, 152], FERRO: RGB = [52, 57, 66], AMARELO: RGB = [244, 198, 46];
 
-export type OpcoesSaudacao = { hora: number; claro: boolean; fonte: string };
+export type OpcoesSaudacao = { hora: number; claro: boolean; fonte: string; /** dia de Brasília, "2026-12-21" */ data?: string };
+
+/** Data comemorativa do dia, se houver. */
+export function festaDe(data = ''): 'natal' | 'ano-novo' | 'ferroviario' | null {
+  const d = data.slice(5);
+  if (d >= '12-15' && d <= '12-26') return 'natal';
+  if (d === '12-31' || d === '01-01') return 'ano-novo';
+  return d === '04-30' ? 'ferroviario' : null; // 30/04/1854: a primeira ferrovia do Brasil
+}
+/** Um dia em cada cinco amanhece com chuva na cena, sempre o mesmo para todo mundo. É só enfeite, não é a previsão do tempo. */
+export function choveEm(data = ''): boolean {
+  if (!data || festaDe(data)) return false;
+  let n = 7;
+  for (const c of data) n = (n * 31 + c.charCodeAt(0)) % 9973;
+  return n % 5 === 0;
+}
 
 export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, o: OpcoesSaudacao) {
   const { hora, claro } = o;
-  const p = daHora(claro ? CLARO : ESCURO, hora);
+  const p = daHora(claro ? CLARO : ESCURO, hora), festa = festaDe(o.data), chuva = choveEm(o.data);
+  if (chuva) { // céu fechado: tudo puxa para o cinza e a luz cai um pouco
+    const cinza = (c: RGB): RGB => { const v = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15; return misturar(c, [v * 0.94, v * 0.99, v * 1.06], 0.72); };
+    p.topo = misturar(cinza(p.topo), [70, 80, 96], 0.22); p.meio = misturar(cinza(p.meio), [96, 106, 120], 0.2); p.base = misturar(cinza(p.base), [120, 128, 140], 0.2);
+    p.luz = misturar(cinza(p.luz), [150, 160, 176], 0.25); p.nevoa = cinza(p.nevoa);
+  }
   // noite: 0 de dia, 1 com tudo escuro. Controla estrelas, farol e janelas.
   const noite = hora < 12 ? 1 - suave(5.1, 6.5, hora) : suave(17.5, 18.7, hora);
   const longe = (c: RGB, k: number) => cor(misturar(L(c), p.nevoa, k));
@@ -78,7 +98,7 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
   ceu.addColorStop(0, cor(p.topo)); ceu.addColorStop(0.55, cor(p.meio)); ceu.addColorStop(1, cor(p.base));
   ctx.fillStyle = ceu; ctx.fillRect(0, 0, W, H);
 
-  if (noite > 0.02) {
+  if (noite > 0.02 && !chuva) {
     for (let i = 0; i < Math.min(110, W / 6); i++) {
       const y = acaso(i + 40) ** 1.4 * chao * 0.72, brilho = 0.35 + 0.65 * acaso(i + 90);
       ctx.fillStyle = `rgba(255,255,255,${noite * brilho * (0.55 + 0.45 * Math.sin(t * (0.8 + acaso(i)) + i)) * (claro ? 0.75 : 0.95)})`;
@@ -88,7 +108,7 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
   }
   // sol e lua fazem o arco no lado direito, longe do texto; no celular ficam mais baixos, ao lado da frase curta
   const arco = (f: number): [number, number] => [W * (W < 560 ? 0.86 + 0.09 * f : 0.5 + 0.44 * f), chao * (0.86 - (W < 560 ? 0.34 : 0.7) * Math.sin(Math.PI * Math.min(1, Math.max(0, f))))];
-  if (hora > 5.4 && hora < 18.6) {
+  if (hora > 5.4 && hora < 18.6 && !chuva) {
     const [x, y] = arco((hora - 5.6) / 12.8);
     const quente = Math.max(0, 1 - Math.abs(hora - 6.1) / 1.7, 1 - Math.abs(hora - 17.7) / 1.7);
     const c = misturar([255, 247, 214], [255, 176, 96], quente), r = 11 * u * (1 + quente * 0.35);
@@ -97,7 +117,7 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, chao);
     ctx.fillStyle = cor(misturar(c, [255, 255, 255], 0.45)); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
   }
-  if (noite > 0.05) {
+  if (noite > 0.05 && !chuva) {
     const [x, y] = arco(((hora - 18 + 24) % 24) / 12), r = 9.5 * u;
     const g = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 7);
     g.addColorStop(0, `rgba(214,226,255,${0.42 * noite})`); g.addColorStop(1, 'rgba(214,226,255,0)');
@@ -105,6 +125,21 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
     ctx.fillStyle = `rgba(244,247,255,${noite})`; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
     ctx.fillStyle = `rgba(176,190,222,${0.55 * noite})`;
     for (const [dx, dy, k] of [[-0.35, -0.2, 0.26], [0.3, 0.25, 0.2], [0.1, -0.5, 0.14], [-0.15, 0.45, 0.16]]) { ctx.beginPath(); ctx.arc(x + dx * r, y + dy * r, k * r, 0, 6.283); ctx.fill(); }
+  }
+
+  // virada do ano: fogos no céu, longe do texto
+  if (festa === 'ano-novo' && noite > 0.4) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const per = 2.6 + i * 0.5, n = Math.floor(t / per + i * 0.37), k = (t / per + i * 0.37) % 1;
+      if (k > 0.62) continue;
+      const q = k / 0.62, x = W * ((W < 560 ? 0.7 : 0.5) + acaso(n * 5 + i) * (W < 560 ? 0.27 : 0.46)), y = (16 + acaso(n * 7 + i) * 34) * u, r = (7 + 15 * (1 - (1 - q) ** 3)) * u;
+      const c = ([[255, 210, 110], [120, 200, 255], [255, 130, 130], [150, 255, 180]] as RGB[])[(n + i) % 4]!;
+      ctx.strokeStyle = cor(c, (1 - q) * noite); ctx.lineWidth = 0.9 * u; ctx.beginPath();
+      for (let j = 0; j < 16; j++) { const a = (j / 16) * 6.283 + n; ctx.moveTo(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62 + q * q * 5 * u); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r + q * q * 6 * u); }
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // nuvens: montinhos arredondados com a base reta e a barriga na sombra
@@ -183,7 +218,7 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
     }
     ctx.fillStyle = longe(AZUL, 0.08); ctx.fillRect(X(0), Y(26), 150 * u, 4.5 * u);
     ctx.fillStyle = longe([255, 255, 255], 0); ctx.font = `800 ${4.4 * u}px ${o.fonte}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ctx.fillText('USINA DE TRILHOS ZTP', X(6), Y(23.6));
+    ctx.fillText(festa === 'ferroviario' && Math.floor(t / 6) % 2 ? 'PARABÉNS, FERROVIÁRIO!' : 'USINA DE TRILHOS ZTP', X(6), Y(23.6));
     ctx.fillStyle = longe([44, 52, 66], 0.05); ctx.fillRect(X(96), Y(18), 34 * u, 18 * u);
     // pórtico rolante com uma barra pendurada
     const cx = X(214 + Math.sin(t * 0.32) * 16), desce = 5 + Math.sin(t * 0.55) * 4;
@@ -296,7 +331,7 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
   const vagoes: { x: number; y: number; lg: number }[] = [];
   for (let v = 0; lx - 5 * u - v * VG > -6 * u; v++) {
     const dir = lx - 5 * u - v * VG, lg = VG - 5 * u;
-    vagoes.push({ x: dir - lg, y: tr - 11.7 * u + Math.sin(t * 6.1 + v * 1.7) * 0.22 * u, lg });
+    vagoes.push({ x: dir - lg, y: tr - 11.7 * u + (Math.sin(t * (5.3 + acaso(v + 4) * 1.6) + v * 2.3) * 0.3 + Math.sin(t * 1.7 + v * 1.1) * 0.16) * u, lg });
   }
   // as outras fileiras de trilho, atrás da primeira, fecham o fundo da carga
   if (carga > 0) { ctx.fillStyle = l([70, 45, 37]); ctx.fillRect(0, base - (CAMADAS - 1) * PASSO + 1 * u, Math.max(0, carga - 6 * u), (CAMADAS - 1) * PASSO + 2 * u); }
@@ -356,6 +391,56 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
   desenharLocomotiva(ctx, frente, tr + balanco, m, l, o.fonte);
   for (const meio of TRUQUES) for (const q of [-1, 0, 1]) rolamento(LX(meio + q * ENTRE_EIXOS), tr - RAIO_RODA * m, 0.23 * m, RAIO_RODA * m);
 
+  // maquinista: um vulto na janela da cabine, que de vez em quando acena para quem olha a tela
+  {
+    const [jx, jl] = JANELAS[1], x0 = LX(jx + jl - 0.07), y0 = LY(JANELA_Y[1] - 0.07), lj = (jl - 0.14) * m, aj = (JANELA_Y[1] - JANELA_Y[0] - 0.14) * m;
+    const ciclo = (t + 5) % 13, aceno = suave(0, 0.35, ciclo) * (1 - suave(2, 2.4, ciclo)), sobe = Math.sin(t * 1.3) * 0.02 * m;
+    if (noite > 0.03) { ctx.fillStyle = `rgba(255,214,140,${0.95 * noite})`; ctx.fillRect(x0, y0, lj, aj); }
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, lj, aj); ctx.clip();
+    const cxM = x0 + lj * 0.46, cyM = y0 + aj * 0.44 + sobe, vulto = misturar([34, 42, 62], [44, 34, 30], noite);
+    ctx.fillStyle = cor(L(vulto)); ctx.beginPath(); ctx.ellipse(cxM, y0 + aj * 1.02 + sobe, lj * 0.27, aj * 0.36, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = l([150, 106, 78]); ctx.beginPath(); ctx.arc(cxM, cyM, aj * 0.165, 0, 6.283); ctx.fill();
+    ctx.fillStyle = l([24, 56, 126]); ctx.beginPath(); ctx.arc(cxM, cyM - aj * 0.04, aj * 0.18, Math.PI, 0); ctx.fill(); ctx.fillRect(cxM, cyM - aj * 0.07, aj * 0.3, aj * 0.055); // boné
+    if (aceno > 0.02) {
+      const a = Math.sin(t * 10) * 0.35 * aceno, ox = cxM - lj * 0.2, oy = y0 + aj * (1.05 - 0.35 * aceno);
+      ctx.strokeStyle = l([150, 106, 78]); ctx.lineWidth = aj * 0.12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ox, oy + aj * 0.2); ctx.lineTo(ox - Math.sin(0.2 + a) * aj * 0.42, oy - Math.cos(a) * aj * 0.42 * aceno); ctx.stroke(); ctx.lineCap = 'butt';
+    }
+    ctx.restore();
+  }
+
+  // escapamento: a fumaça sai clara e fina, fica para trás e se desfaz
+  for (let i = 0; i < 9; i++) {
+    const k = (t * 0.62 + i / 9) % 1, n = Math.floor(t * 0.62 + i / 9) * 9 + i;
+    const x = LX(13.15) - k * (54 + acaso(n) * 22) * u, y = LY(4.55) - (k ** 0.7 * (15 + acaso(n + 3) * 7) + Math.sin(k * 5 + n) * 1.2) * u, r = (1.3 + k * 7.5) * u;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r), c = misturar(L([150, 154, 160]), p.meio, 0.35);
+    g.addColorStop(0, cor(c, 0.5 * (1 - k) ** 1.3)); g.addColorStop(1, cor(c, 0));
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // Natal: pisca-pisca no corrimão da locomotiva e no alto das armações, com uma guirlanda na frente
+  if (festa === 'natal') {
+    const TONS: RGB[] = [[255, 80, 70], [90, 230, 130], [255, 210, 90], [110, 180, 255]];
+    const pontos: [number, number][] = [];
+    for (let i = 0; i <= 22; i++) { const x = 21.4 - i * 0.92; pontos.push([LX(x), LY((x > 10.6 ? 4.32 : x > 5.6 ? 4.5 : 4.7) - 0.14 * Math.abs(Math.sin(i * 1.571)))]); }
+    for (const { x, y, lg } of vagoes) for (let i = 0; i < 9; i++) { const f = 0.13 + (i / 8) * 0.75; pontos.push([x + lg * f, y - (18.6 - 1.9 * Math.abs(Math.sin((i / 8) * 9.42))) * u]); }
+    ctx.save();
+    pontos.forEach(([x, y], i) => {
+      if (x < -4 || x > W + 4) return;
+      const c = TONS[i % 4]!, a = 0.35 + 0.65 * (Math.sin(t * 3.2 + (i % 4) * 1.57) > -0.2 ? 1 : 0.25);
+      ctx.fillStyle = cor(c, a * (0.2 + 0.18 * noite)); ctx.beginPath(); ctx.arc(x, y, 2.3 * u, 0, 6.283); ctx.fill();
+      ctx.fillStyle = cor(misturar(c, [255, 255, 255], 0.3), a); ctx.beginPath(); ctx.arc(x, y, 0.8 * u, 0, 6.283); ctx.fill();
+    });
+    ctx.restore();
+    const gx = LX(1.75), gy = LY(2.36);
+    ctx.strokeStyle = l([38, 120, 62]); ctx.lineWidth = 1.5 * u; ctx.beginPath(); ctx.arc(gx, gy, 2.1 * u, 0, 6.283); ctx.stroke();
+    ctx.fillStyle = l([224, 48, 44]); ctx.beginPath(); ctx.arc(gx, gy + 2.1 * u, 1 * u, 0, 6.283); ctx.fill();
+  }
+  // Dia do Ferroviário: bandeirinhas azuis e brancas no alto da carga
+  if (festa === 'ferroviario') for (const { x, y, lg } of vagoes) for (let i = 0; i < 12; i++) {
+    const bx = x + lg * (0.13 + (i / 12) * 0.75), by = y - (18.4 - 1.6 * Math.sin((i / 12) * 3.14)) * u, v = Math.sin(t * 6 + i) * 0.5 * u;
+    ctx.fillStyle = l(i % 2 ? [250, 252, 255] : [34, 92, 196]); ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 4.4 * u, by); ctx.lineTo(bx + 2.2 * u + v, by + 4.6 * u); ctx.fill();
+  }
+
   // trilho da frente
   ctx.fillStyle = l([92, 82, 80]); ctx.fillRect(0, chao + 1.2 * u, W, 2 * u);
   ctx.fillStyle = l([226, 232, 240]); ctx.fillRect(0, chao - 0.3 * u, W, 1.6 * u);
@@ -363,7 +448,7 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
   // ---------- o que tem luz própria ----------
   if (noite > 0.03) {
     ctx.fillStyle = `rgba(255,214,140,${0.95 * noite})`;
-    for (const [x, larg] of JANELAS) ctx.fillRect(LX(x + larg - 0.06), LY(JANELA_Y[1] - 0.06), (larg - 0.12) * m, (JANELA_Y[1] - JANELA_Y[0] - 0.12) * m);
+    for (const [x, larg] of JANELAS.slice(0, 1)) ctx.fillRect(LX(x + larg - 0.06), LY(JANELA_Y[1] - 0.06), (larg - 0.12) * m, (JANELA_Y[1] - JANELA_Y[0] - 0.12) * m);
     brilho(LX(4.2), LY(3.85), 13 * u, [255, 206, 130], 0.35 * noite);
     const fx = LX(FAROL.x - 0.1), fy = LY(FAROL.y);
     const feixe = ctx.createLinearGradient(fx, 0, fx + 150 * u, 0); feixe.addColorStop(0, `rgba(255,240,200,${0.6 * noite})`); feixe.addColorStop(1, 'rgba(255,240,200,0)');
@@ -379,6 +464,25 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
     const x = k * passoF - df + acaso(k + 71) * 20 * u, lg = (24 + acaso(k + 72) * 34) * u, a = (3.5 + acaso(k + 73) * 4) * u;
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, l([88, 132, 66], 0.85)); g.addColorStop(1, l([88, 132, 66], 0));
     ctx.save(); ctx.translate(x, H + 1 * u); ctx.scale(lg, a * 1.6); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.283); ctx.fill(); ctx.restore();
+  }
+
+  if (chuva) {
+    // chão molhado brilhando, respingos no trilho e a chuva em dois planos
+    const g = ctx.createLinearGradient(0, chao, 0, H); g.addColorStop(0, cor(misturar(p.base, [255, 255, 255], 0.3), 0.34)); g.addColorStop(1, cor(p.base, 0.05));
+    ctx.fillStyle = g; ctx.fillRect(0, chao + 2.6 * u, W, H - chao);
+    const pingos = Math.min(240, W / 4.5), fundo = chao + 8 * u;
+    for (const [q, comp, va, larg] of [[0, 7, 300, 0.55], [1, 12, 430, 0.85]] as const) {
+      ctx.strokeStyle = `rgba(222,234,248,${(claro ? 0.5 : 0.34) * (q ? 1 : 0.7)})`; ctx.lineWidth = larg * u; ctx.beginPath();
+      for (let i = q; i < pingos; i += 2) {
+        const cai = (acaso(i) * fundo * 1.3 + t * va * u * (0.85 + acaso(i + 9) * 0.3)) % (fundo + 14 * u) - 12 * u;
+        const x = (((acaso(i + 5) * (W + 60 * u) - cai * 0.32 - andou * 0.35) % (W + 60 * u)) + W + 60 * u) % (W + 60 * u) - 20 * u;
+        ctx.moveTo(x, cai); ctx.lineTo(x - comp * 0.32 * u, cai + comp * u);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = `rgba(232,242,252,${claro ? 0.7 : 0.5})`; ctx.lineWidth = 0.6 * u; ctx.beginPath();
+    for (let i = 0; i < W / 16; i++) { const k = (t * 2.6 + acaso(i + 60)) % 1, n = Math.floor(t * 2.6 + acaso(i + 60)), x = acaso(i * 3 + n * 17) * W, r = (0.6 + k * 2.6) * u; if (k < 0.6) { ctx.moveTo(x - r, chao - 0.6 * u - k * 2 * u); ctx.lineTo(x - r * 0.5, chao - 0.4 * u); ctx.moveTo(x + r, chao - 0.6 * u - k * 2 * u); ctx.lineTo(x + r * 0.5, chao - 0.4 * u); } }
+    ctx.stroke();
   }
 
   // calmaria atrás do texto, na cor do próprio céu

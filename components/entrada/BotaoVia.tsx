@@ -33,6 +33,21 @@ export function BotaoVia({ estacoes, rodape }: { estacoes: Estacao[]; rodape: Re
     }
   }, []);
 
+  // App instalado no iPhone: o tamanho que o sistema informa à página desconta a faixa do relógio e a barra de baixo, e
+  // sobravam duas faixas vazias. Aqui a entrada usa a altura real da tela.
+  useEffect(() => {
+    const instalado = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (!instalado || !window.matchMedia('(pointer: coarse)').matches) return;
+    const raiz = document.documentElement;
+    const medir = () => {
+      const emPe = window.innerHeight >= window.innerWidth, { width: a, height: b } = window.screen;
+      raiz.style.setProperty('--altura-tela', `${Math.max(window.innerHeight, emPe ? Math.max(a, b) : Math.min(a, b))}px`);
+    };
+    medir();
+    window.addEventListener('resize', medir);
+    return () => { window.removeEventListener('resize', medir); raiz.style.removeProperty('--altura-tela'); };
+  }, []);
+
   // A tela inteira (cena e painel) acompanha pelo atributo no <main>.
   useEffect(() => {
     const main = document.querySelector<HTMLElement>('.entrada-via');
