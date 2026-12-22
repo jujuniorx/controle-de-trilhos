@@ -181,10 +181,12 @@ html[data-tema]:root:has(.etapa-sem-abas) .barra-setor { display: none; }
 
 /* ---------- Administrativo no computador: barra flutuante com todas as seções ---------- */
 html[data-tema]:root .barra-setor[data-largura="larga"] { display: none; }
-@media (min-width: 1320px) {
+/* Notebook com o zoom do Windows em 125% ou 150% tem menos de 1320 px: quem usa mouse vê a barra completa mesmo assim, só
+   mais apertada. Tablet e celular (toque) continuam com o menu de cinco abas. */
+@media (min-width: 1320px), (min-width: 740px) and (hover: hover) and (pointer: fine) {
   html[data-tema]:root .barra-setor[data-largura="celular"] { display: none; }
   html[data-tema]:root .barra-setor[data-largura="larga"] {
-    display: flex; gap: 2px; left: 50%; right: auto; bottom: 16px; width: max-content; max-width: calc(100vw - 24px); transform: translateX(-50%);
+    display: flex; gap: 2px; left: 50%; right: auto; bottom: 16px; width: max-content; max-width: calc(100vw - 16px); transform: translateX(-50%);
     padding: 6px 8px; border: 1px solid var(--v-menu-line); border-radius: 20px; background: var(--v-menu); box-shadow: 0 16px 44px rgba(0, 0, 0, .34);
   }
   .barra-setor[data-largura="larga"] .aba { min-width: 80px; min-height: 58px; padding: 9px 7px 7px; border-radius: 14px; }
@@ -193,7 +195,16 @@ html[data-tema]:root .barra-setor[data-largura="larga"] { display: none; }
   .barra-setor[data-largura="larga"] .aba[data-ativa="true"] { background: var(--sc-fundo); color: var(--sc); }
   html[data-tema]:root .setor-admin.com-abas { padding-bottom: 104px !important; }
 }
-@media (min-width: 1320px) and (max-width: 1500px) { .barra-setor[data-largura="larga"] .aba { min-width: 72px; padding-inline: 5px; } .barra-setor[data-largura="larga"] .aba-rotulo { font-size: 12px; } }
+@media (max-width: 1500px) and (hover: hover) and (pointer: fine), (min-width: 1320px) and (max-width: 1500px) { .barra-setor[data-largura="larga"] .aba { min-width: 72px; padding-inline: 5px; } .barra-setor[data-largura="larga"] .aba-rotulo { font-size: 12px; } }
+@media (max-width: 1319px) and (hover: hover) and (pointer: fine) { .barra-setor[data-largura="larga"] .aba { min-width: 58px; padding-inline: 5px; } }
+@media (max-width: 1199px) and (hover: hover) and (pointer: fine) { html[data-tema]:root .barra-setor[data-largura="larga"] { gap: 0; padding: 5px; } .barra-setor[data-largura="larga"] .aba { min-width: 50px; padding-inline: 3px; } .barra-setor[data-largura="larga"] .aba-rotulo { font-size: 11.5px; } }
+/* Janela estreita (zoom de 150% ou meia tela): a mesma barra, em duas linhas. */
+@media (min-width: 740px) and (max-width: 979px) and (hover: hover) and (pointer: fine) {
+  html[data-tema]:root .barra-setor[data-largura="larga"] { display: grid; grid-template-columns: repeat(8, minmax(82px, auto)); bottom: 10px; padding: 4px 6px; }
+  .barra-setor[data-largura="larga"] .aba { min-height: 48px; padding: 6px 4px 5px; gap: 2px; }
+  .barra-setor[data-largura="larga"] .aba svg { width: 20px; height: 20px; }
+  html[data-tema]:root .setor-admin.com-abas { padding-bottom: 134px !important; }
+}
 @media (min-width: 1024px) { html[data-tema]:root .setor-admin .pagina-admin main.max-w-7xl { max-width: 1720px; } }
 
 /* ---------- folha "Mais" ---------- */
