@@ -16,7 +16,12 @@ import { AlternarTema } from '@/components/ui/AlternarTema';
 import { NavegacaoTopo } from '@/components/ui/NavegacaoTopo';
 import { BotaoEnviar } from '@/components/ui/BotaoEnviar';
 import { CelulasParada } from '@/components/producao/CelulasParada';
-import { SaudacaoProducao } from '@/components/producao/SaudacaoProducao';
+import { SaudacaoSetor } from '@/components/ui/SaudacaoSetor';
+import { CabecalhoTela } from '@/components/ui/CabecalhoTela';
+import { MarcaSetor } from '@/components/ui/MarcaSetor';
+import { CampoContagem } from '@/components/producao/CampoContagem';
+import { BotaoHoraAgora } from '@/components/producao/BotaoHoraAgora';
+import { nomesDosSoldadores } from '@/lib/domain/soldadores';
 import { FarolAmostras } from '@/components/producao/FarolAmostras';
 import { carregarFarol } from '@/lib/services/farolAmostras';
 
@@ -63,6 +68,7 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
     if (l.fabricante !== fabricanteAnterior) { trocaFabricanteHora.set(hora, l.fabricante); fabricanteAnterior = l.fabricante; }
   }
 
+  const nomesDoDia = nomesDosSoldadores(dia?.soldadores);
   // A hora de agora nasce aberta (fora do expediente ou em outro dia, nenhuma).
   const horaAgora = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(11, 13) + ':00';
   const horaAberta = dataTexto === hoje && horas.includes(horaAgora) ? horaAgora : null;
@@ -71,13 +77,20 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
   const abertas = new Set([horaAberta, horaAntes && horaAntes !== '12:00' && !porHora.has(horaAntes) ? horaAntes : null].filter(Boolean));
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
-      <div className="flex items-center justify-between gap-2">
-        <NavegacaoTopo inicioArea="/admin" />
-        <AlternarTema />
-      </div>
-      <SaudacaoProducao soldador={dia?.soldadores} />
-      <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide">Produção do dia</h1>
+    <div className="area-admin setor-producao min-h-screen">
+      <header className="ct-topbar sticky top-0 z-30 flex items-center justify-between gap-3 px-4">
+        <MarcaSetor setor="Produção" nome="Estaleiro de solda" />
+        <div className="flex items-center gap-2">
+          <NavegacaoTopo inicioArea="/admin" />
+          <AlternarTema />
+        </div>
+      </header>
+    <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-5">
+      <SaudacaoSetor
+        nomes={nomesDoDia}
+        frase={dia ? `${dia.totalSoldas} ${dia.totalSoldas === 1 ? 'solda' : 'soldas'} no dia até agora.` : 'Informe o soldador para começar o dia.'}
+      />
+      <CabecalhoTela titulo={dataTexto === hoje ? 'Hoje' : dataTexto.split('-').reverse().join('/')} />
       {params.ok === '1' && <p role="status" className="rounded-lg border border-ok/40 bg-ok/10 p-3 text-sm">Dia salvo. Soldas: {dia?.totalSoldas ?? 0}, TLS formados: {dia?.tlsFormados ?? 0}, {terminouEmReemprego ? `TLS de reemprego em aberto: ${dia?.sobraSaida ?? 0} soldas.` : `sobra para amanhã: ${dia?.sobraSaida ?? 0} de ${SOLDAS_POR_TLS}.`}</p>}
 
       {farol && (
@@ -114,6 +127,8 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
           </div>
         </Bloco>
 
+        {dia && horaAberta && horaAberta !== '12:00' && <BotaoHoraAgora hora={horaAberta} />}
+
         <section className="space-y-3">
           <h2 className="section-title">Hora a hora</h2>
           <p className="text-sm text-ink-muted">{horaAberta ? 'A hora de agora já está aberta. Toque em outra para ver ou corrigir.' : 'Toque numa hora para ver ou corrigir.'}</p>
@@ -129,8 +144,10 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   <p id={`aviso_hora_${hora}`} role="alert" hidden className="rounded-lg border border-bad/40 bg-bad/10 p-3 text-sm font-semibold text-bad col-span-2" />
                   <p id={`acum_hora_${hora}`} className="text-sm font-semibold text-ink-muted col-span-2" />
-                  <div className="field"><label htmlFor={`soldas_${hora}`}>Soldas</label><input id={`soldas_${hora}`} name={`soldas_${hora}`} inputMode="numeric" defaultValue={l?.soldas || ''} placeholder="0" className="prod-numero" /></div>
-                  <div className="field"><label htmlFor={`cortes_${hora}`}>Cortes</label><input id={`cortes_${hora}`} name={`cortes_${hora}`} inputMode="numeric" defaultValue={l?.cortes || ''} placeholder="0" className="prod-numero" /></div>
+                  <div className="col-span-2 grid gap-3 sm:grid-cols-2">
+                    <CampoContagem id={`soldas_${hora}`} rotulo="Soldas nesta hora" padrao={l?.soldas || ''} />
+                    <CampoContagem id={`cortes_${hora}`} rotulo="Cortes nesta hora" padrao={l?.cortes || ''} />
+                  </div>
                   <div className="col-span-2 empty:hidden"><PerguntaTls data={dataTexto} hora={hora} {...tlsForm} respostaSalva={respostaTlsDaLinha(l?.paradas)} /></div>
                   {/* Sem campo próprio: o motivo do corte vai na descrição da parada. O texto já salvo continua guardado. */}
                   <input type="hidden" name={`justificativa_${hora}`} value={l?.justificativaCorte ?? ''} />
@@ -181,5 +198,6 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
         <BotaoEnviar className="btn btn-primary h-12 w-full" enviando="Salvando…">Salvar o dia</BotaoEnviar>
       </form>
     </main>
+    </div>
   );
 }

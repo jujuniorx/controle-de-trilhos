@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { avisarPortaria } from '@/components/portaria/AbasPortaria';
 import { marcarCarregadoAction } from '@/app/patio/(protegido)/recebimentos/actions';
 
 /** Pátio, carga e descarga: carrega a carreta. Um toque só, sem campos. */
@@ -21,7 +22,10 @@ export function CarregadoBotao({ id }: { id: string }) {
             try {
               const r = await marcarCarregadoAction(id);
               if (!r.ok) setErro(r.erro ?? 'Não foi possível concluir.');
-              else router.refresh();
+              else {
+                avisarPortaria({ texto: 'Carregamento confirmado. O caminhão pode sair.' });
+                router.refresh();
+              }
             } catch {
               setErro('Sem conexão. Tente de novo quando houver internet.');
             }

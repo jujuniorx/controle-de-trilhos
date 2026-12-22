@@ -15,9 +15,9 @@ vi.mock('@/lib/offline/sync', () => ({
 describe('PatioShell', () => {
   afterEach(cleanup);
 
-  it('mostra a marca "Controle de Trilhos" e o badge "Pátio"', () => {
+  it('mostra o setor no topo', () => {
     render(<PatioShell>conteúdo</PatioShell>);
-    expect(screen.getByText('Controle de Trilhos')).toBeTruthy();
+    expect(screen.getByText('Carga e descarga')).toBeTruthy();
     expect(screen.getByText('Pátio')).toBeTruthy();
   });
 

@@ -1,6 +1,5 @@
 'use client';
 
-import { IconeFechar, IconeMenu } from '@/components/icones/Icones';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -8,7 +7,7 @@ import { SidebarNav } from './SidebarNav';
 import { BotaoSair } from './BotaoSair';
 import { EVENTO_MENU } from '@/components/ui/GestosApp';
 
-/** Botão de menu do cabeçalho e a folha "Mais" (abre de baixo; também é aberta pela aba "Mais"). */
+/** Folha "Mais": todas as seções, aberta pela última aba da barra de baixo. */
 export function MobileNav() {
   const [aberto, setAberto] = useState(false);
   const pathname = usePathname();
@@ -35,18 +34,7 @@ export function MobileNav() {
   }, [aberto]);
 
   return (
-    <div className="md:hidden">
-      <button
-        type="button"
-        aria-label={aberto ? 'Fechar menu' : 'Abrir menu'}
-        aria-expanded={aberto}
-        className="grid h-10 w-10 place-items-center rounded text-ink hover:bg-surface-2"
-        onClick={() => setAberto((v) => !v)}
-      >
-        <span aria-hidden className="text-2xl leading-none">
-          {aberto ? <IconeFechar size={22} /> : <IconeMenu size={22} />}
-        </span>
-      </button>
+    <div className="lg:hidden">
       {aberto && (
         <>
           <div className="folha-fundo" onClick={() => setAberto(false)} />

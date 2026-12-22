@@ -2,21 +2,18 @@
 // servidor já renderizar o <html data-tema="..."> certo — sem "piscar" de tema e
 // sem script inline (o CSP com nonce do middleware.ts bloqueia scripts inline).
 //
-// Todos os temas trocam cores, cards, menu lateral, fundo e animações (app/globals.css).
-// Quem ainda não escolheu nada (sem cookie) começa no Azul-marinho.
+// Dois temas, no visual da Manutenção (app/visual.css). Sem escolha, ou com um tema antigo guardado
+// (azul, pastel, vermelho), vale o Escuro.
 export const TEMA_COOKIE = 'ct_tema';
 
-export const TEMAS = ['claro', 'escuro', 'azul', 'pastel', 'vermelho'] as const;
+export const TEMAS = ['escuro', 'claro'] as const;
 export type Tema = (typeof TEMAS)[number];
 
-export const TEMA_PADRAO: Tema = 'azul';
+export const TEMA_PADRAO: Tema = 'escuro';
 
 export const ROTULOS_TEMA: Record<Tema, string> = {
   claro: 'Claro',
   escuro: 'Escuro',
-  azul: 'Azul-marinho',
-  pastel: 'Pastel',
-  vermelho: 'Vermelho',
 };
 
 export function temaValido(valor: string | undefined | null): Tema | undefined {
@@ -25,15 +22,14 @@ export function temaValido(valor: string | undefined | null): Tema | undefined {
 
 /** Cor da barra do sistema e do fundo da abertura do app, por tema. */
 export const COR_APP: Record<Tema, string> = {
-  claro: '#ededeb',
-  escuro: '#000000',
-  azul: '#050a1c',
-  pastel: '#efe6ff',
-  vermelho: '#0b0b0b',
+  claro: '#eef1f4',
+  escuro: '#0d1014',
 };
 
-/** Ícones do app por tema (pasta public/icons/<tema>). */
+/** Pasta dos ícones do app (public/icons). O escuro usa a marca azul, a que já está nos aparelhos. */
+export const PASTA_ICONES: Record<Tema, string> = { claro: 'claro', escuro: 'azul' };
+
 export function iconesDoTema(tema: Tema) {
-  const pasta = `/icons/${tema}`;
+  const pasta = `/icons/${PASTA_ICONES[tema]}`;
   return { favicon: `${pasta}/favicon-48.png`, apple: `${pasta}/apple-touch-icon.png` };
 }

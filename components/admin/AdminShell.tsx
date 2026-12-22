@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { NavegacaoTopo } from '@/components/ui/NavegacaoTopo';
-import { ICONES_NAV as ICONES_MENU, NAV_ITEMS } from './navItens';
-import { Logo } from '@/components/ui/Logo';
+import { MarcaSetor } from '@/components/ui/MarcaSetor';
+import { MobileNav } from './MobileNav';
+import { SidebarNav } from './SidebarNav';
 import { MenuExcluir } from '@/components/admin/MenuExcluir';
 import { InstalarApp } from '@/components/InstalarApp';
 import { AlternarTema } from '@/components/ui/AlternarTema';
@@ -13,11 +14,16 @@ import { SwipeAdmin } from './SwipeAdmin';
 import { TrilhaTopo } from './TrilhaTopo';
 
 /** Seções das abas da barra de baixo, na ordem em que o deslizar passa de uma para outra. */
-const ROTAS_SWIPE = ['/admin', '/admin/pendencias', '/admin/producao', '/admin/portaria', '/admin/usina'];
+const ROTAS_SWIPE = ['/admin', '/admin/pendencias', '/admin/producao', '/admin/usina'];
 
 const tracos = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 const ICONES_NAV = {
+  mais: (
+    <svg width="24" height="24" viewBox="0 0 24 24" {...tracos} aria-hidden="true">
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  ),
   casa: (
     <svg width="24" height="24" viewBox="0 0 24 24" {...tracos} aria-hidden="true">
       <path d="M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5" />
@@ -62,19 +68,14 @@ const ICONES_NAV = {
 };
 
 function abasDoAdmin(): Aba[] {
-  // Cinco seções do dia a dia na barra; as outras são abertas pela tela inicial (e pelo menu do topo).
+  // Quatro seções do dia a dia; "Mais" abre a folha com todas as outras.
   return [
     { href: '/admin', rotulo: 'Início', icone: ICONES_NAV.casa },
-    { href: '/admin/pendencias', rotulo: 'Pendências', icone: ICONES_NAV.inicio },
+    { href: '/admin/pendencias', rotulo: 'Conferir', icone: ICONES_NAV.inicio },
     { href: '/admin/producao', rotulo: 'Produção', icone: ICONES_NAV.producao },
-    { href: '/admin/portaria', rotulo: 'Portaria', icone: ICONES_NAV.portaria },
     { href: '/admin/usina', rotulo: 'Usina', icone: ICONES_NAV.usina },
+    { rotulo: 'Mais', icone: ICONES_NAV.mais },
   ];
-}
-
-/** Lista completa para telas largas (sem menu lateral): todas as seções na barra de baixo. */
-function abasLargasDoAdmin(): Aba[] {
-  return NAV_ITEMS.map((i) => ({ href: i.href, rotulo: i.label, icone: ICONES_MENU[i.href] }));
 }
 
 /** Menu da conta no topo (celular e telas largas): nome, trocar de área, trocar senha e sair. */
@@ -114,34 +115,26 @@ function iniciaisDe(nome: string): string {
 }
 
 export function AdminShell({ nome, ehDono = false, areas = [], children }: { nome: string; ehDono?: boolean; areas?: { href: string; rotulo: string }[]; children: ReactNode }) {
+  const conta = <MenuContaAdmin nome={nome} iniciais={iniciaisDe(nome) || '?'} papel={ehDono ? 'Dono do sistema' : 'Administrativo'} areas={areas} />;
   return (
-    <div className="area-admin com-abas flex min-h-screen flex-col bg-background md:flex-row">
+    <div className="area-admin setor-admin com-abas flex min-h-screen flex-col bg-background lg:flex-row">
       <GestosApp />
-      <header className="ct-topbar relative flex h-14 flex-none items-center justify-between px-3 md:hidden">
-        <div className="flex min-w-0 items-center gap-2">
-          <NavegacaoTopo inicioArea="/admin" semInicio />
-          <Logo size={28} subtitle="Administração"  href="/" />
-        </div>
-        <div className="flex flex-none items-center gap-2">
-          <AlternarTema />
-          <MenuContaAdmin nome={nome} iniciais={iniciaisDe(nome) || '?'} papel={ehDono ? 'Dono do sistema' : 'Administrativo'} areas={areas} />
-        </div>
-      </header>
-
-      {/* Sem menu lateral: a navegação é a barra de baixo, em todas as telas. */}
+      {/* Computador: menu lateral com todas as seções. Celular e tablet: barra de baixo. */}
+      <aside className="menu-lateral">
+        <MarcaSetor setor="Administrativo" nome="Controle de Trilhos" href="/admin" />
+        <SidebarNav />
+      </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="ct-topbar sticky top-0 z-30 hidden h-[52px] flex-none items-center justify-between gap-3 px-6 md:flex">
+        <header className="ct-topbar sticky top-0 z-30 flex flex-none items-center justify-between gap-3 px-4 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <Logo size={30} subtitle="Administração"  href="/" />
-            <span className="h-6 w-px flex-none bg-line" aria-hidden="true" />
             <NavegacaoTopo inicioArea="/admin" semInicio />
-            <TrilhaTopo />
+            <span className="lg:hidden"><MarcaSetor setor="Administrativo" nome="Controle de Trilhos" /></span>
+            <span className="hidden lg:block"><TrilhaTopo /></span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-none items-center gap-2">
             <AlternarTema />
-            <span className="text-sm font-semibold text-ink">{nome}</span>
-            <MenuContaAdmin nome={nome} iniciais={iniciaisDe(nome) || '?'} papel={ehDono ? 'Dono do sistema' : 'Administrativo'} areas={areas} />
+            {conta}
           </div>
         </header>
         <InstalarApp />
@@ -151,7 +144,7 @@ export function AdminShell({ nome, ehDono = false, areas = [], children }: { nom
         </main>
       </div>
       <BarraAbas abas={abasDoAdmin()} raiz="/admin" largura="celular" />
-      <BarraAbas abas={abasLargasDoAdmin()} raiz="/admin" largura="larga" />
+      <MobileNav />
     </div>
   );
 }

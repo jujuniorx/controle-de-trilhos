@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { avisarPortaria } from '@/components/portaria/AbasPortaria';
 import { marcarDescarregadoAction } from '@/app/patio/(protegido)/recebimentos/actions';
 
 /** Pátio: descarregou. Caminhão comum libera a saída e mede depois; carga e descarga espera o carregamento. */
@@ -21,7 +22,10 @@ export function DescarregadoBotao({ id, cargaDescarga = false }: { id: string; c
             try {
               const r = await marcarDescarregadoAction(id);
               if (!r.ok) setErro(r.erro ?? 'Não foi possível concluir.');
-              else router.refresh();
+              else {
+                avisarPortaria({ texto: cargaDescarga ? 'Descarga confirmada. O caminhão está em Carregar.' : 'Descarga confirmada. A carga está em Medir.' });
+                router.refresh();
+              }
             } catch {
               setErro('Sem conexão. Tente de novo quando houver internet.');
             }

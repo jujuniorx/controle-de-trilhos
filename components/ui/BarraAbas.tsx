@@ -15,14 +15,10 @@ export type Aba = {
 };
 
 /**
- * Barra de navegação flutuante no rodapé, no estilo "bolinha que sobe": os ícones ficam
- * numa barra arredondada e o item ativo sobe numa bolinha colorida acima dela. A bolinha
- * desliza de um item para o outro ao trocar de tela (a barra fica montada no layout).
- *
- * `largura` escolhe em que telas a barra aparece: "celular" (até 767 px), "larga" (768 px
- * ou mais) ou "todas". Assim o celular pode ter 4 abas + Mais e o computador a lista toda.
+ * Barra de navegação fixa no rodapé, igual em todos os setores (o modelo da Manutenção).
+ * `largura="celular"` some no computador, onde o Administrativo tem o menu lateral.
  */
-export function BarraAbas({ abas, raiz, largura = 'todas' }: { abas: Aba[]; raiz: string; largura?: 'celular' | 'larga' | 'todas' }) {
+export function BarraAbas({ abas, raiz, largura = 'todas' }: { abas: Aba[]; raiz: string; largura?: 'celular' | 'todas' }) {
   const pathname = usePathname().replace(/\/$/, '') || '/';
 
   function ativa(a: Aba): boolean {
@@ -32,11 +28,10 @@ export function BarraAbas({ abas, raiz, largura = 'todas' }: { abas: Aba[]; raiz
   }
 
   const indiceAtivo = abas.findIndex(ativa);
-  const estilo = { '--n': abas.length, '--ativo': Math.max(indiceAtivo, 0) } as CSSProperties;
+  const estilo = { '--n': abas.length } as CSSProperties;
 
   return (
-    <nav className="barra-abas barra-bolha" data-largura={largura} data-tem-ativo={indiceAtivo >= 0} style={estilo} aria-label="Navegação principal">
-      <span className="bolha" aria-hidden="true" />
+    <nav className="barra-setor" data-largura={largura} style={estilo} aria-label="Navegação principal">
       {abas.map((a, i) => {
         const conteudo = (
           <>
@@ -44,17 +39,16 @@ export function BarraAbas({ abas, raiz, largura = 'todas' }: { abas: Aba[]; raiz
             <span className="aba-rotulo">{a.rotulo}</span>
           </>
         );
-        const estiloAba = { '--i': i } as CSSProperties;
         if (!a.href) {
           return (
-            <button key={a.rotulo} type="button" className="aba" style={estiloAba} title={a.rotulo} onClick={() => window.dispatchEvent(new Event(EVENTO_MENU))}>
+            <button key={a.rotulo} type="button" className="aba" data-ativa={indiceAtivo < 0} title={a.rotulo} onClick={() => window.dispatchEvent(new Event(EVENTO_MENU))}>
               {conteudo}
             </button>
           );
         }
         const eAtiva = i === indiceAtivo;
         return (
-          <Link key={a.href} href={a.href} className="aba" style={estiloAba} title={a.rotulo} data-ativa={eAtiva} aria-current={eAtiva ? 'page' : undefined}>
+          <Link key={a.href} href={a.href} className="aba" title={a.rotulo} data-ativa={eAtiva} aria-current={eAtiva ? 'page' : undefined}>
             {conteudo}
           </Link>
         );

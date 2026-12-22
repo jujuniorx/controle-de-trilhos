@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { NavegacaoTopo } from '@/components/ui/NavegacaoTopo';
-import { Logo } from '@/components/ui/Logo';
+import { MarcaSetor } from '@/components/ui/MarcaSetor';
 import { InstalarApp } from '@/components/InstalarApp';
 import { AlternarTema } from '@/components/ui/AlternarTema';
 import { BotaoSair } from '@/components/admin/BotaoSair';
@@ -49,36 +49,20 @@ function MenuConta({ nome, iniciais, sair }: { nome: string; iniciais: string; s
 export function PortariaShell({ nome, sair, children }: { nome: string; sair: () => Promise<void>; children: ReactNode }) {
   const iniciais = iniciaisDe(nome) || '?';
   return (
-    <div className="portaria-shell area-admin com-abas flex min-h-screen flex-col bg-background lg:flex-row">
+    <div className="portaria-shell area-admin setor-portaria com-abas flex min-h-screen flex-col bg-background">
       <GestosApp />
-      <header className="ct-topbar relative flex h-14 flex-none items-center justify-between px-3 lg:hidden">
-        <div className="flex items-center gap-2">
+      <header className="ct-topbar sticky top-0 z-30 flex flex-none items-center justify-between gap-3 px-4">
+        <div className="flex min-w-0 items-center gap-3">
           <NavegacaoTopo inicioArea="/portaria" semInicio />
-          <Logo size={28} subtitle="Portaria"  href="/" />
+          <MarcaSetor setor="Portaria" nome="Chegada e saída" />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-none items-center gap-2">
           <AlternarTema />
           <MenuConta nome={nome} iniciais={iniciais} sair={sair} />
         </div>
       </header>
-
-      {/* Sem menu lateral: a navegação é a barra de baixo, em todas as telas. */}
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="ct-topbar hidden h-[52px] flex-none items-center justify-between gap-3 px-6 lg:flex">
-          <div className="flex min-w-0 items-center gap-3">
-            <Logo size={30} subtitle="Portaria"  href="/" />
-            <span className="h-6 w-px flex-none bg-line" aria-hidden="true" />
-            <NavegacaoTopo inicioArea="/portaria" semInicio />
-          </div>
-          <div className="flex items-center gap-3">
-            <AlternarTema />
-            <MenuConta nome={nome} iniciais={iniciais} sair={sair} />
-          </div>
-        </header>
-        <InstalarApp />
-        <main className="min-w-0 flex-1">{children}</main>
-      </div>
+      <InstalarApp />
+      <main className="min-w-0 flex-1">{children}</main>
       <BarraAbas abas={ABAS} raiz="/portaria" />
     </div>
   );

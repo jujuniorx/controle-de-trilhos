@@ -75,6 +75,9 @@ html[data-tema="escuro"]:root :is(.area-admin, .area-patio) {
 }
 
 /* ---------- AZUL-MARINHO ---------- */
+/* A entrada e os logins continuam no azul da marca quando o tema é o Escuro. */
+html[data-tema="escuro"]:root body:has(.home-entrada, .entrada-tela),
+html[data-tema="escuro"]:root body:has(.home-entrada, .entrada-tela) :is(.area-admin, .area-patio),
 html[data-tema="azul"]:root,
 html[data-tema="azul"]:root :is(.area-admin, .area-patio) {
   color-scheme: dark;
@@ -327,21 +330,6 @@ html[data-tema="azul"]:root :is(.card, .stat-tile):not([class*="bg-"]) { backgro
 /* Visao geral do dono: o subtitulo da faixa e os numeros seguem o tema */
 html[data-tema]:root .vg-saud { color: var(--v-hero-sub) !important; opacity: .85; }
 html[data-tema]:root .vg-tile:hover { border-color: var(--v-card-line) !important; border-top-color: var(--cor) !important; }
-
-/* Claro e Escuro: a primeira metrica de cada grupo e o cartao invertido da referencia (preto no claro, branco no escuro) */
-html[data-tema="claro"]:root :is(.stat-tile, .vg-tile):first-child:not([class*="bg-"]) {
-  background: #141414 !important; border-color: transparent !important; color: #ffffff;
-  --ink: #ffffff; --ink-muted: #b9b9b4; --ink-dim: #8e8e89; --t1: #ffffff; --t2: #b9b9b4; --t3: #8e8e89;
-}
-html[data-tema="escuro"]:root :is(.stat-tile, .vg-tile):first-child:not([class*="bg-"]) {
-  background: #fafafa !important; border-color: transparent !important; color: #0a0a0a;
-  --ink: #0a0a0a; --ink-muted: #52525b; --ink-dim: #71717a; --t1: #0a0a0a; --t2: #52525b; --t3: #71717a;
-}
-html[data-tema="claro"]:root :is(.stat-tile, .vg-tile):first-child:not([class*="bg-"]) :is(.stat-value, .stat-unit) { color: #ffffff !important; }
-html[data-tema="escuro"]:root :is(.stat-tile, .vg-tile):first-child:not([class*="bg-"]) :is(.stat-value, .stat-unit) { color: #0a0a0a !important; }
-html[data-tema="claro"]:root .vg-tile, html[data-tema="escuro"]:root .vg-tile { border-top-width: 1px !important; }
-html[data-tema="claro"]:root .vg-tile:not(:first-child) .stat-value { color: #141414 !important; }
-html[data-tema="escuro"]:root .vg-tile:not(:first-child) .stat-value { color: #fafafa !important; }
 
 /* Pastel: os quatro numeros do dono tambem em cartoes coloridos */
 html[data-tema="pastel"]:root .vg-tile { border-top-width: 1px !important; border-color: transparent !important; }

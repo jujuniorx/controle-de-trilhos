@@ -11,7 +11,7 @@ export function AnelPrazo({ dia, prazo, estado, tamanho = 104 }: { dia: number |
   return (
     <div className="mt-anel" style={{ width: tamanho, height: tamanho }}>
       <svg width={tamanho} height={tamanho} viewBox={`0 0 ${tamanho} ${tamanho}`} aria-hidden="true">
-        <circle cx={tamanho / 2} cy={tamanho / 2} r={r} fill="none" stroke="#222a33" strokeWidth="10" />
+        <circle cx={tamanho / 2} cy={tamanho / 2} r={r} fill="none" stroke="var(--anel-fundo, #222a33)" strokeWidth="10" />
         {dia ? <circle cx={tamanho / 2} cy={tamanho / 2} r={r} fill="none" stroke={cor} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${parte} ${c}`} /> : null}
       </svg>
       <div className="mt-anel-meio">

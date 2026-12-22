@@ -76,7 +76,7 @@ export default async function RemetidoDetalhePage({ params }: { params: Promise<
         </Link>
         <div className="page-header mt-1 !mb-0">
           <h1 className="page-title">Remetido — {tituloRemetido(mov)}</h1>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className={`badge ${statusInfo.badge}`}>{statusInfo.texto}</span>
             {podeEditar && (
               <Link href={`/admin/remetidos/${mov.id}/editar`} className="btn btn-ghost btn-sm">

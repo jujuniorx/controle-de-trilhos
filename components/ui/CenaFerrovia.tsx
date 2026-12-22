@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { ESTACOES_LINHA } from '@/lib/linhaProducao';
+import { desenharSaudacao } from '@/components/ui/cenaSaudacao';
 
 /**
  * Cena da ferrovia em canvas, usada no fundo das telas.
@@ -12,12 +13,11 @@ import { ESTACOES_LINHA } from '@/lib/linhaProducao';
  *   Logo depois da máquina, o segundo operário deita a régua sobre a emenda e confere o alinhamento. Os dois
  *   aparecem de costas, com a logo da Rumo no uniforme. Atrás, o galpão com as luminárias.
  *   A primeira solda acontece junto com a solda do logo. ("abertura" é o nome antigo e cai aqui também.)
- * saudacao (faixa "Bom dia"): a via vista de lado, com o céu da hora de verdade (sol nascendo, de tarde,
- *   pondo, lua e estrelas à noite), a serra ao fundo, postes com fios, os dormentes passando e, de tempos
- *   em tempos, uma composição da Rumo (locomotiva prata e azul) levando TLS sobre vagões plataforma.
+ * saudacao (topo de todos os setores): o trem da Rumo puxando o trilheiro, com a usina e a serra atrás e o céu da
+ *   hora (ver cenaSaudacao.ts).
  *
- * As cores vêm do tema: no estaleiro, das variáveis --cena-* (app/temas.css); na saudação, da cor do texto da
- * faixa, então a cena funciona sobre o fundo de qualquer tema. Com "reduzir movimento" fica um quadro parado.
+ * No estaleiro as cores vêm das variáveis --cena-* do tema (app/temas.css); a saudação tem as próprias, para o claro e
+ * para o escuro. Com "reduzir movimento" fica um quadro parado.
  * O desenho para quando a tela não está visível.
  */
 
@@ -309,244 +309,21 @@ function horaDeBrasilia(): number {
   const h = Number(partes.find((x) => x.type === 'hour')?.value ?? 12), m = Number(partes.find((x) => x.type === 'minute')?.value ?? 0);
   return (h % 24) + m / 60;
 }
-/** Lido pelo desenho da locomotiva: de dia o farol e as janelas ficam apagados. */
-let modoDiaSaudacao = true;
-
+/** Desenho em components/ui/cenaSaudacao.ts; aqui ficam o relógio, o tema e o laço. */
 function iniciarSaudacao(cv: HTMLCanvasElement) {
-  const caixa = cv.parentElement ?? cv;
-  let tinta = rgbDeCor(getComputedStyle(caixa).color, [255, 255, 255]);
-  const parado = reduzirMovimento();
-  let semente = 5;
-  const rnd = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
-  const estrelas = Array.from({ length: 60 }, () => ({ x: rnd(), y: rnd() * 0.6, r: rnd() * 0.9 + 0.3, f: rnd() * 6.28 }));
-  // Velocidades (px/s) das camadas: serra longe, serra perto, postes, dormentes.
-  const VEL = { serraLonge: 5, serraPerto: 11, postes: 46, via: 150, tls: 230 };
-  let x0 = 0;
-  const lua = document.createElement('canvas');
-  const PRIMEIRO_TLS = 2.5, INTERVALO_TLS = 22;
-
-  const controle = laco(cv, 1.5, () => { tinta = rgbDeCor(getComputedStyle(caixa).color, tinta); }, (ctx, W, H, t, dt) => {
-    ctx.clearRect(0, 0, W, H);
-    x0 += parado ? 0 : dt;
-    const entra = parado ? 1 : suave(0, 1.4, t);
-    const hora = horaDeBrasilia();
-    const dia = hora >= 6 && hora < 18;
-    modoDiaSaudacao = dia;
-    const quente = Math.max(0, 1 - Math.abs(hora - 6.6) / 1.4, 1 - Math.abs(hora - 17.6) / 1.4);
-    const chao = H * 0.86;
-    const fino = W < 560;
-
-    // sol (de dia) ou lua e estrelas (de noite), no lado direito, onde não tem texto
-    const p = dia ? (hora - 6) / 12.3 : (((hora - 18.3 + 24) % 24) / 11.7);
-    const ax = W * (fino ? 0.6 : 0.52) + W * (fino ? 0.32 : 0.42) * p;
-    const ay = chao * 0.95 - Math.sin(Math.min(1, Math.max(0, p)) * Math.PI) * H * 0.62 + (1 - entra) * H * 0.25;
-    if (dia) {
-      const corSol: RGB = misturar([255, 236, 176], [255, 150, 84], quente);
-      const g = ctx.createRadialGradient(ax, ay, 0, ax, ay, H * 0.9);
-      g.addColorStop(0, cor(corSol, 0.38 * entra)); g.addColorStop(1, cor(corSol, 0));
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = cor(corSol, 0.95 * entra);
-      ctx.beginPath(); ctx.arc(ax, ay, Math.max(9, H * 0.09), 0, 6.283); ctx.fill();
-    } else {
-      for (const s of estrelas) {
-        const a = (0.25 + 0.3 * Math.sin(t * 1.1 + s.f)) * entra;
-        ctx.fillStyle = cor(tinta, a);
-        ctx.beginPath(); ctx.arc(W * (0.35 + s.x * 0.65), s.y * chao, s.r, 0, 6.283); ctx.fill();
-      }
-      const r = Math.max(8, H * 0.075);
-      const g = ctx.createRadialGradient(ax, ay, 0, ax, ay, r * 5);
-      g.addColorStop(0, cor(tinta, 0.18 * entra)); g.addColorStop(1, cor(tinta, 0));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ax, ay, r * 5, 0, 6.283); ctx.fill();
-      // Lua crescente: recortada numa tela à parte, para o recorte não apagar o céu atrás.
-      const lado = Math.ceil(r * 2 + 4);
-      lua.width = lado;
-      lua.height = lado;
-      const lc = lua.getContext('2d');
-      if (lc) {
-        lc.fillStyle = cor(tinta, 0.85 * entra);
-        lc.beginPath(); lc.arc(lado / 2, lado / 2, r, 0, 6.283); lc.fill();
-        lc.globalCompositeOperation = 'destination-out';
-        lc.beginPath(); lc.arc(lado / 2 - r * 0.45, lado / 2 - r * 0.2, r * 0.92, 0, 6.283); lc.fill();
-        ctx.drawImage(lua, ax - lado / 2, ay - lado / 2);
-      }
+  const faixa = cv.closest<HTMLElement>('[data-periodo]');
+  const temaClaro = () => document.documentElement.dataset.tema === 'claro';
+  let claro = temaClaro();
+  let hora = horaDeBrasilia();
+  let conferir = 30;
+  const controle = laco(cv, 2, () => { claro = temaClaro(); }, (ctx, W, H, t) => {
+    // A hora é conferida a cada 30 s: com a tela aberta, o céu e a cor do texto acompanham o dia.
+    if (t > conferir) {
+      conferir = t + 30;
+      hora = horaDeBrasilia();
+      if (faixa) faixa.dataset.periodo = hora >= 6 && hora < 18 ? 'dia' : 'noite';
     }
-
-    // serra ao fundo (duas camadas, a de trás mais clara)
-    const serra = (base: number, amp: number, vel: number, alfa: number, k: number) => {
-      const desl = x0 * vel;
-      ctx.fillStyle = cor(tinta, alfa * entra);
-      ctx.beginPath();
-      ctx.moveTo(0, chao);
-      for (let x = 0; x <= W + 8; x += 8) {
-        const u = (x + desl) * k;
-        const y = base - amp * (0.55 * Math.sin(u) + 0.3 * Math.sin(u * 2.3 + 1.7) + 0.15 * Math.sin(u * 5.1 + 0.4)) - amp * 0.6;
-        ctx.lineTo(x, y + (1 - entra) * H * 0.2);
-      }
-      ctx.lineTo(W, chao);
-      ctx.closePath();
-      ctx.fill();
-    };
-    serra(chao - H * 0.18, H * 0.2, VEL.serraLonge, 0.06, 0.006);
-    serra(chao - H * 0.08, H * 0.16, VEL.serraPerto, 0.09, 0.011);
-
-    // postes com fios, como os da beira da linha
-    const esp = 190;
-    const desl = (x0 * VEL.postes) % esp;
-    const topoPoste = chao - H * 0.5;
-    ctx.strokeStyle = cor(tinta, 0.2 * entra);
-    ctx.lineWidth = 1.6;
-    const xs: number[] = [];
-    for (let x = -desl; x < W + esp; x += esp) xs.push(x);
-    for (const x of xs) {
-      ctx.beginPath(); ctx.moveTo(x, chao); ctx.lineTo(x, topoPoste); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x - 9, topoPoste + 5); ctx.lineTo(x + 9, topoPoste + 5); ctx.stroke();
-    }
-    ctx.strokeStyle = cor(tinta, 0.13 * entra);
-    ctx.lineWidth = 1;
-    for (let i = 0; i < xs.length - 1; i++) {
-      for (const dx of [-8, 8]) {
-        ctx.beginPath();
-        ctx.moveTo(xs[i] + dx, topoPoste + 5);
-        ctx.quadraticCurveTo((xs[i] + xs[i + 1]) / 2 + dx, topoPoste + 14, xs[i + 1] + dx, topoPoste + 5);
-        ctx.stroke();
-      }
-    }
-
-    // composição de TLS cruzando: locomotiva + vagões plataforma com os trilhos longos por cima
-    if (!parado && t > PRIMEIRO_TLS) {
-      const ciclo = (t - PRIMEIRO_TLS) % INTERVALO_TLS;
-      const alto0 = Math.max(16, H * 0.15);
-      const LL = alto0 * 4.8; // locomotiva AC44i: uns 22 m de comprimento para 4,7 m de altura
-      const comp = LL + 8 * 96;
-      const xFrente = W + 40 - ciclo * VEL.tls;
-      if (xFrente > -comp - 40) {
-        const trilhoY = chao - H * 0.06;
-        const alto = alto0;
-        const a = 0.94 * entra;
-        // Locomotiva da Rumo no desenho de uma AC44i: cinza-prateado com a faixa azul e o nome, cabine na frente,
-        // capô longo, radiadores atrás, estrado azul com faixa amarela, tanque e truques de três eixos.
-        const PRATA: RGB = [200, 206, 214], AZUL_RUMO: RGB = [22, 58, 136], AZUL_ESTRADO: RGB = [16, 38, 92], ESCURO: RGB = [40, 44, 52];
-        const lx = xFrente;
-        const X = (f: number) => lx + f * LL;
-        const Y = (f: number) => trilhoY - f * alto;
-        const corpo = () => {
-          ctx.beginPath();
-          ctx.moveTo(X(0), Y(0.32));
-          ctx.lineTo(X(0), Y(0.58));
-          ctx.lineTo(X(0.025), Y(0.64));
-          ctx.lineTo(X(0.07), Y(0.64)); // nariz
-          ctx.lineTo(X(0.07), Y(0.9));
-          ctx.lineTo(X(0.085), Y(1.0));
-          ctx.lineTo(X(0.21), Y(1.0)); // cabine
-          ctx.lineTo(X(0.21), Y(0.84));
-          ctx.lineTo(X(0.84), Y(0.84)); // capô longo
-          ctx.lineTo(X(0.87), Y(0.92));
-          ctx.lineTo(X(0.995), Y(0.92)); // radiadores
-          ctx.lineTo(X(0.995), Y(0.32));
-          ctx.closePath();
-        };
-        const lataria = ctx.createLinearGradient(0, Y(1), 0, Y(0.32));
-        lataria.addColorStop(0, cor(misturar(PRATA, [255, 255, 255], 0.4), a));
-        lataria.addColorStop(1, cor(misturar(PRATA, [0, 0, 0], 0.15), a));
-        ctx.fillStyle = lataria;
-        corpo();
-        ctx.fill();
-        ctx.save();
-        corpo();
-        ctx.clip();
-        // faixa azul na metade de baixo, com um filete claro em cima
-        ctx.fillStyle = cor(AZUL_RUMO, a);
-        ctx.fillRect(X(0), Y(0.56), LL, alto * 0.24);
-        ctx.fillStyle = cor(misturar(AZUL_RUMO, [255, 255, 255], 0.3), a);
-        ctx.fillRect(X(0), Y(0.575), LL, alto * 0.018);
-        // portas do capô e grade dos radiadores
-        ctx.fillStyle = cor([0, 0, 0], 0.16 * a);
-        for (let f = 0.27; f < 0.82; f += 0.055) ctx.fillRect(X(f), Y(0.82), 1, alto * 0.24);
-        for (let f = 0.62; f < 0.9; f += 0.06) ctx.fillRect(X(0.875), Y(f), LL * 0.11, 1);
-        ctx.restore();
-        ctx.fillStyle = `rgba(255,255,255,${a})`;
-        ctx.font = `700 ${Math.round(alto * 0.2)}px ${fonte('--font-barlow', '"Barlow", Arial, sans-serif')}`;
-        ctx.textBaseline = 'middle';
-        ctx.textAlign = 'center';
-        ctx.fillText('rumo', X(0.52), Y(0.445));
-        ctx.textAlign = 'left';
-        // freio dinâmico e chaminé em cima do capô
-        ctx.fillStyle = cor(misturar(PRATA, [0, 0, 0], 0.25), a);
-        ctx.fillRect(X(0.45), Y(0.88), LL * 0.13, alto * 0.04);
-        ctx.fillStyle = cor(ESCURO, a);
-        ctx.fillRect(X(0.63), Y(0.89), LL * 0.02, alto * 0.05);
-        // janelas da cabine com luz (apagadas de dia)
-        ctx.fillStyle = `rgba(255,214,150,${(modoDiaSaudacao ? 0.12 : 0.85) * a})`;
-        ctx.fillRect(X(0.075), Y(0.9), LL * 0.022, alto * 0.15);
-        ctx.fillRect(X(0.12), Y(0.9), LL * 0.07, alto * 0.16);
-        // estrado azul com a faixa amarela, tanque e truques de três eixos
-        ctx.fillStyle = cor(AZUL_ESTRADO, a);
-        ctx.fillRect(X(0.005), Y(0.32), LL * 0.99, alto * 0.1);
-        ctx.fillStyle = cor([236, 190, 40], a);
-        ctx.fillRect(X(0.005), Y(0.24), LL * 0.99, alto * 0.025);
-        ctx.fillStyle = cor(misturar(ESCURO, [255, 255, 255], 0.1), a);
-        ctx.beginPath(); ctx.roundRect(X(0.36), Y(0.22), LL * 0.28, alto * 0.11, alto * 0.04); ctx.fill();
-        ctx.fillStyle = cor(ESCURO, a);
-        ctx.fillRect(X(0.06), Y(0.22), LL * 0.26, alto * 0.08);
-        ctx.fillRect(X(0.68), Y(0.22), LL * 0.26, alto * 0.08);
-        // farol aceso na frente (só de noite)
-        if (!modoDiaSaudacao) {
-          const g = ctx.createRadialGradient(X(0), Y(0.48), 0, X(0), Y(0.48), alto * 1.6);
-          g.addColorStop(0, `rgba(255,226,170,${0.75 * entra})`); g.addColorStop(1, 'rgba(255,226,170,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X(0), Y(0.48), alto * 1.6, 0, 6.283); ctx.fill();
-        }
-        // vagões plataforma (cinza escuro) com o TLS por cima, em duas camadas
-        const v0 = lx + LL + 4;
-        for (let v = 0; v < 8; v++) {
-          const vx = v0 + v * 96;
-          ctx.fillStyle = cor(ESCURO, a);
-          ctx.fillRect(vx, trilhoY - alto * 0.3, 92, alto * 0.12);
-          ctx.fillStyle = cor(misturar(ESCURO, [255, 255, 255], 0.15), a);
-          ctx.fillRect(vx, trilhoY - alto * 0.3, 92, alto * 0.025);
-          ctx.fillStyle = cor(AZUL_RUMO, a);
-          ctx.fillRect(vx + 30, trilhoY - alto * 0.36, 4, alto * 0.06);
-          ctx.fillRect(vx + 62, trilhoY - alto * 0.36, 4, alto * 0.06);
-        }
-        const tls = ctx.createLinearGradient(0, trilhoY - alto * 0.55, 0, trilhoY - alto * 0.36);
-        tls.addColorStop(0, cor([236, 240, 246], a)); tls.addColorStop(1, cor([140, 150, 165], a));
-        ctx.fillStyle = tls;
-        ctx.fillRect(v0 + 6, trilhoY - alto * 0.43, 8 * 96 - 14, alto * 0.06);
-        ctx.fillRect(v0 + 12, trilhoY - alto * 0.53, 8 * 96 - 26, alto * 0.06);
-        // rodas (três por truque na locomotiva, duas por truque nos vagões)
-        ctx.fillStyle = cor([24, 26, 30], a);
-        const rodas: number[] = [];
-        for (const f of [0.1, 0.19, 0.28, 0.72, 0.81, 0.9]) rodas.push(X(f));
-        for (let v = 0; v < 8; v++) rodas.push(v0 + v * 96 + 14, v0 + v * 96 + 78);
-        for (const rx of rodas) { ctx.beginPath(); ctx.arc(rx, trilhoY - alto * 0.12, alto * 0.08, 0, 6.283); ctx.fill(); }
-      }
-    }
-
-    // via em primeiro plano: lastro, dormentes passando e o trilho com um brilho correndo
-    const esp2 = 26;
-    const d2 = (x0 * VEL.via) % esp2;
-    ctx.fillStyle = cor(tinta, 0.07 * entra);
-    ctx.fillRect(0, chao + 2, W, H - chao);
-    ctx.fillStyle = cor(tinta, 0.22 * entra);
-    for (let x = -d2; x < W + esp2; x += esp2) ctx.fillRect(x, chao + 1, 13, 4);
-    const brilho = ctx.createLinearGradient(0, 0, W, 0);
-    const pos = parado ? 0.8 : ((t * 0.22) % 1.4) - 0.2;
-    brilho.addColorStop(0, cor(tinta, 0.42 * entra));
-    brilho.addColorStop(Math.min(1, Math.max(0, pos - 0.06)), cor(tinta, 0.42 * entra));
-    brilho.addColorStop(Math.min(1, Math.max(0, pos)), cor(tinta, 0.95 * entra));
-    brilho.addColorStop(Math.min(1, Math.max(0, pos + 0.06)), cor(tinta, 0.42 * entra));
-    brilho.addColorStop(1, cor(tinta, 0.42 * entra));
-    ctx.fillStyle = brilho;
-    ctx.fillRect(0, chao - 2, W, 3);
-
-    // calmaria à esquerda, onde fica o texto
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-out';
-    const calma = ctx.createLinearGradient(0, 0, W * (fino ? 1 : 0.58), 0);
-    calma.addColorStop(0, `rgba(0,0,0,${fino ? 0.55 : 0.8})`);
-    calma.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = calma;
-    ctx.fillRect(0, 0, W, chao - 4);
-    ctx.restore();
+    desenharSaudacao(ctx, W, H, t, { hora, claro, fonte: fonte('--font-barlow', 'Arial, sans-serif') });
   });
   return typeof controle === 'function' ? controle : controle.parar;
 }

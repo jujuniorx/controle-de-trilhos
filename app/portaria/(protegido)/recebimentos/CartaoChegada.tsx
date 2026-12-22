@@ -17,6 +17,8 @@ import { formatarTelefoneDigitado } from '@/lib/validation/portaria';
 import { formatarTelefone } from '@/lib/domain/portaria';
 import type { ItemChegada } from '@/lib/services/chegada';
 
+/** A aba já diz o resto: no cartão basta a situação curta. */
+const SELO = { AGUARDANDO_LIBERACAO: 'Registrar', LIBERADA: 'Aguardando descarga', RECEBIDA: 'Pode sair', SAIU: 'Já saiu', CANCELADA: 'Cancelada' } as const;
 const BADGE_CHEGADA = { AGUARDANDO_LIBERACAO: 'badge-muted', LIBERADA: 'badge-warn', RECEBIDA: 'badge-ok', SAIU: 'badge-info', CANCELADA: 'badge-muted' } as const;
 
 function limparPlaca(v: string) {
@@ -117,10 +119,10 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
   }
   const quem = [item.transportadora, item.motoristaNome].filter(Boolean).join(' · ');
 
-  const borda = aguardaCarga ? 'border-2 border-warn' : item.estado === 'RECEBIDA' ? 'border-2 border-ok' : item.estado === 'LIBERADA' ? 'border-2 border-warn' : '';
+  const tom = aguardaCarga || item.estado === 'LIBERADA' ? 'warn' : item.estado === 'RECEBIDA' ? 'ok' : rascunho ? 'info' : 'muted';
 
   return (
-    <section className={`card space-y-3 ${borda}`}>
+    <section className="card cartao-lista space-y-3" data-tom={tom}>
       <CabecalhoCartao
         numero={item.ordemDia ? `Caminhão nº ${item.ordemDia}` : null}
         titulo={titulo}
@@ -128,12 +130,9 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
         cidade={item.origem ? `Vem de ${item.origem}` : null}
         semCidade="Origem não informada"
         quem={quem}
-        selos={
-          <>
-            <span className={`badge ${aguardaCarga ? 'badge-warn' : BADGE_CHEGADA[item.estado]}`}>{aguardaCarga ? 'Descarregado — falta carregar' : ROTULO_ESTADO_CHEGADA[item.estado]}</span>
-            {!item.saidaEm && <span className="badge badge-muted">{item.liberadaEm ? rotuloChegada(item.liberadaEm) : `Aberta ${quandoLegivel(item.criadoEm)}`}</span>}
-          </>
-        }
+        selo={aguardaCarga ? 'Falta carregar' : SELO[item.estado]}
+        corSelo={aguardaCarga ? 'badge-warn' : BADGE_CHEGADA[item.estado]}
+        quando={item.saidaEm ? null : item.liberadaEm ? rotuloChegada(item.liberadaEm) : `Aberta ${quandoLegivel(item.criadoEm)}`}
         rodape={item.saidaEm ? `Saiu ${quandoLegivel(item.saidaEm)}` : null}
       />
 

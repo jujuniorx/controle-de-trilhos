@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SaudacaoSetor } from '@/components/ui/SaudacaoSetor';
 import { AtualizarAuto } from '@/components/AtualizarAuto';
 import { AtivarAvisos } from '@/components/patio/AtivarAvisos';
 import { quandoFoi } from '@/components/manutencao/formato';
@@ -20,10 +21,6 @@ function piorAberto(defeitos: Defeito[]): Gravidade | null {
   return abertos.sort((a, b) => PESO[a] - PESO[b])[0] ?? null;
 }
 
-function primeiroNome(nome: string) {
-  return nome.split(' ')[0] ?? nome;
-}
-
 export default async function InicioManutencao({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const sessao = await requireManutencao();
   const situacoes = await situacaoDosTrilheiros();
@@ -34,10 +31,8 @@ export default async function InicioManutencao({ searchParams }: { searchParams:
     return (
       <main className="mt-corpo mt-corpo--estreito">
         <AtualizarAuto segundos={30} />
-        <div>
-          <h1 className="mt-titulo">Olá, {primeiroNome(sessao.nome)}</h1>
-          <p className="mt-sub">Escolha o trilheiro para ver o que está aberto, ou relate um defeito.</p>
-        </div>
+        <SaudacaoSetor nome={sessao.nome} frase="Escolha o trilheiro ou relate um defeito." />
+        <h1 className="mt-titulo">Trilheiros</h1>
         <div className="mt-grade-trilheiros">
           {situacoes.map((s) => {
             const doTrilheiro = defeitos.filter((d) => d.trilheiro === s.trilheiro);
@@ -121,14 +116,15 @@ export default async function InicioManutencao({ searchParams }: { searchParams:
   return (
     <main className="mt-corpo mt-corpo--estreito mt-com-menu">
       <AtualizarAuto segundos={20} />
-      <div>
-        <h1 className="mt-titulo">Serviços</h1>
-        <p className="mt-sub">
-          {contagem.FAZER === 0 && meus === 0
-            ? `Olá, ${primeiroNome(sessao.nome)}. Nenhum serviço pendente.`
-            : `Olá, ${primeiroNome(sessao.nome)}. ${contagem.FAZER === 0 ? 'Nenhum defeito pendente' : `${contagem.FAZER} ${contagem.FAZER === 1 ? 'defeito pendente' : 'defeitos pendentes'}`}${meus ? `, ${meus} com você` : ''}.`}
-        </p>
-      </div>
+      <SaudacaoSetor
+        nome={sessao.nome}
+        frase={
+          contagem.FAZER === 0 && meus === 0
+            ? 'Nenhum serviço pendente.'
+            : `${contagem.FAZER === 0 ? 'Nenhum defeito pendente' : `${contagem.FAZER} ${contagem.FAZER === 1 ? 'defeito pendente' : 'defeitos pendentes'}`}${meus ? `, ${meus} com você` : ''}.`
+        }
+      />
+      <h1 className="mt-titulo">Serviços</h1>
 
       <nav className="mt-abas" aria-label="Situação dos defeitos">
         {ABAS.map((a) => (

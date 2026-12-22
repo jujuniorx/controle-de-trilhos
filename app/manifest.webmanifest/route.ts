@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { COR_APP, TEMA_COOKIE, TEMA_PADRAO, temaValido } from '@/lib/tema/tema';
+import { COR_APP, PASTA_ICONES, TEMA_COOKIE, TEMA_PADRAO, temaValido } from '@/lib/tema/tema';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     temaValido(new URL(request.url).searchParams.get('tema')) ??
     temaValido((await cookies()).get(TEMA_COOKIE)?.value) ??
     TEMA_PADRAO;
-  const pasta = `/icons/${tema}`;
+  const pasta = `/icons/${PASTA_ICONES[tema]}`;
   const manifesto = {
     id: '/',
     name: 'Controle de Trilhos',

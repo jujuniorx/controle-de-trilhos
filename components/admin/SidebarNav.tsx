@@ -1,34 +1,35 @@
 'use client';
 
-import { useRef, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { usePilulaMenu } from '@/lib/ui/usePilulaMenu';
-import { ICONES_NAV, NAV_ITEMS } from './navItens';
+import { ICONES_NAV, NAV_GRUPOS } from './navItens';
 
+const TODOS = NAV_GRUPOS.flatMap((g) => g.itens.map((i) => i.href as string));
 
+/** O item ativo é o de endereço mais longo que combina: em /admin/usina/relatorio-gerencial vale o relatório, não a Usina. */
+function hrefAtivo(pathname: string): string | undefined {
+  const limpo = pathname.replace(/\/$/, '') || '/admin';
+  // A conferência de um recebido ou remetido é aberta a partir de "Para conferir".
+  if (/^\/admin\/(recebimentos|remetidos)\//.test(limpo)) return '/admin/pendencias';
+  return TODOS.filter((h) => (h === '/admin' ? limpo === h : limpo === h || limpo.startsWith(`${h}/`))).sort((a, b) => b.length - a.length)[0];
+}
+
+/** Todas as seções do Administrativo em grupos: menu lateral no computador e folha "Mais" no celular. */
 export function SidebarNav({ onNavigate, className }: { onNavigate?: () => void; className?: string }) {
-  const pathname = usePathname();
-  const navRef = useRef<HTMLElement>(null);
-
-  // Pílula que desliza até o item ativo (mede de novo se o menu mudar de tamanho ou o tema trocar).
-  usePilulaMenu(navRef, pathname);
-
-  function item(i: { href: string; label: string }, ordem: number) {
-    const ativo = i.href === '/admin' ? pathname === '/admin' : pathname === i.href || pathname.startsWith(`${i.href}/`);
-    const estilo = { '--i': ordem } as CSSProperties;
-    return (
-      <Link key={i.href} href={i.href} data-active={ativo} onClick={onNavigate} style={estilo}>
-        <span className="nav-icone">{ICONES_NAV[i.href]}</span>
-        {i.label}
-      </Link>
-    );
-  }
-
+  const ativo = hrefAtivo(usePathname());
   return (
-    <nav ref={navRef} className={`ct-sidebar-nav ${className ?? ''}`}>
-      <span className="nav-section">Menu</span>
-      {NAV_ITEMS.map((i, n) => item(i, n))}
+    <nav className={`menu-secoes ${className ?? ''}`} aria-label="Seções">
+      {NAV_GRUPOS.map((g) => (
+        <div key={g.titulo ?? 'inicio'} className="menu-secoes-grupo">
+          {g.titulo && <p className="menu-secoes-titulo">{g.titulo}</p>}
+          {g.itens.map((i) => (
+            <Link key={i.href} href={i.href} className="menu-secoes-item" aria-current={ativo === i.href ? 'page' : undefined} onClick={onNavigate}>
+              {ICONES_NAV[i.href] ?? ICONES_NAV['/admin/relatorios']}
+              {i.label}
+            </Link>
+          ))}
+        </div>
+      ))}
     </nav>
   );
 }

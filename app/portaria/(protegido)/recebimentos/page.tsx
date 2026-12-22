@@ -3,7 +3,9 @@ import { listarChegadasPortaria } from '@/lib/services/chegada';
 import { listarLocais } from '@/lib/services/locais';
 import { AtualizarAuto } from '@/components/AtualizarAuto';
 import { AtivarAvisos } from '@/components/patio/AtivarAvisos';
-import { SaudacaoPortaria, linhaResumo } from '@/components/portaria/SaudacaoPortaria';
+import { SaudacaoSetor } from '@/components/ui/SaudacaoSetor';
+import { CabecalhoTela } from '@/components/ui/CabecalhoTela';
+import { linhaResumo } from '@/lib/domain/linhaResumo';
 import { chavePublicaPush } from '@/lib/services/push';
 import { BotaoNovaChegada } from './BotaoNovaChegada';
 import { CartaoChegada } from './CartaoChegada';
@@ -29,21 +31,17 @@ export default async function PortariaRecebimentosPage() {
   return (
     <div className="portaria-tela mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
       <AtualizarAuto segundos={20} />
-      <SaudacaoPortaria
+      <SaudacaoSetor
         nome={nome}
-        linha={linhaResumo(
+        frase={linhaResumo(
           [
             { n: podemSair, singular: 'pode sair', plural: 'podem sair' },
             { n: aguardandoPatio, singular: 'aguardando o Pátio', plural: 'aguardando o Pátio' },
           ],
-          'Nenhum caminhão pedindo ação agora.',
+          'Nenhum caminhão para atender agora.',
         )}
       />
-
-      <div className="space-y-1">
-        <h1 className="page-title">Descarga</h1>
-        <p className="text-sm text-ink-muted">Caminhões que chegam para descarregar.</p>
-      </div>
+      <CabecalhoTela titulo="Descarga" />
 
       <BotaoNovaChegada />
 

@@ -8,17 +8,19 @@ import "./globals.css";
 // Camada final dos temas (referencias visuais): precisa vir depois do globals.css.
 import "./temas.css";
 import "./estoque-trilhos.css";
+// Visual único dos setores (o da Manutenção): precisa ser o último.
+import "./visual.css";
 
 const barlow = Barlow({
   variable: "--font-barlow",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 const barlowCondensed = Barlow_Condensed({
   variable: "--font-barlow-cond",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["500", "600", "700", "800"],
 });
 
 const geistMono = Geist_Mono({
@@ -75,7 +77,7 @@ export const dynamic = "force-dynamic";
 const SCRIPT_INTRO = `(function(){try{if(location.pathname!=='/'||sessionStorage.getItem('ct_cena_intro')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var h=document.documentElement;h.setAttribute('data-intro','');setTimeout(function(){h.removeAttribute('data-intro');h.removeAttribute('data-cena')},9000)}catch(e){}})();`;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // Tema escolhido pelo usuário; sem escolha, o padrão para todos é o Azul-marinho.
+  // Tema escolhido pelo usuário; sem escolha, o padrão para todos é o Escuro.
   const tema = temaValido((await cookies()).get(TEMA_COOKIE)?.value) ?? TEMA_PADRAO;
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 

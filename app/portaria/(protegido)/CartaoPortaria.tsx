@@ -10,13 +10,14 @@ import { BotaoCompartilharFicha, nomeFicha } from '@/components/portaria/BotaoCo
 import { CabecalhoCartao } from '@/components/portaria/CabecalhoCartao';
 import { avisarPortaria } from '@/components/portaria/AbasPortaria';
 import { apagarCarretaAction, confirmarSaidaAction, desfazerSaidaAction, registrarChegadaAction, salvarDadosAction, type ResultadoPortaria } from './actions';
-import { ROTULO_ESTADO } from '@/lib/domain/portaria';
 import { quandoLegivel, rotuloChegada } from '@/lib/domain/quando';
 import type { ItemPortaria } from '@/lib/services/portaria';
 import { formatarTelefoneDigitado } from '@/lib/validation/portaria';
 import { formatarTelefone } from '@/lib/domain/portaria';
 
 const TIPO_REMETIDO: Record<string, string> = { VENDA: 'Venda', TRANS: 'Transferência', INDUS: 'Industrialização' };
+/** A aba já diz o resto: no cartão basta a situação curta. */
+const SELO = { AGUARDANDO_CARRETA: 'A caminho', CHEGOU: 'No pátio', LIBERADA: 'Pode sair', SAIU: 'Já saiu' } as const;
 const BADGE = { AGUARDANDO_CARRETA: 'badge-muted', CHEGOU: 'badge-warn', LIBERADA: 'badge-ok', SAIU: 'badge-info' } as const;
 
 function limparPlaca(v: string) {
@@ -101,10 +102,10 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
     <CampoLocal id={`${item.id}-${id}`} rotulo={rotulo} locais={origens} value={v[id]} onChange={(x) => set(id)({ target: { value: x } })} disabled={pendente || saiu} />
   );
 
-  const borda = item.estado === 'LIBERADA' ? 'border-2 border-ok' : item.estado === 'CHEGOU' ? 'border-2 border-warn' : '';
+  const tom = liberada ? 'ok' : chegou ? 'warn' : aguardando ? 'info' : 'muted';
 
   return (
-    <section className={`card space-y-3 ${borda}`}>
+    <section className="card cartao-lista space-y-3" data-tom={tom}>
       <CabecalhoCartao
         numero={item.ordemDia ? `Carreta nº ${item.ordemDia}` : null}
         titulo={item.placaCarreta || item.placaCavalo || 'Sem placa ainda'}
@@ -112,12 +113,9 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
         cidade={item.destino ? `Vai para ${item.destino}` : null}
         semCidade="Destino não informado"
         quem={[item.motoristaNome, TIPO_REMETIDO[item.remetidoDetalhe?.tipoRemetido ?? ''] ?? '', item.reservaPedido ? `Reserva ${item.reservaPedido}` : '', item.numeroDocumento ? `NF ${item.numeroDocumento}` : ''].filter(Boolean).join(' · ')}
-        selos={
-          <>
-            <span className={`badge ${BADGE[item.estado]}`}>{ROTULO_ESTADO[item.estado]}</span>
-            {item.chegadaPortariaEm && !item.saidaPortariaEm && <span className="badge badge-muted">{rotuloChegada(item.chegadaPortariaEm)}</span>}
-          </>
-        }
+        selo={SELO[item.estado]}
+        corSelo={BADGE[item.estado]}
+        quando={item.chegadaPortariaEm && !item.saidaPortariaEm ? rotuloChegada(item.chegadaPortariaEm) : null}
         rodape={item.saidaPortariaEm ? `Saiu ${quandoLegivel(item.saidaPortariaEm)}` : null}
       />
 

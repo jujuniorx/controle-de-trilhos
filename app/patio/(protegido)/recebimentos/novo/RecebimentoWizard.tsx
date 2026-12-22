@@ -26,6 +26,7 @@ import { dataBr, metros as fmtMetros, toneladas as fmtToneladas } from '@/lib/do
 import { useVoltarEtapa } from '@/components/patio/useVoltarEtapa';
 import { AvisoRascunho } from '@/components/patio/AvisoRascunho';
 import { ICONE_LIXEIRA_PATIO } from '@/components/patio/icones';
+import { OpcoesToque } from '@/components/ui/OpcoesToque';
 import { EscolhaUicGb } from '@/components/patio/EscolhaUicGb';
 import {
   salvarRecebimentoLocal,
@@ -573,7 +574,7 @@ export function RecebimentoWizard({
 
   return (
     <main className="patio-tela mx-auto max-w-xl lg:max-w-none p-6">
-      <h1 className="font-condensed text-xl font-bold uppercase tracking-wide text-ink">Nova descarga — Caminhão</h1>
+      <h1 className="page-title">Nova descarga</h1>
       {chegada && (
         <p className="mt-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-ink">
           Dados vindos da Portaria{chegada.placaCarreta || chegada.placaCavalo ? ` · placa ${chegada.placaCarreta || chegada.placaCavalo}` : ''}. Confira e corrija se precisar.
@@ -740,24 +741,13 @@ export function RecebimentoWizard({
                 </button>
               </div>
               {g.tipoMaterial === 'REEMPREGO' && (
-                <div className="field mt-2">
-                  <label>Classificação</label>
-                  <select
-                    aria-label={`Classificação do Grupo ${grupos.indexOf(g) + 1}`}
-                    className="h-10"
-                    value={g.classificacao ?? ''}
-                    onChange={(e) => {
-                      const classificacao = e.target.value as 'G1' | 'G2' | 'G3';
-                      atualizarGrupo(g.clientId, { classificacao, perfil: perfilDoGrupo(g.perfil, g.tipoMaterial, classificacao) });
-                    }}
-                  >
-                    <option value="" disabled>
-                      Escolha
-                    </option>
-                    {CLASSIFICACOES_REEMPREGO.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
+                <div className="mt-3">
+                  <OpcoesToque
+                    rotulo={`Classificação do Grupo ${i + 1}`}
+                    opcoes={CLASSIFICACOES_REEMPREGO.map((c) => ({ valor: c as 'G1' | 'G2' | 'G3', nome: c }))}
+                    valor={g.classificacao as 'G1' | 'G2' | 'G3' | undefined}
+                    aoEscolher={(classificacao) => atualizarGrupo(g.clientId, { classificacao, perfil: perfilDoGrupo(g.perfil, g.tipoMaterial, classificacao) })}
+                  />
                 </div>
               )}
               {pedeUicGb(g.perfil, g.tipoMaterial, g.classificacao) && (
@@ -1079,40 +1069,23 @@ export function RecebimentoWizard({
   );
 }
 
+const MATERIAIS_TOQUE = [
+  { valor: 'NOVO', nome: 'Novo' },
+  { valor: 'REEMPREGO', nome: 'Reemprego' },
+  { valor: 'SUCATA', nome: 'Sucata' },
+] as const;
+
 function NovoGrupoForm({ onAdd }: { onAdd: (perfil: string, tipoMaterial: TipoMaterial) => void }) {
   const [perfil, setPerfil] = useState('');
   const [tipoMaterial, setTipoMaterial] = useState<TipoMaterial>('NOVO');
 
   return (
-    <div className="flex flex-wrap items-end gap-2">
-      <div className="field">
-        <label>Perfil</label>
-        <select aria-label="Perfil do novo grupo" className="h-10" value={perfil} onChange={(e) => setPerfil(e.target.value)}>
-          <option value="" disabled>
-            Selecione o perfil
-          </option>
-          {PERFIS_ESCOLHA_PATIO.map((p) => (
-            <option key={p} value={p}>
-              {rotuloPerfil(p)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label>Tipo de material</label>
-        <select
-          aria-label="Tipo de material do novo grupo"
-          className="h-10"
-          value={tipoMaterial}
-          onChange={(e) => setTipoMaterial(e.target.value as TipoMaterial)}
-        >
-          <option value="NOVO">NOVO</option>
-          <option value="REEMPREGO">REEMPREGO</option>
-          <option value="SUCATA">SUCATA</option>
-        </select>
-      </div>
+    <div className="space-y-4">
+      <OpcoesToque rotulo="Perfil do trilho" opcoes={PERFIS_ESCOLHA_PATIO.map((p) => ({ valor: p as string, nome: rotuloPerfil(p) }))} valor={perfil} aoEscolher={setPerfil} />
+      <OpcoesToque rotulo="Material" opcoes={MATERIAIS_TOQUE} valor={tipoMaterial} aoEscolher={setTipoMaterial} />
       <button
-        className="btn btn-primary h-10"
+        type="button"
+        className="btn btn-primary h-12 w-full"
         disabled={!perfil}
         onClick={() => {
           if (!perfil) return;
@@ -1120,9 +1093,8 @@ function NovoGrupoForm({ onAdd }: { onAdd: (perfil: string, tipoMaterial: TipoMa
           setPerfil('');
         }}
       >
-        Adicionar grupo
+        {perfil ? 'Adicionar grupo' : 'Escolha o perfil'}
       </button>
-      {!perfil && <p className="hint w-full">Escolha o perfil para liberar o botão.</p>}
     </div>
   );
 }

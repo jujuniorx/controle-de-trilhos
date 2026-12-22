@@ -7,7 +7,7 @@ import { COR_APP, ROTULOS_TEMA, TEMA_COOKIE, TEMA_PADRAO, TEMAS, iconesDoTema, t
 /**
  * Seletor de tema do sistema. A escolha vale para todas as áreas: grava o cookie e
  * já atualiza o data-tema do <html> na hora, trocando o visual inteiro (cores, cards,
- * menu lateral, fundo e animações). Sem escolha, o padrão é o Azul-marinho.
+ * menu lateral, fundo e animações). Sem escolha, o padrão é o Escuro.
  *
  * É um menu próprio (não o <select> do navegador): cada opção mostra uma amostra das
  * cores do tema, e o menu segue o visual do tema atual.

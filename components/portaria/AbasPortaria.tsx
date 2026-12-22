@@ -21,10 +21,10 @@ export function avisarPortaria(aviso: Aviso) {
   window.dispatchEvent(new CustomEvent<Aviso>(EVENTO, { detail: aviso }));
 }
 
-/** Situações da Portaria em abas com contagem, no mesmo modelo da Manutenção. */
-export function AbasPortaria({ abas }: { abas: AbaPortaria[] }) {
-  // Abre na primeira aba com alguma coisa (a última é a de consulta: só se for escolhida).
-  const [ativa, setAtiva] = useState(() => (abas.slice(0, -1).find((a) => a.quantidade > 0) ?? abas[0]).id);
+/** Situações da Portaria e do Pátio em abas com contagem, no mesmo modelo da Manutenção. */
+export function AbasPortaria({ abas, ultimaConsulta = true }: { abas: AbaPortaria[]; ultimaConsulta?: boolean }) {
+  // Abre na primeira aba com alguma coisa (na Portaria a última é a de consulta: só se for escolhida).
+  const [ativa, setAtiva] = useState(() => ((ultimaConsulta ? abas.slice(0, -1) : abas).find((a) => a.quantidade > 0) ?? abas[0]).id);
   const [aviso, setAviso] = useState('');
 
   useEffect(() => {

@@ -11,11 +11,11 @@ interface Alvo {
   y: number;
 }
 
-const SELETOR = 'tr[data-mov-id]';
+const SELETOR = '[data-mov-id]';
 
 /**
  * Menu de botão direito (e toque longo, no celular) sobre as linhas de movimentação
- * do Admin: "Excluir". Qualquer <tr data-mov-id data-mov-rotulo> ganha o menu.
+ * do Admin: "Excluir". Qualquer elemento com data-mov-id e data-mov-rotulo ganha o menu.
  * A exclusão é definitiva, então sempre passa por uma confirmação.
  */
 export function MenuExcluir() {

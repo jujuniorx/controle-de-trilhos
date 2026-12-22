@@ -4,21 +4,45 @@ import type { ReactNode } from 'react';
 // AdminShell (componente de servidor) poder usar as listas: valores exportados de um
 // arquivo 'use client' nao podem ser lidos no servidor.
 
-export const NAV_ITEMS = [
-  { href: '/admin', label: 'Início' },
-  { href: '/admin/pendencias', label: 'Pendências' },
-  { href: '/admin/producao', label: 'Produção' },
-  { href: '/admin/movimentacoes', label: 'Movimentações' },
-  { href: '/admin/relatorios', label: 'Relatórios' },
-  { href: '/admin/portaria', label: 'Portaria' },
-  { href: '/admin/usina', label: 'Usina' },
-  { href: '/admin/vagoes', label: 'Vagões' },
-  { href: '/admin/estoque', label: 'Estoque' },
-  { href: '/admin/manutencao', label: 'Manutenção' },
-  { href: '/admin/configuracoes', label: 'Configurações' },
-  { href: '/admin/usuarios', label: 'Usuários' },
-  { href: '/admin/lixeira', label: 'Lixeira' },
-] as const;
+export const NAV_GRUPOS: { titulo?: string; itens: { href: string; label: string }[] }[] = [
+  { itens: [{ href: '/admin', label: 'Início' }] },
+  {
+    titulo: 'Dia a dia',
+    itens: [
+      { href: '/admin/pendencias', label: 'Para conferir' },
+      { href: '/admin/movimentacoes', label: 'Movimentações' },
+      { href: '/admin/portaria', label: 'Portaria' },
+      { href: '/admin/vagoes', label: 'Vagões' },
+    ],
+  },
+  {
+    titulo: 'Usina',
+    itens: [
+      { href: '/admin/producao', label: 'Produção' },
+      { href: '/admin/usina', label: 'Usina' },
+      { href: '/admin/manutencao', label: 'Manutenção' },
+      { href: '/admin/estoque', label: 'Estoque' },
+      { href: '/admin/escala', label: 'Escala' },
+    ],
+  },
+  {
+    titulo: 'Relatórios',
+    itens: [
+      { href: '/admin/relatorios', label: 'Relatórios' },
+      { href: '/admin/usina/relatorio-gerencial', label: 'Relatório gerencial' },
+      { href: '/admin/informativo', label: 'Informativo' },
+    ],
+  },
+  {
+    titulo: 'Cadastros',
+    itens: [
+      { href: '/admin/locais', label: 'Locais' },
+      { href: '/admin/usuarios', label: 'Usuários' },
+      { href: '/admin/configuracoes', label: 'Configurações' },
+      { href: '/admin/lixeira', label: 'Lixeira' },
+    ],
+  },
+];
 
 const tracos = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 

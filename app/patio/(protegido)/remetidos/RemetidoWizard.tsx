@@ -4,6 +4,7 @@ import { CampoLocais } from '@/components/ui/CampoLocais';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconeAlerta } from '@/components/icones/Icones';
+import { OpcoesToque } from '@/components/ui/OpcoesToque';
 import { EscolhaUicGb } from '@/components/patio/EscolhaUicGb';
 import {
   CLASSIFICACOES_REEMPREGO_REMETIDO,
@@ -193,6 +194,12 @@ function rascunhoValido(r: unknown): r is RascunhoLocal {
     typeof o.identificacao === 'object' && o.identificacao !== null
   );
 }
+
+const MATERIAIS_TOQUE = [
+  { valor: 'NOVO', nome: 'Novo' },
+  { valor: 'REEMPREGO', nome: 'Reemprego' },
+  { valor: 'SUCATA', nome: 'Sucata' },
+] as const;
 
 export function RemetidoWizard(props: Props) {
   // O rascunho vem do IndexedDB (assíncrono), mas o useState só usa o valor inicial na
@@ -702,21 +709,13 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
 
             {g.tipoMaterial === 'REEMPREGO' && (
               <div className="mt-2 space-y-2">
-                <select
-                  className="h-11"
-                  value={g.classificacao ?? ''}
-                  onChange={(e) => {
-                    const classificacao = (e.target.value || undefined) as Classificacao | undefined;
-                    atualizarGrupo(g.clientId, { classificacao, perfil: perfilDoGrupo(g.perfil, g.tipoMaterial, classificacao) });
-                  }}
-                >
-                  <option value="">Classificação</option>
-                  {CLASSIFICACOES_REEMPREGO_REMETIDO.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                <OpcoesToque
+                  rotulo={`Classificação do Grupo ${i + 1}`}
+                  colunas={2}
+                  opcoes={CLASSIFICACOES_REEMPREGO_REMETIDO.map((c) => ({ valor: c as Classificacao, nome: c }))}
+                  valor={g.classificacao}
+                  aoEscolher={(classificacao) => atualizarGrupo(g.clientId, { classificacao, perfil: perfilDoGrupo(g.perfil, g.tipoMaterial, classificacao) })}
+                />
                 {pedeUicGb(g.perfil, g.tipoMaterial, g.classificacao) && (
                   <EscolhaUicGb perfil={g.perfil} onEscolher={(perfil) => atualizarGrupo(g.clientId, { perfil })} />
                 )}
@@ -836,28 +835,20 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
           </div>
         ))}
 
-        <div className="flex gap-2">
-          <select className="h-11 min-w-[7rem] flex-1" value={draftPerfil} onChange={(e) => setDraftPerfil(e.target.value)}>
-            <option value="">Perfil</option>
-            {PERFIS_ESCOLHA_PATIO.map((p) => (
-              <option key={p} value={p}>
-                {rotuloPerfil(p)}
-              </option>
-            ))}
-            <option value={PERFIL_TOCO}>Diversos, só por peso</option>
-          </select>
-          <select
-            className="h-11 w-28"
-            value={draftPerfil === PERFIL_TOCO ? 'SUCATA' : draftTipo}
-            disabled={draftPerfil === PERFIL_TOCO}
-            onChange={(e) => setDraftTipo(e.target.value as TipoMaterial)}
-          >
-            <option value="NOVO">NOVO</option>
-            <option value="REEMPREGO">REEMPREGO</option>
-            <option value="SUCATA">SUCATA</option>
-          </select>
-          <button className="btn btn-primary h-11 whitespace-nowrap" onClick={adicionarGrupo} disabled={!draftPerfil}>
-            Adicionar grupo
+        <div className="space-y-4">
+          <OpcoesToque
+            rotulo="Perfil do trilho"
+            opcoes={[...PERFIS_ESCOLHA_PATIO.map((p) => ({ valor: p as string, nome: rotuloPerfil(p) })), { valor: PERFIL_TOCO as string, nome: 'Diversos' }]}
+            valor={draftPerfil}
+            aoEscolher={setDraftPerfil}
+          />
+          {draftPerfil === PERFIL_TOCO ? (
+            <p className="text-sm text-ink-muted">Diversos é sucata enviada só por peso, sem medição.</p>
+          ) : (
+            <OpcoesToque rotulo="Material" opcoes={MATERIAIS_TOQUE} valor={draftTipo} aoEscolher={setDraftTipo} />
+          )}
+          <button type="button" className="btn btn-primary h-12 w-full" onClick={adicionarGrupo} disabled={!draftPerfil}>
+            {draftPerfil ? 'Adicionar grupo' : 'Escolha o perfil'}
           </button>
         </div>
       </section>

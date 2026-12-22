@@ -42,7 +42,7 @@ export default async function RemetidoVagaoPage({ params }: { params: Promise<{ 
         </Link>
         <div className="page-header mt-1 !mb-0">
           <h1 className="page-title">Remetido de vagão — {titulo}</h1>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className={`badge ${mov.movimentaEstoque ? 'badge-ok' : 'badge-muted'}`}>{mov.movimentaEstoque ? 'TIRA DO ESTOQUE' : 'SEM MEXER NO ESTOQUE'}</span>
             {/* <a> e não <Link>: o romaneio é um documento HTML puro (route handler). */}
             <a href={`/admin/remetidos/${mov.id}/romaneio`} className="btn btn-ghost btn-sm">

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AlternarTema } from '@/components/ui/AlternarTema';
 import { redirect } from 'next/navigation';
 import { AtivarAvisos } from '@/components/patio/AtivarAvisos';
 import { MenuManutencao } from '@/components/manutencao/MenuManutencao';
@@ -56,6 +57,10 @@ export default async function MaisManutencao() {
         titulo="Avisos no celular"
         descricao="Receba um aviso quando a equipe do trilheiro relatar um defeito, e das preventivas e peças."
       />
+      <section className="mt-card mt-tema">
+        <b>Tema do sistema</b>
+        <AlternarTema />
+      </section>
       <MenuManutencao ativo="mais" alerta={{ mais: abaixoMinimo }} />
     </main>
   );
