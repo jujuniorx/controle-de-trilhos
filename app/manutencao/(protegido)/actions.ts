@@ -8,6 +8,7 @@ import { revogarSessao } from '@/lib/services/auth';
 import { podeAtender, podeTudo, requireManutencao } from '@/lib/services/requireManutencao';
 import {
   apagarDefeito,
+  devolverDefeito,
   assumirDefeito,
   registrarServico,
   retomarDefeito,
@@ -129,6 +130,17 @@ export async function assumirDefeitoAction(formData: FormData): Promise<void> {
   atualizar();
   // Da fila, "Vou arrumar" já abre o defeito para quem pegou.
   if (r.ok && formData.get('abrir') === '1') redirect(`/manutencao/defeito/${id.data}`);
+}
+
+/** "Peguei sem querer": devolve o defeito para a fila e volta para o trabalho. */
+export async function devolverDefeitoAction(formData: FormData): Promise<void> {
+  const ator = await requireManutencao();
+  if (!podeAtender(ator.role)) return;
+  const id = idSchema.safeParse(formData.get('id'));
+  if (!id.success) return;
+  const r = await devolverDefeito(id.data, { ...ator, podeTudo: podeTudo(ator.role) });
+  atualizar();
+  if (r.ok) redirect('/manutencao');
 }
 
 const hora = z.union([z.literal(''), z.string().regex(/^\d{1,2}:\d{2}$/, 'Hora inválida.')]);

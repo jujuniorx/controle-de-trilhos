@@ -7,7 +7,7 @@ import { TerminarServico } from '@/components/manutencao/TerminarServico';
 import { requireManutencao, podeAtender, podeTudo } from '@/lib/services/requireManutencao';
 import { defeitoPorId, historicoDaParte, pecasSugeridas, pessoasDaManutencao, servicosDoDefeito } from '@/lib/services/manutencaoTrilheiro';
 import { RESULTADOS, formatarMinutos, formatarQuantidade, nomeDaCausa, nomeDaOrigem, nomeDoDefeito, rotuloGravidade, tempoSugerido, type Gravidade, type TrilheiroManut } from '@/lib/domain/manutencaoTrilheiro';
-import { apagarDefeitoAction, assumirDefeitoAction, pecaChegouAction } from '../../actions';
+import { apagarDefeitoAction, assumirDefeitoAction, devolverDefeitoAction, pecaChegouAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +29,8 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
   // O tempo do serviço conta de quando pegou, ou de quando registrou a última parte do serviço.
   const ultimoInicio = servicos.length ? servicos[servicos.length - 1].feitoEm : d.assumidoEm;
   const podeApagar = sessao.role === 'DONO' || (d.status === 'ABERTO' && (podeTudo(sessao.role) || d.lancadoPorId === sessao.userId));
+
+  const podeDevolver = atende && d.status === 'ASSUMIDO' && servicos.length === 0 && (d.assumidoPorId === sessao.userId || podeTudo(sessao.role));
 
   return (
     <main className="mt-corpo mt-corpo--estreito">
@@ -197,6 +199,18 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
           pecasSugeridas={sugestoes}
           tempo={tempoSugerido(ultimoInicio, new Date())}
         />
+      )}
+
+      {podeDevolver && (
+        <form action={devolverDefeitoAction} className="mt-form" style={{ gap: 6 }}>
+          <input type="hidden" name="id" value={d.id} />
+          <button type="submit" className="mt-btn mt-btn--sec mt-btn--cheio">
+            {d.assumidoPorId === sessao.userId ? 'Peguei sem querer' : `Tirar de ${d.assumidoPorNome}`}
+          </button>
+          <span className="mt-meta" style={{ textAlign: 'center' }}>
+            O defeito volta para &ldquo;Para fazer&rdquo; e outra pessoa pode pegar.
+          </span>
+        </form>
       )}
 
       {podeApagar && (

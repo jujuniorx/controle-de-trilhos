@@ -234,6 +234,27 @@ export async function assumirDefeito(id: string, ator: Ator): Promise<ResultadoA
   return { ok: true };
 }
 
+/**
+ * Pegou sem querer: o defeito volta para a fila, sem dono. Só quem pegou (ou o escritório) devolve, e só enquanto
+ * nenhum serviço foi registrado, para não apagar trabalho feito.
+ */
+export async function devolverDefeito(id: string, ator: Ator & { podeTudo: boolean }): Promise<ResultadoAcao> {
+  const r = await prisma.manutDefeito.updateMany({
+    where: { id, status: 'ASSUMIDO', servicos: { none: {} }, ...(ator.podeTudo ? {} : { assumidoPorId: ator.userId }) },
+    data: { status: 'ABERTO', assumidoPorId: null, assumidoPorNome: null, assumidoEm: null },
+  });
+  if (r.count === 0) return { ok: false, erro: 'Só quem pegou pode devolver, e antes de registrar algum serviço.' };
+  const d = await prisma.manutDefeito.findUnique({ where: { id }, select: { trilheiro: true, parte: true, item: true } });
+  if (d) {
+    // Quem relatou foi avisado de que alguém estava cuidando: avisa também que voltou para a fila.
+    await enviarAvisoPush(
+      { titulo: `${d.trilheiro} · defeito voltou para a fila`, corpo: `${nomeDoDefeito(d.parte, d.item)}: ainda esperando alguém da manutenção.`, url: `/manutencao/defeito/${id}` },
+      'TRILHEIRO',
+    );
+  }
+  return { ok: true };
+}
+
 export interface RegistroServico {
   resultado: ResultadoServico;
   servico: string;
