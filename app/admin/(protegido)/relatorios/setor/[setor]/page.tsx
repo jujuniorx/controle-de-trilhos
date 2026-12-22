@@ -15,11 +15,14 @@ import { montarRelatorioTrilheiros } from '@/lib/domain/relatorioTrilheiros';
 import { girosDoRelatorio } from '@/lib/services/relatorioTrilheiros';
 import { justificativasDoPeriodo } from '@/lib/services/motivosTrilheiro';
 import { estaleiroDoPeriodo } from '@/lib/services/relatorioEstaleiro';
+import { geracaoDoPeriodo } from '@/lib/services/relatorioGeracao';
+import { RelatorioGeracaoSvg } from '@/components/relatorios/RelatorioGeracao';
 import { RelatorioEstaleiroSvg } from '@/components/relatorios/RelatorioEstaleiro';
 import { BaixarImagemSerra } from '@/components/relatorios/BaixarImagemSerra';
 import { alertasDoSetor } from '@/lib/services/alertasSetor';
 import { buscarObservacaoRelatorio } from '@/lib/services/observacaoRelatorio';
 import { ObservacaoRelatorioPainel } from './ObservacaoRelatorioPainel';
+import { MotivosGeracaoPainel } from './MotivosGeracaoPainel';
 import { CausasEstaleiroPainel } from './CausasEstaleiroPainel';
 import { FiltroPeriodoRelatorio } from './FiltroPeriodoRelatorio';
 
@@ -47,6 +50,7 @@ export default async function RelatorioSetorPage({
   const justificativas = setor === 'trilheiros' ? await justificativasDoPeriodo(periodo.inicio, periodo.fim) : null;
   // Estaleiro: relatório gerencial com as causas lidas dos lançamentos (sem meta no ano, vale o modelo simples).
   const estaleiro = setor === 'estaleiro' ? await estaleiroDoPeriodo(periodo, hoje) : null;
+  const geracao = setor === 'geracao' ? await geracaoDoPeriodo(periodo, hoje) : null;
   // Só a imagem dos caminhões de solda tem a faixa de observação.
   const temObservacao = setor === 'caminhoes';
   const observacao = temObservacao ? await buscarObservacaoRelatorio(setor, periodo.ano) : null;
@@ -96,7 +100,7 @@ export default async function RelatorioSetorPage({
             <div
               key={a.titulo}
               className="rounded-lg px-3 py-2"
-              style={{ borderLeft: `4px solid ${a.nivel === 'forte' ? '#e5484d' : '#e8b923'}`, background: 'var(--card, #141c36)' }}
+              style={{ borderLeft: `4px solid ${a.nivel === 'forte' ? '#e5484d' : '#e8b923'}`, background: 'var(--surface-3)' }}
             >
               <p className="font-semibold">{a.titulo}</p>
               <p className="text-sm text-ink-muted">{a.detalhe}</p>
@@ -111,6 +115,8 @@ export default async function RelatorioSetorPage({
         />
       )}
 
+      {geracao && <MotivosGeracaoPainel dias={geracao.dias} semEquipe={geracao.semEquipe} />}
+
       {r.linhas.length === 0 ? (
         <div className="card">Período ainda não começou.</div>
       ) : (
@@ -118,6 +124,8 @@ export default async function RelatorioSetorPage({
           <div style={{ minWidth: 720 }}>
             {estaleiro ? (
               <RelatorioEstaleiroSvg r={estaleiro.relatorio} id="grafico-setor" geradoEm={`${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}`} />
+            ) : geracao ? (
+              <RelatorioGeracaoSvg r={geracao.relatorio} perdas={geracao.perdas} id="grafico-setor" geradoEm={`${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}`} />
             ) : trilheiros ? (
               <RelatorioTrilheirosSvg m={trilheiros} justificativas={justificativas} id="grafico-setor" geradoEm={`${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}`} />
             ) : (

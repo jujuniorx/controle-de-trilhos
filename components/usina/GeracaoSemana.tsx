@@ -4,6 +4,7 @@
 // Cada carreta tem perfis (vários), barras e metragens. Local, corte e observação são do dia.
 // Tudo vai para o servidor num único campo oculto "dados" (mesmo formato de antes), que o salvamento da semana lê.
 import { SeletorObservacao } from '@/components/usina/CampoObservacaoPadrao';
+import { lerMotivoGeracao, rotuloMotivoGeracao } from '@/lib/domain/geracaoMotivos';
 import { rotuloPerfil } from '@/lib/domain/perfil';
 import { useMemo, useRef, useState } from 'react';
 import { IconeFechar, IconeMais } from '@/components/icones/Icones';
@@ -238,6 +239,9 @@ export function GeracaoSemana({
   const liderAtual = lideres.find((l) => l.valor === lider) ?? lideres[0];
   if (!diaAtual || !liderAtual) return null;
   const x = estado[diaAtual.data][liderAtual.valor];
+  const motivoLido = diaVazio(x)
+    ? null
+    : lerMotivoGeracao({ corteM: somar([x.corte]), carregadoM: somar(x.carretas.map((c) => c.carregamentoM)), viaM: somar(x.carretas.map((c) => c.deixadaViaM)), observacao: x.observacao });
   const tot = totaisDia(x);
   const indiceDia = dias.findIndex((d) => d.data === diaAtual.data);
   const rotuloCurto = `${liderAtual.rotulo} ${diaAtual.rotulo}`;
@@ -318,6 +322,7 @@ export function GeracaoSemana({
               rotulo="Observação do dia"
               largura="w-full"
             />
+            {motivoLido && <p className="text-xs text-ink-dim">Motivo no relatório: {rotuloMotivoGeracao(motivoLido)}.</p>}
           </div>
         </div>
 

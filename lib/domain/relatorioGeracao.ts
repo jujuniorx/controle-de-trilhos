@@ -68,7 +68,6 @@ export interface EquipeInfo {
 }
 
 const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const CORES_EQUIPE = ['#2d74c7', '#1fa38a', '#e0a526', '#8e6bd6', '#d9644a', '#5aa9e6'];
 const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -97,6 +96,8 @@ export interface MesRelatorio {
 
 export interface RelatorioGeracao {
   titulo: string;
+  /** Colunas por semana (relatório de um mês) em vez de por mês. */
+  porSemana: boolean;
   destaqueTitulo: string;
   subtitulo: string;
   real: number;
@@ -134,10 +135,13 @@ export function montarRelatorioGeracao(
   notaFonte: string | null = null,
   cargasLista: CargaGeracao[] = [],
   maxLocais = 10,
+  /** Relatório de um mês: rótulo de cada semana. Aí o `mes` de `dados` é o número da semana (1, 2, 3...). */
+  semanas: readonly string[] | null = null,
 ): RelatorioGeracao {
+  const rotulo = (m: number) => (semanas ? semanas[m - 1] : MESES_CURTOS[m - 1]);
   const cargasPeriodo = cargasLista.filter((c) => c.data >= p.inicio && c.data <= p.fim);
-  const mesIni = Number(p.inicio.slice(5, 7));
-  const mesFim = Number(p.fim.slice(5, 7));
+  const mesIni = semanas ? 1 : Number(p.inicio.slice(5, 7));
+  const mesFim = semanas ? semanas.length : Number(p.fim.slice(5, 7));
   const mesesIdx = Array.from({ length: mesFim - mesIni + 1 }, (_, k) => mesIni + k);
   const doPeriodo = dados.filter((d) => d.mes >= mesIni && d.mes <= mesFim);
   const ativas = equipesConhecidas.filter((e) => doPeriodo.some((d) => d.equipe === e.codigo && (d.real > 0 || d.plano > 0)));
@@ -158,7 +162,7 @@ export function montarRelatorioGeracao(
       plano: pl,
       doPlano: pl > 0 ? r / pl : null,
       porMes,
-      melhorMes: porMes[iMelhor] > 0 ? { mes: MESES_CURTOS[mesesIdx[iMelhor] - 1], metros: porMes[iMelhor] } : null,
+      melhorMes: porMes[iMelhor] > 0 ? { mes: rotulo(mesesIdx[iMelhor]), metros: porMes[iMelhor] } : null,
       fracao: real > 0 ? r / real : 0,
       cargas: cargasPeriodo.filter((c) => c.equipe === e.codigo).length,
       observacao: e.observacao ?? null,
@@ -169,7 +173,7 @@ export function montarRelatorioGeracao(
   equipes.sort((a, b) => Number(a.desativada) - Number(b.desativada) || b.real - a.real);
 
   const meses: MesRelatorio[] = mesesIdx.map((m, i) => ({
-    rotulo: MESES_CURTOS[m - 1],
+    rotulo: rotulo(m),
     plano: doPeriodo.filter((d) => d.mes === m).reduce((a, d) => a + d.plano, 0),
     real: equipes.reduce((a, e) => a + e.porMes[i], 0),
     porEquipe: equipes.map((e) => ({ codigo: e.codigo, cor: e.cor, metros: e.porMes[i] })),
@@ -200,13 +204,14 @@ export function montarRelatorioGeracao(
 
   return {
     titulo: 'Geração de Trilhos',
+    porSemana: !!semanas,
     cargas: cargasPeriodo.length,
     barras: cargasPeriodo.reduce((a, c) => a + c.barras, 0),
     campo: cargasPeriodo.reduce((a, c) => a + c.campo, 0),
     locais: todosLocais.slice(0, maxLocais),
     outrosLocais: resto.length ? { quantos: resto.length, metros: resto.reduce((a, x) => a + x.metros, 0), cargas: resto.reduce((a, x) => a + x.cargas, 0) } : null,
     destaqueTitulo: p.mes ? `${MESES_CURTOS[p.mes - 1]} ${p.ano}` : String(p.ano),
-    subtitulo: p.mes ? `Período de ${MESES_LONGOS[p.mes - 1]} de ${p.ano} · por data do carregamento` : `Período de ${br(p.inicio)} a ${br(p.fim)} · por data do carregamento`,
+    subtitulo: `Período de ${br(p.inicio)} a ${br(p.fim)} · por data do carregamento`,
     real,
     plano,
     doPlano: plano > 0 ? real / plano : null,
@@ -232,6 +237,8 @@ export const MOTIVOS_GERACAO = [
   { codigo: 'CURSO', rotulo: 'Treinamento', tipo: 'PERDA' },
   { codigo: 'TRANSPORTE', rotulo: 'Falta de transporte', tipo: 'PERDA' },
   { codigo: 'PROSPECCAO', rotulo: 'Prospecção', tipo: 'PERDA' },
+  { codigo: 'EQUIPE', rotulo: 'Equipe incompleta', tipo: 'PERDA' },
+  { codigo: 'OUTRO', rotulo: 'Outro motivo', tipo: 'PERDA' },
   { codigo: 'DESLOCAMENTO', rotulo: 'Deslocamento da equipe', tipo: 'ATIVIDADE' },
   { codigo: 'PUXADOS', rotulo: 'Trilhos puxados e cortados', tipo: 'ATIVIDADE' },
   { codigo: 'FOLGA', rotulo: 'Folga da equipe', tipo: 'ATIVIDADE' },
@@ -242,7 +249,7 @@ export const GRUPOS_PERDA_GERACAO = [
   { codigo: 'CLIMA', rotulo: 'Condições climáticas', cor: '#5b6ee1', motivos: ['CHUVA'] },
   { codigo: 'EQUIPAMENTO', rotulo: 'Equipamentos', cor: '#d9644a', motivos: ['AVARIA', 'MOBILIZACAO'] },
   { codigo: 'CIRCULACAO', rotulo: 'Circulação', cor: '#e0a32e', motivos: ['PRIORIZACAO'] },
-  { codigo: 'EQUIPE', rotulo: 'Equipe e logística', cor: '#22a38a', motivos: ['CURSO', 'TRANSPORTE', 'PROSPECCAO'] },
+  { codigo: 'EQUIPE', rotulo: 'Equipe e logística', cor: '#22a38a', motivos: ['CURSO', 'TRANSPORTE', 'PROSPECCAO', 'EQUIPE', 'OUTRO'] },
 ] as const;
 export function grupoDaPerdaGeracao(motivo: string) {
   return GRUPOS_PERDA_GERACAO.find((g) => (g.motivos as readonly string[]).includes(motivo)) ?? GRUPOS_PERDA_GERACAO[3];

@@ -46,8 +46,8 @@ export function RelatorioGeracaoSvg({ r, id, geradoEm, perdas }: { r: RelatorioG
       apoio: r.plano > 0 ? `meta de ${num(r.plano)} m` : 'sem meta no período',
       cor: r.doPlano !== null && r.doPlano >= 1 ? VERDE : r.doPlano !== null && r.doPlano < 0.8 ? VERMELHO : TINTA,
     },
-    { rotulo: 'MÉDIA MENSAL', valor: r.mediaMes === null ? '—' : num(r.mediaMes), unidade: 'm', apoio: 'nos meses com recolhimento', cor: TINTA },
-    { rotulo: 'MAIOR VOLUME MENSAL', valor: r.melhorMes ? num(r.melhorMes.metros) : '—', unidade: 'm', apoio: r.melhorMes ? `registrado em ${r.melhorMes.mes}` : 'sem recolhimento no período', cor: TINTA },
+    { rotulo: r.porSemana ? 'MÉDIA SEMANAL' : 'MÉDIA MENSAL', valor: r.mediaMes === null ? '—' : num(r.mediaMes), unidade: 'm', apoio: r.porSemana ? 'por semana com carga' : 'nos meses com recolhimento', cor: TINTA },
+    { rotulo: r.porSemana ? 'MAIOR VOLUME SEMANAL' : 'MAIOR VOLUME MENSAL', valor: r.melhorMes ? num(r.melhorMes.metros) : '—', unidade: 'm', apoio: r.melhorMes ? r.porSemana ? `do dia ${r.melhorMes.mes}` : `registrado em ${r.melhorMes.mes}` : 'sem recolhimento no período', cor: TINTA },
   ];
   const cw = (W - 120 - 3 * 20) / 4;
 
@@ -167,7 +167,7 @@ export function RelatorioGeracaoSvg({ r, id, geradoEm, perdas }: { r: RelatorioG
       })}
 
       {/* Mês a mês */}
-      <Secao y={y0} titulo="Volume recolhido por mês e equipe" />
+      <Secao y={y0} titulo={r.porSemana ? 'Volume recolhido por semana e equipe' : 'Volume recolhido por mês e equipe'} />
       {r.notaFonte && <text x={60} y={y0 + 44} fontSize={14} fontWeight={500} fill={APAGADO}>{r.notaFonte}</text>}
       {posLegenda.map((l) => (
         <g key={l.rotulo}>
@@ -238,7 +238,7 @@ export function RelatorioGeracaoSvg({ r, id, geradoEm, perdas }: { r: RelatorioG
               return <rect key={k} x={x + 24 + k * bw + bw * 0.15} y={y + 208 - h} width={bw * 0.7} height={Math.max(v > 0 ? 2 : 0, h)} rx={2} fill={e.cor} opacity={0.85} />;
             })}
             <line x1={x + 22} x2={x + ew - 22} y1={y + 209} y2={y + 209} stroke={LINHA} strokeWidth={1.5} />
-            <text x={x + 22} y={y + 232} fontSize={13} fontWeight={600} fill={APAGADO}>{e.observacao ?? (e.melhorMes ? `${num(e.cargas)} cargas · melhor mês: ${e.melhorMes.mes}` : 'Sem recolhimento no período')}</text>
+            <text x={x + 22} y={y + 232} fontSize={13} fontWeight={600} fill={APAGADO}>{e.observacao ?? (e.melhorMes ? `${num(e.cargas)} cargas · ${r.porSemana ? 'melhor semana: dia' : 'melhor mês:'} ${e.melhorMes.mes}` : 'Sem recolhimento no período')}</text>
           </g>
         );
       })}
@@ -348,7 +348,7 @@ export function RelatorioGeracaoSvg({ r, id, geradoEm, perdas }: { r: RelatorioG
       <Secao y={yA} titulo="Evolução acumulada × meta" />
       <g>
         <rect x={W - 640} y={yA - 1} width={16} height={16} rx={3} fill="#c9d9f3" />
-        <text x={W - 616} y={yA + 12} fontSize={16} fontWeight={600} fill={APAGADO}>Volume do mês (mil m)</text>
+        <text x={W - 616} y={yA + 12} fontSize={16} fontWeight={600} fill={APAGADO}>{r.porSemana ? 'Volume da semana (mil m)' : 'Volume do mês (mil m)'}</text>
         <line x1={W - 380} x2={W - 362} y1={yA + 7} y2={yA + 7} stroke={AZUL} strokeWidth={4} />
         <text x={W - 354} y={yA + 12} fontSize={16} fontWeight={600} fill={APAGADO}>Realizado</text>
         <line x1={W - 240} x2={W - 222} y1={yA + 7} y2={yA + 7} stroke={TINTA} strokeWidth={3} strokeDasharray="5 4" />

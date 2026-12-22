@@ -4,6 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { ehSetor } from '@/lib/services/relatorioSetor';
 import { salvarCausaEstaleiro } from '@/lib/services/relatorioEstaleiro';
+import { salvarMotivoGeracao } from '@/lib/services/relatorioGeracao';
+import { EQUIPES_GERACAO, ehMotivoGeracao } from '@/lib/domain/geracaoMotivos';
+import { informarEquipeGeracao, type EquipeGeracaoConferencia } from '@/lib/services/conferencia';
 import { ehCausaEstaleiro, type CausaEstaleiro } from '@/lib/domain/estaleiroCausas';
 import { ehIsoValido } from '@/lib/usina/periodo';
 import { salvarObservacaoRelatorio } from '@/lib/services/observacaoRelatorio';
@@ -33,6 +36,33 @@ export async function salvarCausaEstaleiroAction(data: string, motivo: string): 
     return { ok: true };
   } catch (erro) {
     console.error('Erro ao salvar a causa do estaleiro:', erro);
+    return { ok: false, erro: 'Não foi possível salvar. Tente de novo.' };
+  }
+}
+
+/** Troca o motivo do dia de uma equipe da geração. Vazio volta para a leitura do lançamento. */
+export async function salvarMotivoGeracaoAction(data: string, equipe: string, motivo: string): Promise<{ ok: boolean; erro?: string }> {
+  const { nome } = await requireAdmin();
+  if (!ehIsoValido(data) || !EQUIPES_GERACAO.some((e) => e.codigo === equipe) || (motivo !== '' && !ehMotivoGeracao(motivo))) return { ok: false, erro: 'Motivo inválido.' };
+  try {
+    await salvarMotivoGeracao(data, equipe, ehMotivoGeracao(motivo) ? motivo : null, nome);
+    revalidatePath('/admin/relatorios/setor/geracao');
+    return { ok: true };
+  } catch (erro) {
+    console.error('Erro ao salvar o motivo da geração:', erro);
+    return { ok: false, erro: 'Não foi possível salvar. Tente de novo.' };
+  }
+}
+
+/** Informa de qual equipe veio um recebimento, direto do relatório da geração. */
+export async function salvarEquipeRecebimentoAction(id: string, equipe: string): Promise<{ ok: boolean; erro?: string }> {
+  const { userId, nome } = await requireAdmin();
+  try {
+    await informarEquipeGeracao(id, equipe as EquipeGeracaoConferencia, { userId, nome });
+    revalidatePath('/admin/relatorios/setor/geracao');
+    return { ok: true };
+  } catch (erro) {
+    console.error('Erro ao salvar a equipe do recebimento:', erro);
     return { ok: false, erro: 'Não foi possível salvar. Tente de novo.' };
   }
 }

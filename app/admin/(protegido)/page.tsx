@@ -1,3 +1,4 @@
+import { diasGeracaoSemMotivo } from '@/lib/services/relatorioGeracao';
 import { diasSemCausa } from '@/lib/services/relatorioEstaleiro';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -68,7 +69,7 @@ export default async function AdminInicioPage() {
   })();
 
   // Dias do estaleiro abaixo da meta sem causa: sem isso o relatório fica com perda em apuração.
-  const semCausa = await diasSemCausa(hojeSP()).catch(() => null);
+  const [semCausa, semMotivo] = await Promise.all([diasSemCausa(hojeSP()).catch(() => null), diasGeracaoSemMotivo(hojeSP()).catch(() => null)]);
 
   const linhas = dia?.linhas ?? [];
   const horas = new Set(horasDoDia(hoje));
@@ -102,6 +103,7 @@ export default async function AdminInicioPage() {
     ...(parados.length ? [{ href: '/admin/manutencao', texto: `${parados.join(', ')}: defeito que parou o equipamento`, botao: 'Ver', urgente: true }] : []),
     ...(movimentacoes.length ? [{ href: '/admin/pendencias', texto: `${n(movimentacoes.length, 'movimentação', 'movimentações')} para conferir`, botao: 'Conferir' }] : []),
     ...(semCausa?.quantos ? [{ href: `/admin/relatorios/setor/estaleiro?ano=${semCausa.mes!.slice(0, 4)}`, texto: `${n(semCausa.quantos, 'dia do estaleiro sem causa', 'dias do estaleiro sem causa')}`, botao: 'Informar' }] : []),
+    ...(semMotivo?.quantos ? [{ href: `/admin/relatorios/setor/geracao?ano=${semMotivo.ano}`, texto: `${n(semMotivo.quantos, 'dia da geração sem motivo', 'dias da geração sem motivo')}`, botao: 'Informar' }] : []),
     ...(preventivasPendentes ? [{ href: '/admin/manutencao', texto: `${n(preventivasPendentes, 'preventiva pendente', 'preventivas pendentes')}`, botao: 'Ver' }] : []),
   ];
 

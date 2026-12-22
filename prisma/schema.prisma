@@ -503,6 +503,31 @@ model EstaleiroMotivoDia {
   atualizadoEm  DateTime @default(now()) @updatedAt
 }
 
+/// Motivo do dia de uma equipe da geração, conferido por alguém. Sem linha aqui, é lido do lançamento do dia.
+model GeracaoMotivoDia {
+  data          DateTime @db.Date
+  equipe        String
+  motivo        String
+  fonte         String   @default("ESCOLHA")
+  atualizadoPor String?
+  atualizadoEm  DateTime @default(now()) @updatedAt
+
+  @@id([data, equipe])
+}
+
+/// Cargas da geração até 30/11/2026, da planilha. De dezembro em diante valem os recebimentos do sistema.
+model GeracaoCargaHistorico {
+  id     Int      @id
+  data   DateTime @db.Date
+  equipe String
+  local  String
+  campoM Decimal  @db.Decimal(12, 2)
+  usinaM Decimal  @db.Decimal(12, 2)
+  barras Int
+
+  @@index([data])
+}
+
 model ManutencaoSemana {
   id              String   @id @default(cuid())
   semanaInicio    DateTime @unique @db.Date

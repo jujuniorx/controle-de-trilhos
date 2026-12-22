@@ -1114,6 +1114,7 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .cau-obs { margin: 0; font-size: .85rem; color: var(--ink-muted); overflow-wrap: anywhere; }
 .cau-escolha { display: flex; flex-direction: column; gap: 4px; font-size: .75rem; color: var(--ink-muted); }
 .cau-mais { cursor: pointer; font-weight: 600; padding: 10px 0; }
+.cau-sub { margin: 8px 0 0; font-size: .9rem; font-weight: 600; }
 @media (min-width: 900px) { .cau-linha { grid-template-columns: 150px minmax(0, 1fr) 300px; align-items: center; gap: 16px; } }
 .trp-fatores { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .trp-fatores-tit { font-size: .75rem; color: var(--ink-muted); }
