@@ -1394,7 +1394,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
           const deita = Math.max(-1, Math.min(1, (horaCena - 12) / 6)), fim = piso, alto = yTopo;
           const solC = misturar([255, 244, 214], [255, 190, 120], Math.abs(deita) ** 2);
           const fS = dia * (escuro ? 0.13 : 0.26), fL = (1 - dia) * liga * (escuro ? 0.15 : 0.12);
-          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          ctx.save(); ctx.beginPath(); ctx.rect(gx0, yTopo, gx1 - gx0, piso - yTopo); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
           const poeira = parado || raizHtml.hasAttribute('data-leve') ? 0 : 26;
           if (fS > 0.01) {
             const desce = -deita * (fim - alto) * 0.55, pe = vao * 0.2;
