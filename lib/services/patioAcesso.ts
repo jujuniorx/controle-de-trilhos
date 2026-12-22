@@ -37,6 +37,7 @@ export interface ResultadoVerificacaoPin {
  * explodindo alto para serem notados, não serem mascarados de "indisponível".
  */
 function erroDeConexaoComBanco(erro: unknown): boolean {
+  if (erro instanceof Prisma.PrismaClientKnownRequestError && ['P1001', 'P1002', 'P1008', 'P1017'].includes(erro.code)) return true;
   return erro instanceof Prisma.PrismaClientInitializationError || erro instanceof Prisma.PrismaClientRustPanicError;
 }
 
