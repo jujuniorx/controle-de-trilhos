@@ -7,6 +7,7 @@
  * Tudo é desenhado com as cores do dia e passa por `luz`, que escurece e tinge conforme a hora; o que tem luz
  * própria (farol, janelas, postes, solda) entra por cima, no fim.
  */
+import { COMPRIMENTO_VAPOR, desenharVapor } from './mariaFumaca';
 import { COMPRIMENTO, ENTRE_EIXOS, FAROL, JANELAS, JANELA_Y, RAIO_RODA, TRUQUES, desenharLocomotiva } from './locomotivaAC44';
 
 export type RGB = [number, number, number];
@@ -75,23 +76,35 @@ export function choveEm(data = ''): boolean {
   return n % 5 === 0;
 }
 
+/**
+ * Natal: antes do trem de hoje passa a maria-fumaça iluminada, devagar, com a cena à noite para as luzes aparecerem;
+ * depois a hora volta ao normal e a AC44i entra. Tempos em segundos desde que a tela abriu.
+ */
+export const VAPOR = { passa: 11.5, amanhece: 10.6, dia: 12.6 };
+export const noiteDoVapor = (t: number, data = '') => festaDe(data) === 'natal' && t < VAPOR.dia - 0.9;
+
 export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, o: OpcoesSaudacao) {
   const { hora, claro } = o;
   const p = daHora(claro ? CLARO : ESCURO, hora), festa = festaDe(o.data), chuva = choveEm(o.data);
+  const vapor = festa === 'natal', anoitece = vapor ? 1 - suave(VAPOR.amanhece, VAPOR.dia, t) : 0;
+  if (anoitece > 0) { const n = daHora(claro ? CLARO : ESCURO, 22); for (const k of ['topo', 'meio', 'base', 'luz', 'nevoa'] as const) p[k] = misturar(p[k], claro ? misturar(n[k], [16, 26, 58], 0.45) : n[k], anoitece); }
   if (chuva) { // céu fechado: tudo puxa para o cinza e a luz cai um pouco
     const cinza = (c: RGB): RGB => { const v = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15; return misturar(c, [v * 0.94, v * 0.99, v * 1.06], 0.72); };
     p.topo = misturar(cinza(p.topo), [70, 80, 96], 0.22); p.meio = misturar(cinza(p.meio), [96, 106, 120], 0.2); p.base = misturar(cinza(p.base), [120, 128, 140], 0.2);
     p.luz = misturar(cinza(p.luz), [150, 160, 176], 0.25); p.nevoa = cinza(p.nevoa);
   }
   // noite: 0 de dia, 1 com tudo escuro. Controla estrelas, farol e janelas.
-  const noite = hora < 12 ? 1 - suave(5.1, 6.5, hora) : suave(17.5, 18.7, hora);
+  const noite = Math.max(anoitece, hora < 12 ? 1 - suave(5.1, 6.5, hora) : suave(17.5, 18.7, hora));
   const longe = (c: RGB, k: number) => cor(misturar(L(c), p.nevoa, k));
   function L(c: RGB): RGB { return [(c[0] * p.luz[0]) / 255, (c[1] * p.luz[1]) / 255, (c[2] * p.luz[2]) / 255]; }
   const l = (c: RGB, a = 1) => cor(L(c), a);
   const chao = Math.round(H * 0.87);
   const u = H / 150; // unidade: a cena foi desenhada para 150 de altura
   const VEL = 118 * u;
-  const andou = t * VEL;
+  // no Natal a câmera quase não anda enquanto a maria-fumaça passa; depois acompanha a AC44i, ganhando velocidade
+  const tTrem = vapor ? t - VAPOR.passa : t;
+  const cameraEm = (q: number) => q * 9 * u;
+  const andou = !vapor ? t * VEL : tTrem <= 0 ? cameraEm(t) : cameraEm(VAPOR.passa) + (tTrem < 2 ? (tTrem * tTrem) / 4 : tTrem - 1) * VEL + tTrem * 0.1 * u;
 
   // ---------- céu ----------
   const ceu = ctx.createLinearGradient(0, 0, 0, chao);
@@ -108,7 +121,8 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
   }
   // sol e lua fazem o arco no lado direito, longe do texto; no celular ficam mais baixos, ao lado da frase curta
   const arco = (f: number): [number, number] => [W * (W < 560 ? 0.86 + 0.09 * f : 0.5 + 0.44 * f), chao * (0.86 - (W < 560 ? 0.34 : 0.7) * Math.sin(Math.PI * Math.min(1, Math.max(0, f))))];
-  if (hora > 5.4 && hora < 18.6 && !chuva) {
+  if (hora > 5.4 && hora < 18.6 && !chuva && anoitece < 1) {
+    ctx.globalAlpha = 1 - anoitece;
     const [x, y] = arco((hora - 5.6) / 12.8);
     const quente = Math.max(0, 1 - Math.abs(hora - 6.1) / 1.7, 1 - Math.abs(hora - 17.7) / 1.7);
     const c = misturar([255, 247, 214], [255, 176, 96], quente), r = 11 * u * (1 + quente * 0.35);
@@ -116,9 +130,10 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
     g.addColorStop(0, cor(c, 0.75)); g.addColorStop(0.25, cor(c, 0.28)); g.addColorStop(1, cor(c, 0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, chao);
     ctx.fillStyle = cor(misturar(c, [255, 255, 255], 0.45)); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+    ctx.globalAlpha = 1;
   }
   if (noite > 0.05 && !chuva) {
-    const [x, y] = arco(((hora - 18 + 24) % 24) / 12), r = 9.5 * u;
+    const [x, y] = arco(hora > 6 && hora < 18 ? 0.36 : ((hora - 18 + 24) % 24) / 12), r = 9.5 * u;
     const g = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 7);
     g.addColorStop(0, `rgba(214,226,255,${0.42 * noite})`); g.addColorStop(1, 'rgba(214,226,255,0)');
     ctx.fillStyle = g; ctx.fillRect(x - r * 7, y - r * 7, r * 14, r * 14);
@@ -274,7 +289,7 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
   // a composição fica mais perto e pega a luz da lua: à noite clareia um pouco em relação ao fundo
   p.luz = misturar(p.luz, [176, 192, 236], noite * 0.42);
   const m = 8.1 * u, LL = COMPRIMENTO * m, balanco = Math.sin(t * 7.3) * 0.25 * u;
-  const chega = 1 - suave(0, 2.6, t); // entra vindo de trás na abertura da tela
+  const chega = 1 - suave(0, 2.6, tTrem); // entra vindo de trás na abertura da tela
   const frente = W * (W < 560 ? 0.955 : 0.9) + Math.sin(t * 0.21) * 9 * u - chega * W * 0.9;
   const lx = frente - LL, tr = chao - 0.4 * u;
   const LX = (x: number) => frente - x * m, LY = (y: number) => tr - y * m + balanco; // em metros da locomotiva
@@ -322,6 +337,11 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
     for (const q of [-1.6, 0, 1.6]) mola(x + q * u, eixo - 1.6 * u, 1.2 * u, 3 * u);
     rolamento(x - e, eixo, 1.75 * u, r); rolamento(x + e, eixo, 1.75 * u, r);
   };
+  // tudo da AC44i em diante só existe depois que a maria-fumaça sai
+  if (vapor && tTrem < 0.05) {
+    const mv = 11.2 * u, caminho = W + (COMPRIMENTO_VAPOR + 2) * mv;
+    desenharVapor(ctx, { t, frenteEm: (q) => { const k = q / VAPOR.passa; return caminho * (0.8 * k + 0.2 * k * Math.abs(k)) + 1.5 * mv; }, cameraEm, trilho: tr, m: mv, W, l });
+  } else {
   // sombra embaixo da composição
   ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(0, chao - 1.5 * u, Math.max(0, frente - 3 * u), 5 * u);
 
@@ -421,7 +441,8 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
   if (festa === 'natal') {
     const TONS: RGB[] = [[255, 80, 70], [90, 230, 130], [255, 210, 90], [110, 180, 255]];
     const pontos: [number, number][] = [];
-    for (let i = 0; i <= 22; i++) { const x = 21.4 - i * 0.92; pontos.push([LX(x), LY((x > 10.6 ? 4.32 : x > 5.6 ? 4.5 : 4.7) - 0.14 * Math.abs(Math.sin(i * 1.571)))]); }
+    for (let i = 0; i <= 19; i++) { const x = 21.4 - i * 0.94; // termina na quina do teto da cabine: dali para a frente o nariz é mais baixo
+      pontos.push([LX(x), LY((x > 10.6 ? 4.32 : x > 5.5 ? 4.5 : 4.68) - 0.14 * Math.abs(Math.sin(i * 1.571)))]); }
     for (const { x, y, lg } of vagoes) for (let i = 0; i < 9; i++) { const f = 0.13 + (i / 8) * 0.75; pontos.push([x + lg * f, y - (18.6 - 1.9 * Math.abs(Math.sin((i / 8) * 9.42))) * u]); }
     ctx.save();
     pontos.forEach(([x, y], i) => {
@@ -441,11 +462,14 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
     ctx.fillStyle = l(i % 2 ? [250, 252, 255] : [34, 92, 196]); ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 4.4 * u, by); ctx.lineTo(bx + 2.2 * u + v, by + 4.6 * u); ctx.fill();
   }
 
+  }
+
   // trilho da frente
   ctx.fillStyle = l([92, 82, 80]); ctx.fillRect(0, chao + 1.2 * u, W, 2 * u);
   ctx.fillStyle = l([226, 232, 240]); ctx.fillRect(0, chao - 0.3 * u, W, 1.6 * u);
 
   // ---------- o que tem luz própria ----------
+  if (tTrem >= 0.05 || !vapor) {
   if (noite > 0.03) {
     ctx.fillStyle = `rgba(255,214,140,${0.95 * noite})`;
     for (const [x, larg] of JANELAS.slice(0, 1)) ctx.fillRect(LX(x + larg - 0.06), LY(JANELA_Y[1] - 0.06), (larg - 0.12) * m, (JANELA_Y[1] - JANELA_Y[0] - 0.12) * m);
@@ -456,6 +480,7 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
   }
   brilho(LX(FAROL.x - 0.1), LY(FAROL.y), (6 + 17 * noite) * u, [255, 244, 214], 0.55 + 0.45 * noite);
   ctx.fillStyle = '#fffdf4'; ctx.beginPath(); ctx.arc(LX(FAROL.x - 0.08), LY(FAROL.y), 1.05 * u, 0, 6.283); ctx.fill();
+  }
 
   // mato bem perto da câmera, borrado pela velocidade
   const VF = 1.75, passoF = 64 * u, df = andou * VF;

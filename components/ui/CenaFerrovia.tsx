@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { ESTACOES_LINHA } from '@/lib/linhaProducao';
 import { acompanharPasso, clarearComSolda, desenharPerfil, jeitoDe, luzSolda } from './operarioPerfil';
 import { desenharMarcaRumo } from './logoRumo';
-import { desenharSaudacao } from '@/components/ui/cenaSaudacao';
+import { desenharSaudacao, noiteDoVapor, VAPOR } from '@/components/ui/cenaSaudacao';
 
 /**
  * Cena da ferrovia em canvas, usada no fundo das telas.
@@ -341,14 +341,19 @@ function iniciarSaudacao(cv: HTMLCanvasElement) {
   let claro = temaClaro();
   let hora = horaDeBrasilia(), data = diaDeBrasilia();
   let conferir = 30;
+  const parada = reduzirMovimento(); // com "reduzir movimento" a cena é uma foto: vai direto para o trem de hoje
+  let periodo = '';
   const controle = laco(cv, 2, () => { claro = temaClaro(); }, (ctx, W, H, t) => {
     // A hora é conferida a cada 30 s: com a tela aberta, o céu e a cor do texto acompanham o dia.
     if (t > conferir) {
       conferir = t + 30;
       hora = horaDeBrasilia(); data = diaDeBrasilia();
-      if (faixa) faixa.dataset.periodo = hora >= 6 && hora < 18 ? 'dia' : 'noite';
     }
-    desenharSaudacao(ctx, W, H, t, { hora, claro, data, fonte: fonte('--font-barlow', 'Arial, sans-serif') });
+    const tc = parada ? t + VAPOR.passa + 6 : t;
+    // a cor do texto acompanha o céu, que no Natal anoitece enquanto a maria-fumaça passa
+    const agora = noiteDoVapor(tc, data) || hora < 6 || hora >= 18 ? 'noite' : 'dia';
+    if (faixa && agora !== periodo) faixa.dataset.periodo = periodo = agora;
+    desenharSaudacao(ctx, W, H, tc, { hora, claro, data, fonte: fonte('--font-barlow', 'Arial, sans-serif') });
   }, NIVEIS_SAUDACAO, CHAVE_NIVEL_SAUDACAO);
   return typeof controle === 'function' ? controle : controle.parar;
 }

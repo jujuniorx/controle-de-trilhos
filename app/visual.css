@@ -77,7 +77,7 @@ html[data-tema]:root :is(.setor-admin, .setor-patio, .setor-portaria, .setor-pro
 @media (max-width: 1023px) { html[data-tema]:root .patio-tela { padding: 16px !important; } }
 
 /* ---------- saudação ---------- */
-.saudacao-setor { position: relative; overflow: hidden; height: 156px; border-radius: 20px; isolation: isolate; color: #fff; background: #24406e; }
+.saudacao-setor { position: relative; overflow: hidden; height: 156px; border-radius: 20px; isolation: isolate; color: #fff; background: #24406e; transition: color .8s ease; }
 html[data-tema="claro"]:root .saudacao-setor[data-periodo="dia"] { color: #0c2440; background: #cfe6f8; }
 .saudacao-setor .fundo-trilhos { position: absolute !important; inset: 0 !important; z-index: -1; opacity: 1 !important; }
 .saudacao-setor canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
