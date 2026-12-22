@@ -952,26 +952,6 @@ html[data-tema="escuro"] .grafico-area { --viz-2: #7c7c85; --viz-outros: #4b4b52
 .home-privacidade { margin-top: 14px; font-size: .75rem; color: #7d90a6; text-decoration: underline; animation: sobe-fade .6s ease-out 1.2s backwards; }
 .home-privacidade:hover { color: #c9d6e8; }
 
-/* Login / acesso: painel da marca + formulário */
-.entrada-tela {
-  flex: 1; display: grid; grid-template-columns: 1fr; background: var(--background);
-  /* svh (altura estável): dvh muda com o teclado e a barra de senhas do iPhone e faz a tela pular. */
-  min-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  min-height: calc(100svh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-}
-.entrada-marca { position: relative; overflow: hidden; display: flex; align-items: flex-start; justify-content: center; min-height: 270px; padding: 30px 20px; color: #fff; background: linear-gradient(155deg, #0b1b31, #12315a 70%, #0f4c99); }
-.entrada-marca-conteudo { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.entrada-marca-nome { margin-top: 14px; font-family: var(--font-barlow-cond), sans-serif; font-size: 1.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; line-height: 1.05; animation: sobe-fade .7s ease-out .5s backwards; }
-.entrada-marca-frase { margin-top: 6px; color: #b9cde6; font-size: .9rem; animation: sobe-fade .7s ease-out .65s backwards; }
-.entrada-form { display: flex; align-items: flex-start; justify-content: center; padding: 28px 20px; background: radial-gradient(55% 45% at 50% 42%, rgba(47, 111, 184, .16), transparent 72%), var(--background); }
-.entrada-form-caixa { display: flex; flex-direction: column; width: 100%; max-width: 380px; animation: sobe-fade .6s ease-out .25s backwards; }
-@media (min-width: 860px) {
-  .entrada-tela { grid-template-columns: 1.1fr 1fr; }
-  .entrada-marca { min-height: 0; padding: 14vh 48px 48px; }
-  .entrada-marca-nome { font-size: 2.4rem; }
-  .entrada-form { align-items: center; }
-}
-
 /* Admin: boas-vindas e resumo */
 .boas-vindas { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .boas-vindas .page-title { margin: 0; }
@@ -1023,9 +1003,7 @@ a.card:hover { transform: translateY(-2px); }
 .tbl-wrap tbody tr:hover { background: color-mix(in srgb, var(--primary) 6%, transparent); }
 
 @media (prefers-reduced-motion: reduce) {
-  .pagina-anim, .logo-animada *, .home-titulo, .home-frase, .home-instalar, .home-privacidade,
-  .entrada-card, .entrada-marca-nome, .entrada-marca-frase, .entrada-form-caixa, .boas-vindas-saudacao, .pend-tile,
-  .rel-indicators .stat-tile, .checagem-fundo, .checagem-anel, .checagem-risco, .aviso-sucesso, .vazio svg, .esqueleto, .abertura-nome { animation: none !important; }
+  .pagina-anim, .logo-animada *, .home-titulo, .home-frase, .home-instalar, .home-privacidade, .entrada-card, .boas-vindas-saudacao, .pend-tile, .rel-indicators .stat-tile, .checagem-fundo, .checagem-anel, .checagem-risco, .aviso-sucesso, .vazio svg, .esqueleto, .abertura-nome { animation: none !important; }
   .abertura { transition: none; }
   .btn, .stat-tile, a.card, .entrada-card { transition: none; }
 }
@@ -1240,15 +1218,12 @@ html[data-tema="escuro"] .ct-sidebar-nav a[data-active="true"] .nav-icone { back
 /* Posição do horizonte por tela (a via ocupa a parte de baixo). */
 .fundo-trilhos { --altura-via: 56%; --horizonte: 44%; --fuga-x: 50%; }
 .home-entrada .fundo-trilhos { --altura-via: 64%; --horizonte: 36%; }
-.entrada-marca .fundo-trilhos { --altura-via: 34%; --horizonte: 66%; }
-@media (min-width: 860px) { .entrada-marca .fundo-trilhos { --altura-via: 46%; --horizonte: 54%; } }
 .patio-hero .fundo-trilhos { --altura-via: 70%; --horizonte: 30%; }
 /* O texto precisa continuar legível por cima do fundo. */
 .home-conteudo::before { content: ''; position: absolute; inset: -60px -90px; z-index: -1; background: radial-gradient(closest-side, rgba(7, 12, 20, .9) 35%, transparent); }
 .home-entrada .fundo-trilhos-via { opacity: .7; }
 .patio-hero .fundo-trilhos-via { opacity: .6; }
 .patio-hero-texto::before { content: ''; position: absolute; inset: -30px -50px -30px -30px; z-index: -1; background: radial-gradient(closest-side, rgba(8, 15, 26, .78) 40%, transparent); }
-.entrada-marca-conteudo::before { content: ''; position: absolute; inset: -30px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(8, 15, 26, .55) 40%, transparent); }
 
 /* Via: some suavemente embaixo (sem corte seco), mais larga e com dormentes mais finos no celular. */
 .fundo-trilhos-via { -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent 100%); mask-image: linear-gradient(to bottom, #000 80%, transparent 100%); }
@@ -1851,15 +1826,7 @@ html[data-tema="escuro"] :is(.ct-logo-mark, .logo-animada) .logo-trilho { rx: 0;
 html[data-tema="claro"] :is(.ct-logo-mark, .logo-animada) .logo-tile { rx: 12px; }
 /* Home no Escuro: mancha preta, sem o azul-escuro */
 html[data-tema="escuro"] .home-entrada .home-conteudo::before { background: radial-gradient(closest-side, rgba(0, 0, 0, .92) 35%, transparent); }
-
-/* Telas de entrada (setor e login) seguem o tema: painel da marca e formulario */
-html[data-tema="escuro"] .entrada-marca { background: linear-gradient(155deg, #000000, #0b0b0c 70%, #141416); color: #FAFAFA; }
-html[data-tema="escuro"] .entrada-marca-frase { color: #A1A1AA; }
-html[data-tema="escuro"] .entrada-form { background: #000000; }
-html[data-tema="claro"] .entrada-marca { background: linear-gradient(155deg, #e9eff7, #f4f7fb 70%, #ffffff); color: #13202f; }
-html[data-tema="claro"] .entrada-marca-frase { color: #4a5b70; }
 /* Mancha atras do titulo: no claro e no pastel tem que ser clara (a escura apagava o texto) */
-html[data-tema="claro"] .entrada-marca-conteudo::before { background: radial-gradient(closest-side, rgba(255, 255, 255, .8) 40%, transparent); }
 
 /* Impressao da planilha de producao: so a planilha, sem botoes e em fundo branco */
 .so-impressao, .so-impressao-bloco { display: none; }
@@ -2022,7 +1989,6 @@ select option:checked, select option:hover { background: var(--primary, #3b82f6)
 }
 @media print { .cena-ferrovia, .cordao-tls { display: none !important; } }
 /* Login no celular: espaço para o estaleiro (trilho e Schlatter) embaixo do nome. */
-@media (max-width: 859px) { .entrada-marca { min-height: 400px; } }
 
 /* Abertura em plano contínuo da tela inicial (primeira visita da sessão). O script do <head> marca o <html> com
    data-intro; a cena (components/ui/CenaFerrovia.tsx) troca data-cena: sem valor, galpão escuro e câmera perto da

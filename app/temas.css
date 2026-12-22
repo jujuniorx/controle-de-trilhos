@@ -75,8 +75,8 @@ html[data-tema="escuro"]:root :is(.area-admin, .area-patio) {
 }
 
 /* ---------- AZUL-MARINHO ---------- */
-/* A entrada e os logins continuam no azul da marca quando o tema é o Escuro. */
-html[data-tema="escuro"]:root body:has(.home-entrada, .entrada-tela), html[data-tema="escuro"]:root body:has(.home-entrada, .entrada-tela) :is(.area-admin, .area-patio) {
+/* A tela inicial continua no azul da marca quando o tema é o Escuro. */
+html[data-tema="escuro"]:root body:has(.home-entrada), html[data-tema="escuro"]:root body:has(.home-entrada) :is(.area-admin, .area-patio) {
   color-scheme: dark;
   --g0: #050a1c; --g1: #0a1130; --g2: #0f1840; --g3: #16214f; --g4: #1e2b63; --g5: #2c3b7d; --g6: #4a5a9e;
   --b0: #101c4a; --b1: #18286a; --b2: #2f48c9; --b3: #4f6bff; --b4: #8098ff; --b5: #b4c2ff; --b6: #dbe2ff;
@@ -221,21 +221,6 @@ html[data-tema]:root .home-entrada .home-instalar { background: var(--v-ghost) !
 html[data-tema]:root .home-entrada .home-privacidade { color: var(--ink-muted) !important; background: transparent !important; }
 html[data-tema]:root .home-entrada .home-tema { background: var(--v-card) !important; border: 1px solid var(--v-card-line) !important; box-shadow: var(--v-shadow) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html[data-tema]:root .home-entrada .home-tema select { color: var(--ink) !important; background-color: transparent !important; border: 0 !important; }
-
-/* Telas de entrada (codigo do Patio e logins): marca solta sobre o fundo e formulario num cartao */
-html[data-tema]:root .entrada-tela { background: transparent !important; }
-html[data-tema]:root .entrada-marca { background: transparent !important; color: var(--ink) !important; }
-html[data-tema]:root .entrada-marca-nome { color: var(--ink) !important; }
-html[data-tema]:root .entrada-marca-frase { color: var(--ink-muted) !important; }
-html[data-tema]:root .entrada-marca-conteudo::before { background: var(--v-home-haze) !important; }
-html[data-tema]:root .entrada-form { background: transparent !important; align-items: center; }
-html[data-tema]:root .entrada-form-caixa {
-  background: var(--v-card) !important; border: 1px solid var(--v-card-line); border-radius: calc(var(--v-radius) + 4px);
-  box-shadow: var(--v-shadow); padding: 28px 24px;
-}
-
-/* Nos temas claros, o leito da via das telas de entrada tambem fica claro */
-html[data-tema="claro"]:root .entrada-marca .fundo-trilhos-via { background: linear-gradient(to bottom, transparent 0, rgba(214, 214, 210, .5) 16%, rgba(190, 190, 185, .9) 100%) !important; }
 
 /* ---------- Detalhes de cada referencia ---------- */
 

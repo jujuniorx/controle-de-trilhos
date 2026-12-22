@@ -252,13 +252,67 @@ html[data-tema="claro"]:root .home-entrada.entrada-via .cordao-tls { color: #fff
 html[data-tema]:root:has(.entrada-via), html[data-tema]:root body:has(.entrada-via) { background: var(--home-base) !important; }
 html[data-tema="escuro"]:root:has(.entrada-via) { background: #050a1c !important; }
 html[data-tema]:root .home-entrada.entrada-via { margin-top: calc(-1 * env(safe-area-inset-top, 0px)); margin-bottom: calc(-1 * env(safe-area-inset-bottom, 0px)); }
-/* Logins no tema claro: sem o branco atrás da marca; letra branca com sombra, como na entrada. */
-html[data-tema="claro"]:root .entrada-marca .entrada-marca-conteudo::before { background: radial-gradient(closest-side, rgba(20, 16, 12, .5) 30%, transparent) !important; }
-html[data-tema="claro"]:root .entrada-marca :is(.entrada-marca-nome, .entrada-marca-frase) { color: #fff !important; text-shadow: 0 1px 3px rgba(0, 0, 0, .75), 0 0 14px rgba(0, 0, 0, .45); }
-html[data-tema="claro"]:root .entrada-marca .cordao-tls { color: #fff; }
-/* Logins no celular: a cena passa por trás do relógio, sem faixa em cima. */
-@media (max-width: 859px) { html[data-tema]:root .entrada-marca { margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(30px + env(safe-area-inset-top, 0px)); min-height: calc(400px + env(safe-area-inset-top, 0px)); } }
 @media (display-mode: standalone) { html[data-tema]:root .home-entrada.entrada-via { height: var(--altura-tela, 100vh); } }
+
+/* ---------- login dos setores ---------- */
+/* No celular: a cena em cima e a folha do formulário subindo por cima dela. No computador: a cena à esquerda, a folha à direita. */
+html[data-tema="escuro"]:root .setor-manutencao { --sc: #7ad8a8; --sc-linha: #2fb878; --sc-fundo: #13241c; }
+html[data-tema="claro"]:root .setor-manutencao { --sc: #0f6e43; --sc-linha: #157f4e; --sc-fundo: #e2f4ea; }
+html[data-tema]:root:has(.login-tela), html[data-tema]:root body:has(.login-tela) { background: var(--login-folha) !important; }
+html[data-tema="escuro"]:root { --login-folha: #12161b; }
+html[data-tema="claro"]:root { --login-folha: #ffffff; }
+html[data-tema]:root .login-tela { display: grid; grid-template-rows: minmax(210px, 1fr) auto; min-height: 100dvh; margin-top: calc(-1 * env(safe-area-inset-top, 0px)); margin-bottom: calc(-1 * env(safe-area-inset-bottom, 0px)); }
+.login-cena { position: relative; overflow: hidden; background: #4f7f68; }
+html[data-tema="escuro"]:root .login-cena { background: #1b2f27; }
+html[data-tema]:root .login-cena .fundo-trilhos { position: absolute; inset: 0 0 16px; }
+.login-marca { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: calc(22px + env(safe-area-inset-top, 0px)) 20px 0; color: #fff; text-align: center; }
+.login-marca-nome { margin-top: 10px; font-family: var(--font-barlow-cond), sans-serif; font-size: 1.55rem; font-weight: 700; line-height: 1.1; letter-spacing: .05em; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, .8), 0 0 16px rgba(0, 0, 0, .5); }
+html[data-tema]:root .login-marca .cordao-tls { color: #fff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
+.login-folha { position: relative; z-index: 2; display: flex; justify-content: center; margin-top: -22px; padding: 26px 22px calc(18px + env(safe-area-inset-bottom, 0px)); border-top: 3px solid var(--sc-linha); border-radius: 24px 24px 0 0; background: var(--login-folha); box-shadow: 0 -14px 34px rgba(0, 0, 0, .34); }
+.login-caixa { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 380px; animation: sobe-fade .5s ease-out .1s backwards; }
+.login-topo { display: flex; align-items: center; gap: 14px; }
+.login-icone { display: grid; place-items: center; flex: none; width: 54px; height: 54px; border: 1px solid color-mix(in srgb, var(--sc-linha) 40%, transparent); border-radius: 16px; background: var(--sc-fundo); color: var(--sc); }
+html[data-tema]:root .login-topo h1 { font-family: var(--font-barlow-cond), sans-serif !important; font-size: 2.1rem !important; font-weight: 800 !important; line-height: 1.04 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--ink) !important; }
+.login-topo p { margin-top: 3px; font-size: .95rem; line-height: 1.35; color: var(--ink-muted); }
+.login-form { display: flex; flex-direction: column; gap: 14px; }
+html[data-tema]:root .login-form .field { gap: 6px; }
+html[data-tema]:root .login-form .field label { font-family: var(--font-barlow), sans-serif; font-size: .9rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink) !important; }
+html[data-tema]:root .login-form .field .hint { font-size: .85rem; color: var(--ink-muted); }
+/* 17 px: abaixo de 16 o iPhone dá zoom no campo e não volta sozinho. */
+html[data-tema]:root .login-form .field input { height: 52px; padding: 0 16px; border-width: 1px; border-radius: 14px !important; font-size: 17px; }
+html[data-tema="escuro"]:root .login-tela.login-tela.login-tela .login-form .field input { background-color: #1a2028 !important; border-color: #465261 !important; }
+html[data-tema]:root .login-tela.login-tela.login-tela .login-form.login-form .field input:focus { border-color: var(--v-focus) !important; }
+html[data-tema]:root .login-form .field input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: 0 0 0 60px var(--surface) inset !important; }
+html[data-tema]:root .login-form .field input.login-codigo { height: 60px; padding: 0 56px; font-size: 24px; font-weight: 600; letter-spacing: .34em; text-align: center; }
+.login-form .campo-senha { position: relative; }
+.login-form .campo-senha input { padding-right: 56px !important; }
+html[data-tema]:root .login-form .campo-senha .btn { position: absolute; top: 50%; right: 4px; width: 46px; height: 46px; min-height: 0; margin-top: -23px; border: 0 !important; background: transparent !important; color: var(--ink-muted) !important; }
+html[data-tema]:root .login-form .login-entrar { width: 100%; height: 54px; margin-top: 4px; font-size: 1.1rem; font-weight: 700; }
+.login-erro { display: flex; align-items: flex-start; gap: 10px; margin-top: -4px; padding: 12px 14px; border-radius: 14px; background: var(--err-bg); color: var(--err); font-size: .95rem; font-weight: 600; line-height: 1.35; }
+.login-erro svg { flex: none; }
+html[data-tema]:root .login-rodape { display: flex; justify-content: space-between; margin: -6px -8px 0; }
+.login-rodape a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; border-radius: 10px; font-size: .95rem; font-weight: 500; color: var(--ink-muted); text-decoration: none; }
+.login-rodape a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.login-rodape a:focus-visible { outline: 2px solid var(--v-focus); }
+@media (min-width: 860px) {
+  html[data-tema]:root .login-tela { grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(420px, 34vw, 520px); height: 100dvh; min-height: 560px; }
+  html[data-tema]:root .login-cena .fundo-trilhos { inset: 0; }
+  .login-marca { padding-top: 11vh; }
+  .login-marca-nome { font-size: 2.3rem; }
+  .login-folha { align-items: center; overflow-y: auto; margin: 0; padding: 32px 40px; border-top: 0; border-left: 3px solid var(--sc-linha); border-radius: 0; box-shadow: -18px 0 44px rgba(0, 0, 0, .34); }
+  .login-caixa { gap: 24px; }
+}
+/* Celular baixinho: a marca vira só o nome, para não cobrir a máquina e o botão Entrar caber na tela. */
+@media (max-width: 859px) and (max-height: 700px) {
+  html[data-tema]:root .login-tela { grid-template-rows: minmax(168px, 1fr) auto; }
+  .login-marca { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+  .login-marca :is(.logo-animada, .cordao-tls) { display: none; }
+  .login-marca-nome { margin: 0; font-size: 1.3rem; }
+  .login-folha { padding-top: 18px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .login-caixa { gap: 14px; }
+  .login-form { gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .login-caixa { animation: none; } }
 
 /* opções do seletor de tema */
 html[data-tema]:root .tema-amostra[data-amostra="claro"] { background: linear-gradient(135deg, #eef1f4 50%, #157f4e 50%); }

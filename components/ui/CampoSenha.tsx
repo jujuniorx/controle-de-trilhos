@@ -23,7 +23,7 @@ type Props = {
 export function CampoSenha({ id, name, className = 'h-12', style, ...resto }: Props) {
   const [mostrar, setMostrar] = useState(false);
   return (
-    <div className="flex gap-2">
+    <div className="campo-senha flex gap-2">
       <input
         id={id}
         name={name}
