@@ -83,11 +83,21 @@ const NIVEIS = [
   { dpr: 0.8, intervalo: 80 },
   { dpr: 1, intervalo: Infinity },
 ];
+/** Saudação: o trem corre de lado e poucos quadros aparecem como tranco. Primeiro perde nitidez, só depois quadros. */
+const NIVEIS_SAUDACAO: typeof NIVEIS = [
+  { dpr: 9, intervalo: 0 },
+  { dpr: 1.25, intervalo: 0 },
+  { dpr: 1, intervalo: 0 },
+  { dpr: 1, intervalo: 32 },
+  { dpr: 1, intervalo: Infinity },
+];
+// Cada cena guarda o próprio nível: a entrada é muito mais pesada e não pode rebaixar a saudação.
 const CHAVE_NIVEL = 'ct_cena_nivel';
-function nivelInicial(): number {
+const CHAVE_NIVEL_SAUDACAO = 'ct_saudacao_nivel';
+function nivelInicial(chave: string, total: number): number {
   try {
-    const salvo = Number(sessionStorage.getItem(CHAVE_NIVEL));
-    if (salvo > 0 && salvo < NIVEIS.length) return salvo;
+    const salvo = Number(sessionStorage.getItem(chave));
+    if (salvo > 0 && salvo < total) return salvo;
   } catch { /* sem armazenamento */ }
   const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
   return (nav.deviceMemory ?? 8) <= 2 || (nav.hardwareConcurrency ?? 8) <= 2 || nav.connection?.saveData ? 1 : 0;
@@ -99,6 +109,8 @@ function laco(
   dprMax: number,
   aoMudarTema: () => void,
   quadro: (ctx: CanvasRenderingContext2D, W: number, H: number, t: number, dt: number) => void,
+  niveis = NIVEIS,
+  chave = CHAVE_NIVEL,
 ) {
   const ctx = cv.getContext('2d');
   if (!ctx) return () => {};
@@ -110,10 +122,10 @@ function laco(
   let inicio = performance.now();
   let ultimo = inicio;
   let tParado = 0;
-  let nivel = parado ? 0 : nivelInicial();
+  let nivel = parado ? 0 : nivelInicial(chave, niveis.length);
   let desenhado = 0; // horário do último quadro desenhado
-  let somaQuadros = 0, nQuadros = 0, ignorar = 25; // os primeiros quadros são a página ainda carregando
-  const marcarNivel = () => { if (nivel >= 2) document.documentElement.setAttribute('data-leve', ''); };
+  let somaQuadros = 0, nQuadros = 0, lentas = 0, ignorar = 25; // os primeiros quadros são a página ainda carregando
+  const marcarNivel = () => { if (chave === CHAVE_NIVEL && nivel >= 2) document.documentElement.setAttribute('data-leve', ''); };
   marcarNivel();
 
   // O tempo entre quadros do navegador conta tudo (conta, pintura e a própria tela), então serve de medida do aparelho.
@@ -125,16 +137,19 @@ function laco(
     const media = somaQuadros / nQuadros;
     somaQuadros = 0; nQuadros = 0;
     // para parar a cena de vez (último nível), só se nem no mais leve a tela responde
-    if (media <= (nivel === NIVEIS.length - 2 ? 50 : 30) || nivel >= NIVEIS.length - 1) return;
+    if (media <= (nivel === niveis.length - 2 ? 50 : 30) || nivel >= niveis.length - 1) { lentas = 0; return; }
+    // uma lentidão passageira (outra aba, a página carregando) não rebaixa: precisa de duas medições ruins seguidas
+    if (++lentas < 2) return;
+    lentas = 0;
     nivel++;
     ignorar = 6;
-    try { sessionStorage.setItem(CHAVE_NIVEL, String(nivel)); } catch { /* idem */ }
+    try { sessionStorage.setItem(chave, String(nivel)); } catch { /* idem */ }
     marcarNivel();
     medir();
   };
 
   const medir = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, dprMax, NIVEIS[nivel].dpr);
+    const dpr = Math.min(window.devicePixelRatio || 1, dprMax, niveis[nivel].dpr);
     if (cv.clientWidth === W && cv.clientHeight === H && cv.width === Math.max(1, Math.round(W * dpr))) return;
     W = cv.clientWidth;
     H = cv.clientHeight;
@@ -151,7 +166,7 @@ function laco(
     // dava raio negativo num brilho, o desenho parava com erro e a cena congelava sem a máquina e os operários.
     avaliar(agora - ultimo);
     ultimo = agora;
-    const { intervalo } = NIVEIS[nivel];
+    const { intervalo } = niveis[nivel];
     if (intervalo === Infinity) return; // aparelho muito fraco: fica o último desenho
     if (agora - desenhado < intervalo - 4) {
       if (visivel && !parado) pedido = requestAnimationFrame(passo);
@@ -191,7 +206,7 @@ function laco(
   const mo = new MutationObserver(() => {
     aoMudarTema();
     if (parado) desenharUma();
-    else if (NIVEIS[nivel].intervalo === Infinity && W > 0 && H > 0) quadro(ctx, W, H, Math.max(0, (ultimo - inicio) / 1000), 0);
+    else if (niveis[nivel].intervalo === Infinity && W > 0 && H > 0) quadro(ctx, W, H, Math.max(0, (ultimo - inicio) / 1000), 0);
   });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema', 'class'] });
 
@@ -324,7 +339,7 @@ function iniciarSaudacao(cv: HTMLCanvasElement) {
       if (faixa) faixa.dataset.periodo = hora >= 6 && hora < 18 ? 'dia' : 'noite';
     }
     desenharSaudacao(ctx, W, H, t, { hora, claro, fonte: fonte('--font-barlow', 'Arial, sans-serif') });
-  });
+  }, NIVEIS_SAUDACAO, CHAVE_NIVEL_SAUDACAO);
   return typeof controle === 'function' ? controle : controle.parar;
 }
 
