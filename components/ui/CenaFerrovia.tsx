@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { ESTACOES_LINHA } from '@/lib/linhaProducao';
 import { fonte } from './fonte';
+import { borraNaBandeja, COLETOR, FUNDO_DO_CILINDRO, fundoDaMesa, GARRA, haste, pintarBoca, pintarBrasaNaGarra, pintarCamara, pintarColetor, pintarGarra, pintarLamina } from './interiorSchlatter';
 import { AREA_CORTE, barraNaParede, carimbar, feixeDeLuz, pintarPisoComum, poeiraNoFeixe, pintarAreaDeCorte, pintarBlocoDoRolo, pintarCacamba, pintarParedeDeBaixo, pintarPedestal, pintarPisoDaSchlatter, pintarTelha, posteRedondo, refletirNoPiso } from './galpaoRealista';
 import { desenharOperario, type PoseOperario } from './operario';
 import { luzSolda } from './operarioPerfil';
@@ -1523,6 +1524,17 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     const wL = xm - 0.6 * M, wR = xm + 0.6 * M, wT = topo - 0.45 * M, wB = topo + R + 0.2 * M;
     ctx.fillStyle = 'rgb(16,18,23)';
     ctx.fillRect(mL + 2, mT + 1.05 * M, mR - mL - 4, 0.95 * M);
+    // a câmara de solda, que aparece quando a porta abre (com ela fechada não precisa desenhar)
+    const dprM = cv.width / Math.max(1, W), chaveM = `${M.toFixed(1)}|${dprM}|${escuro}`;
+    const portaAbrindo = limpa && lf > PORTA.abre0 - 0.1 && lf < PORTA.fecha1 + 0.1;
+    if (portaAbrindo) {
+      const hC = wB - mT;
+      carimbar(ctx, 'camara', chaveM, wL, mT, wR - wL, hC, dprM, (c) => pintarCamara(c, M, wR - wL, hC, topo - mT, R, mq));
+      // a emenda ainda quente ilumina a caixa por dentro
+      const quente = 0.5 * Math.exp(-Math.max(0, lf) / 9), g = ctx.createRadialGradient(xm, topo + R * 0.5, 0, xm, topo + R * 0.5, 0.95 * M);
+      g.addColorStop(0, `rgba(255,140,60,${quente})`); g.addColorStop(0.45, `rgba(255,96,32,${quente * 0.36})`); g.addColorStop(1, 'rgba(255,80,20,0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(wL, mT, wR - wL, hC); ctx.restore();
+    }
     if (forcaCentelha > 0) {
       // por dentro tudo clareia, dos dois lados, e aparece pelas telas de arame
       const g = ctx.createRadialGradient(xm, topo + R * 0.4, 0, xm, topo + R * 0.4, 1.9 * M);
@@ -2701,38 +2713,33 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
 
     // ---------- Schlatter: garras, lâmina e a frente da máquina com a janela ----------
     {
-      const aco = (c: number) => `rgb(${c},${c + 4},${c + 10})`;
-      // garras de baixo (fixas, sob o patim) e de cima (descem até o boleto), com a ponta de cobre
-      for (const [x0, x1] of [[xm - 0.5 * M, xm - 0.1 * M], [xm + 0.1 * M, xm + 0.5 * M]]) {
-        ctx.fillStyle = aco(58);
-        ctx.fillRect(x0, topo + R, x1 - x0, wB - topo - R);
-        const fundoGarra = mix(topo - 0.3 * M, topo - M * 0.06, garra);
-        ctx.fillStyle = aco(64);
-        ctx.fillRect(x0, fundoGarra - 0.3 * M, x1 - x0, 0.3 * M);
-        ctx.fillStyle = 'rgb(196,120,62)';
-        ctx.fillRect(x0 + 1, fundoGarra - 0.035 * M, x1 - x0 - 2, 0.035 * M);
+      // garras de baixo (fixas, sob o patim) e de cima (descem até o boleto, na haste do cilindro), com o mordente de cobre
+      const wG = GARRA.w * M, hG = GARRA.h * M, hGb = Math.max(4, wB - topo - R), fundoGarra = mix(topo - 0.24 * M, topo - 0.02 * M, garra);
+      if (portaAbrindo) fundoDaMesa(ctx, wL, wR, topo + R, wB, M, mq);
+      for (const espelho of [false, true]) {
+        const x0 = espelho ? xm + 0.06 * M : xm - 0.06 * M - wG, nome = espelho ? 'D' : 'E';
+        haste(ctx, x0 + wG / 2 + (espelho ? 0.02 : -0.02) * M, topo - FUNDO_DO_CILINDRO * M, fundoGarra - hG + 0.02 * M, M, mq);
+        carimbar(ctx, `garra${nome}`, chaveM, x0, fundoGarra - hG, wG, hG, dprM, (c) => pintarGarra(c, M, wG, hG, mq, true, espelho));
+        carimbar(ctx, `base${nome}`, `${chaveM}|${hGb.toFixed(1)}`, x0, topo + R, wG, hGb, dprM, (c) => pintarGarra(c, M, wG, hGb, mq, false, espelho));
+      }
+      // o lado das garras virado para a emenda pega o vermelho do aço quente
+      if (portaAbrindo) {
+        const quente = 0.75 * Math.exp(-Math.max(0, lf) / 9);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = quente;
+        for (const espelho of [false, true]) {
+          const x0 = espelho ? xm + 0.06 * M : xm - 0.06 * M - wG, nome = espelho ? 'D' : 'E';
+          carimbar(ctx, `brasa${nome}`, chaveM, x0, fundoGarra - hG, wG, hG, dprM, (c) => pintarBrasaNaGarra(c, M, wG, hG, mq, true, espelho));
+          carimbar(ctx, `brasaBase${nome}`, `${chaveM}|${hGb.toFixed(1)}`, x0, topo + R, wG, hGb, dprM, (c) => pintarBrasaNaGarra(c, M, wG, hGb, mq, false, espelho));
+        }
+        ctx.restore();
       }
       // lâmina da rebarbação passando pela emenda
-      if (ciclo && fase > F.recalque && fase < F.rebarba) {
-        const y = mix(topo - 0.3 * M, topo + M * 1.05, suave(F.recalque, F.rebarba, fase));
-        ctx.fillStyle = aco(150);
-        ctx.fillRect(xm - 0.1 * M, y - 0.05 * M, 0.2 * M, 0.05 * M);
-        ctx.fillStyle = 'rgba(255,255,255,.6)';
-        ctx.fillRect(xm - 0.1 * M, y - 1, 0.2 * M, 1);
-      }
+      if (ciclo && fase > F.recalque && fase < F.rebarba) pintarLamina(ctx, xm, mix(topo - 0.3 * M, topo + M * 1.05, suave(F.recalque, F.rebarba, fase)), M);
       // borra raspada no fundo da máquina, embaixo da emenda: aparece quando a porta abre e vai para a pá
       const wB0 = topo + R + 0.2 * M;
       const resta = limpa && lf > 0 ? 1 - suave(2.9, 4.2, lf) : 0;
       if (resta > 0.02) {
-        ctx.fillStyle = 'rgb(54,46,40)';
-        const n = Math.ceil(16 * resta);
-        for (let i = 0; i < n; i++) {
-          const f = i / 16;
-          const x = xm - 0.45 * M + f * 0.55 * M + Math.sin(i * 7.1) * 0.03 * M;
-          ctx.beginPath(); ctx.ellipse(x, wB0 - 0.03 * M - Math.abs(Math.sin(i * 3.3)) * 0.035 * M, 0.035 * M, 0.022 * M, i, 0, 6.283); ctx.fill();
-        }
-        ctx.fillStyle = 'rgba(255,140,60,.5)';
-        for (let i = 0; i < n; i += 4) { ctx.beginPath(); ctx.arc(xm - 0.42 * M + (i / 16) * 0.55 * M, wB0 - 0.04 * M, 0.01 * M, 0, 6.283); ctx.fill(); }
+        borraNaBandeja(ctx, xm, wB0, M, resta, 0.8 * Math.exp(-lf / 3));
       }
       // frente da máquina: desenhada uma vez numa tela à parte (refeita se mudar o tamanho ou o tema)
       const estreito = W < 900;
@@ -2916,33 +2923,10 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
 
       // coletor de pó cinza à direita da Schlatter (como nas fotos): caixa alta de chapa rebitada, funil embaixo e
       // pernas; o duto de exaustão entra pelo lado dele
+      const kL = mR + 1.05 * M, corpoK = 2.4 * M;
       if (!estreito) {
-        const kL = mR + 1.05 * M, kR = mR + 3.0 * M, kT = mT - 2.5 * M, kB = mT - 0.1 * M, kFunil = piso - 1.25 * M;
-        const cinzaK = mq([128, 136, 144]);
-        ctx.fillStyle = cor(misturar(cinzaK, [0, 0, 0], 0.3));
-        for (const x of [kL + 0.12 * M, kR - 0.2 * M]) ctx.fillRect(x, kB, 0.08 * M, piso - kB);
-        ctx.strokeStyle = cor(misturar(cinzaK, [0, 0, 0], 0.3)); ctx.lineWidth = Math.max(1.5, 0.04 * M);
-        ctx.beginPath(); ctx.moveTo(kL + 0.16 * M, piso - 0.3 * M); ctx.lineTo(kR - 0.16 * M, kB + 0.2 * M); ctx.stroke();
-        const gF = ctx.createLinearGradient(kL, 0, kR, 0);
-        gF.addColorStop(0, cor(misturar(cinzaK, [0, 0, 0], 0.15))); gF.addColorStop(1, cor(misturar(cinzaK, [0, 0, 0], 0.35)));
-        ctx.fillStyle = gF;
-        ctx.beginPath(); ctx.moveTo(kL + 0.1 * M, kB); ctx.lineTo(kR - 0.1 * M, kB); ctx.lineTo((kL + kR) / 2 + 0.18 * M, kFunil); ctx.lineTo((kL + kR) / 2 - 0.18 * M, kFunil); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = cor(misturar(cinzaK, [0, 0, 0], 0.4)); ctx.fillRect((kL + kR) / 2 - 0.14 * M, kFunil, 0.28 * M, 0.18 * M);
-        const gK = ctx.createLinearGradient(kL, 0, kR, 0);
-        gK.addColorStop(0, cor(misturar(cinzaK, [255, 255, 255], 0.12))); gK.addColorStop(1, cor(misturar(cinzaK, [0, 0, 0], 0.18)));
-        ctx.fillStyle = gK; ctx.fillRect(kL, kT, kR - kL, kB - kT);
-        ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let y = kT + 0.55 * M; y < kB; y += 0.55 * M) { ctx.moveTo(kL, y); ctx.lineTo(kR, y); }
-        ctx.moveTo((kL + kR) / 2, kT); ctx.lineTo((kL + kR) / 2, kB);
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(0,0,0,.35)';
-        for (let y = kT + 0.08 * M; y < kB; y += 0.18 * M) for (const x of [kL + 0.06 * M, (kL + kR) / 2 - 0.05 * M, (kL + kR) / 2 + 0.05 * M, kR - 0.06 * M]) { ctx.beginPath(); ctx.arc(x, y, Math.max(0.8, 0.012 * M), 0, 6.283); ctx.fill(); }
-        ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(kL, kT, kR - kL, Math.max(1, 0.03 * M));
-        // aba de içamento e a portinhola de inspeção
-        ctx.fillStyle = cor(misturar(cinzaK, [0, 0, 0], 0.25));
-        ctx.beginPath(); ctx.moveTo(kR - 0.5 * M, kT); ctx.lineTo(kR - 0.38 * M, kT - 0.18 * M); ctx.lineTo(kR - 0.26 * M, kT); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(20,20,22,.6)'; ctx.beginPath(); ctx.arc(kR - 0.35 * M, kT + 0.75 * M, 0.06 * M, 0, 6.283); ctx.fill();
+        const wK = (COLETOR.larg + COLETOR.folga * 2) * M, yK = mT - 2.5 * M - COLETOR.topo * M, hK = piso - yK;
+        if (kL - COLETOR.folga * M < vx1) carimbar(ctx, 'coletor', chaveM, kL - COLETOR.folga * M, yK, wK, hK, dprM, (c) => pintarColetor(c, M, wK, hK, corpoK, mq));
       }
       // duto de exaustão cinza-azulado saindo da saia de lona e entrando no coletor
       ctx.lineCap = 'round';
@@ -2967,6 +2951,8 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       };
       for (const [l, k, a] of [[0.33, [40, 50, 62], 1], [0.3, [78, 94, 112], 1], [0.235, [116, 136, 158], 1], [0.15, [146, 166, 188], 0.85], [0.07, [196, 212, 228], 0.75], [0.022, [255, 255, 255], 0.5]] as [number, RGB, number][]) tubo(M * l, cor(mq(k), a));
       ctx.setLineDash([0.018 * M, 0.52 * M]); ctx.lineCap = 'butt'; tubo(M * 0.32, 'rgba(20,26,34,.55)'); ctx.lineDashOffset = -0.02 * M; ctx.setLineDash([0.012 * M, 0.526 * M]); ctx.lineCap = 'butt'; tubo(M * 0.31, 'rgba(255,255,255,.3)'); ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.lineCap = 'round';
+
+      if (!estreito) { const wB2 = 0.62 * M, hB2 = 0.62 * M; carimbar(ctx, 'boca', chaveM, mR + 1.28 * M - wB2 / 2, mT - 1.98 * M, wB2, hB2, dprM, (c) => pintarBoca(c, M, wB2, hB2, mq)); }
 
       // fumaça da solda: a maior parte sobe para a boca de exaustão; o resto escapa dos lados e se espalha no galpão
       if (!parado && ciclo && fase > F.garra && fase < F.rebarba + 1.2 && fumaca.length < 24 && Math.random() < dt * (forcaCentelha > 0.05 ? 13 : 4)) {

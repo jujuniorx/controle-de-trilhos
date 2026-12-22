@@ -63,8 +63,9 @@ export function desenharEmendaQuente(ctx: CanvasRenderingContext2D, x: number, y
     for (const [k, atraso, f] of [[1, 9, 0], [0.72, 6, 0.55], [0.42, 2.6, 0.9], [0.16, 0.5, 1], [0, 0, 1]] as const) { const q = calorDaSolda(i + atraso), s = cor(q.c, Math.min(meio.a, 1) * f * (k > 0.6 ? 0.8 : 1)); g.addColorStop(0.5 - k / 2, s); if (k) g.addColorStop(0.5 + k / 2, s); }
     ctx.fillStyle = g; ctx.fillRect(x - w, y0 + a * alto, w * 2, (b - a) * alto + 0.4);
     // o boleto continua redondo mesmo em brasa: filete de luz em cima, sombra na concordância
-    ctx.fillStyle = `rgba(255,255,240,${0.4 * meio.a})`; ctx.fillRect(x - w * 0.45, y0 + a * alto, w * 0.9, Math.max(0.6, alto * 0.025));
-    ctx.fillStyle = `rgba(60,10,0,${0.28 * meio.a})`; ctx.fillRect(x - w * 0.8, y0 + b * alto - alto * 0.05, w * 1.6, alto * 0.05);
+    const filete = (l: number, tom: string, forca: number) => { const f = ctx.createLinearGradient(x - l, 0, x + l, 0); f.addColorStop(0, `rgba(${tom},0)`); f.addColorStop(0.5, `rgba(${tom},${forca})`); f.addColorStop(1, `rgba(${tom},0)`); return f; };
+    ctx.fillStyle = filete(w * 0.45, '255,255,240', 0.55 * meio.a); ctx.fillRect(x - w * 0.45, y0 + a * alto, w * 0.9, Math.max(0.6, alto * 0.025));
+    ctx.fillStyle = filete(w * 0.8, '60,10,0', 0.42 * meio.a); ctx.fillRect(x - w * 0.8, y0 + b * alto - alto * 0.05, w * 1.6, alto * 0.05);
   }
 }
 

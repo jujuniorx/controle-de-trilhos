@@ -282,7 +282,7 @@ export function desenharFrenteSchlatter(c: CanvasRenderingContext2D, geo: GeoMaq
 
   // guias verticais da porta e a moldura da janela
   for (const x of [wL - 0.045 * M, wR + 0.005 * M]) chapa(x, mT + 0.03 * M, 0.04 * M, wB - mT - 0.03 * M, [72, 78, 88], { uso: 0.6 });
-  c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = Math.max(2, 0.03 * M); c.strokeRect(wL, wT, wR - wL, wB - wT);
+  c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = Math.max(2, 0.03 * M); c.strokeRect(wL, mT, wR - wL, wB - mT);
 
   // pórtico de tubo azul-claro por cima da Schlatter (como nas fotos): dois quadros, um atrás do outro, com as
   // pernas dos dois lados da máquina; o duto de exaustão fica pendurado nele
