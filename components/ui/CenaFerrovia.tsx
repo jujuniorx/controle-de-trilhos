@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 import { ESTACOES_LINHA } from '@/lib/linhaProducao';
 import { acompanharPasso, clarearComSolda, desenharPerfil, jeitoDe, luzSolda } from './operarioPerfil';
 import { desenharMarcaRumo } from './logoRumo';
+import { desenharFrenteSchlatter, desenharPortaSchlatter, pintarClarao, JANELINHA, PAINEL, type GeoMaquina } from './schlatter';
+import { calorDaSolda as calor, desenharEmendaQuente, desenharFumo, desenharRebarba, fazerBarra, type Fumo } from './soldaRealista';
 import { desenharSaudacao, noiteDeFesta, VAPOR } from '@/components/ui/cenaSaudacao';
 
 /**
@@ -229,7 +231,8 @@ function laco(
 }
 
 /** Faíscas de solda saindo da emenda dos trilhos do logo, desenhadas no mesmo canvas. */
-interface Faisca { x: number; y: number; vx: number; vy: number; v: number; clarao?: boolean; quicou?: number }
+interface Faisca { x: number; y: number; vx: number; vy: number; v: number; clarao?: boolean; quicou?: number; /** gravidade em px/s² */ g?: number; /** gota grossa, que se parte ao bater */ grossa?: boolean }
+const MAX_FAISCAS = 520;
 function soldarLogo(cv: HTMLCanvasElement, faiscas: Faisca[]) {
   const raiz = cv.closest('main, section, .abertura') ?? document;
   const logo = raiz.querySelector('.logo-animada');
@@ -251,9 +254,10 @@ function soldarLogo(cv: HTMLCanvasElement, faiscas: Faisca[]) {
   }
 }
 function desenharFaiscas(ctx: CanvasRenderingContext2D, faiscas: Faisca[], dt: number, H: number, chao = Infinity) {
+  const partidas: Faisca[] = [];
   for (const s of faiscas) {
     if (s.clarao) { s.v -= dt * 2.6; continue; }
-    s.vy += 820 * dt;
+    s.vy += (s.g ?? 820) * dt;
     s.vx *= 1 - dt * 0.8;
     s.x += s.vx * dt;
     s.y += s.vy * dt;
@@ -262,9 +266,13 @@ function desenharFaiscas(ctx: CanvasRenderingContext2D, faiscas: Faisca[], dt: n
     const piso = chao + ((s.x * 7.3) % 9 + 9) % 9;
     if (s.y > piso && s.vy > 0) {
       s.y = piso; s.quicou = (s.quicou ?? 0) + 1;
+      // a gota grossa se parte em três ao bater
+      if (s.grossa && s.quicou === 1) for (let i = -1; i <= 1; i++) partidas.push({ x: s.x, y: piso, vx: s.vx * 0.5 + i * Math.abs(s.vy) * 0.3, vy: -Math.abs(s.vy) * (0.28 + Math.random() * 0.25), v: s.v * 0.8, g: s.g, quicou: 1 });
       s.vy *= s.quicou > 2 ? 0 : -(0.26 + ((s.x * 3.1) % 1 + 1) % 1 * 0.2); s.vx *= 0.66;
     }
   }
+  if (partidas.length) faiscas.push(...partidas);
+  if (faiscas.length > MAX_FAISCAS) faiscas.splice(0, faiscas.length - MAX_FAISCAS);
   for (let i = faiscas.length - 1; i >= 0; i--) if (faiscas[i].v <= 0 || faiscas[i].y > H) faiscas.splice(i, 1);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -280,20 +288,22 @@ function desenharFaiscas(ctx: CanvasRenderingContext2D, faiscas: Faisca[], dt: n
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 6.283); ctx.fill();
   }
-  // As faíscas são desenhadas em cinco grupos por idade (branco-amarelado, laranja, vermelho): um traço só por grupo, em
-  // vez de dois por faísca, é o que mais alivia a cena na hora da solda.
-  const GRUPOS = 5;
-  for (let k = 0; k < GRUPOS; k++) {
-    const v = (k + 0.5) / GRUPOS, g = Math.round(110 + 140 * v), b = Math.round(40 + 120 * Math.max(0, v - 0.6)), a = Math.min(1, v * 1.4) * 0.85;
+  // Em grupos por idade (branca, amarela, laranja, vermelha) e por grossura: um traço só por grupo, em vez de dois por
+  // faísca, é o que mais alivia a cena na hora da solda. O rastro acompanha a velocidade: rápida, comprida e fina.
+  const TONS: [number, string, string][] = [[0.16, '200,46,14', '150,30,10'], [0.34, '255,104,30', '220,60,16'], [0.56, '255,164,62', '255,96,26'], [0.78, '255,216,130', '255,140,44'], [9, '255,248,224', '255,184,90']];
+  for (let k = 0; k < TONS.length; k++) for (const grossa of [false, true]) {
+    const [ate, miolo, halo] = TONS[k]!, de = k ? TONS[k - 1]![0] : -1;
     let tem = false;
     ctx.beginPath();
     for (const s of faiscas) {
-      if (s.clarao || Math.min(GRUPOS - 1, Math.floor(s.v * GRUPOS)) !== k) continue;
-      tem = true; ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.018 - 0.4, s.y - s.vy * 0.018);
+      if (s.clarao || !!s.grossa !== grossa || s.v <= de || s.v > ate) continue;
+      const r = grossa ? 0.026 : 0.034;
+      tem = true; ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * r - 0.3, s.y - s.vy * r);
     }
     if (!tem) continue;
-    ctx.strokeStyle = `rgba(255,${Math.round(g * 0.7)},40,${a * 0.25})`; ctx.lineWidth = 3.4; ctx.stroke();
-    ctx.strokeStyle = `rgba(255,${g},${b},${a})`; ctx.lineWidth = 1.5; ctx.stroke();
+    const a = [0.55, 0.75, 0.88, 0.95, 1][k]!;
+    ctx.strokeStyle = `rgba(${halo},${a * 0.24})`; ctx.lineWidth = grossa ? 5.4 : 3.2; ctx.stroke();
+    ctx.strokeStyle = `rgba(${miolo},${a})`; ctx.lineWidth = grossa ? 2.1 : 1.05; ctx.stroke();
   }
   ctx.restore();
 }
@@ -356,305 +366,6 @@ function iniciarSaudacao(cv: HTMLCanvasElement) {
     desenharSaudacao(ctx, W, H, tc, { hora, claro, data, fonte: fonte('--font-barlow', 'Arial, sans-serif') });
   }, NIVEIS_SAUDACAO, CHAVE_NIVEL_SAUDACAO);
   return typeof controle === 'function' ? controle : controle.parar;
-}
-
-// ---------- Schlatter e soldador (desenhos do estaleiro) ----------
-
-interface GeoMaquina {
-  M: number; mL: number; mR: number; mT: number; wL: number; wR: number; wT: number; wB: number; piso: number;
-  estreito: boolean; mq: (c: RGB) => RGB;
-}
-const SCH = {
-  LARANJA: [235, 161, 58] as RGB, CREME: [216, 204, 176] as RGB, AZUL: [44, 90, 147] as RGB, TUBO: [120, 166, 214] as RGB,
-  CINZA: [70, 74, 80] as RGB, LONA: [150, 150, 142] as RGB, AMARELO: [240, 196, 40] as RGB,
-};
-
-/** Frente da Schlatter, sem as partes que mexem (desenhada uma vez numa tela à parte e reaproveitada). A janela fica vazada. */
-function desenharFrenteSchlatter(c: CanvasRenderingContext2D, g: GeoMaquina) {
-  const { M, mL, mR, mT, wL, wR, wT, wB, piso, mq } = g;
-  const painel = (x: number, y: number, w: number, h: number, base: RGB, claro = 0.1, escuro = 0.14) => {
-    const gr = c.createLinearGradient(x, y, x + w * 0.6, y + h);
-    gr.addColorStop(0, cor(misturar(mq(base), [255, 255, 255], claro)));
-    gr.addColorStop(1, cor(misturar(mq(base), [0, 0, 0], escuro)));
-    c.fillStyle = gr;
-    c.fillRect(x, y, w, h);
-  };
-  const linha = (x1: number, y1: number, x2: number, y2: number, cc: string, w = 1) => {
-    c.strokeStyle = cc; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
-  };
-  const parafuso = (x: number, y: number) => {
-    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(x, y, Math.max(1, M * 0.012), 0, 6.283); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(x - 0.4, y - 0.4, Math.max(0.5, M * 0.006), 0, 6.283); c.fill();
-  };
-  const sombraAresta = 'rgba(0,0,0,.28)', luzAresta = 'rgba(255,255,255,.22)';
-
-  // caixa do transformador em cima, atrás
-  painel(mL + 0.9 * M, mT - 0.45 * M, mR - mL - 1.3 * M, 0.37 * M, misturar(SCH.CREME, [0, 0, 0], 0.18));
-  linha(mL + 0.9 * M, mT - 0.45 * M, mR - 0.4 * M, mT - 0.45 * M, luzAresta);
-  // saia de lona cinza na boca do tubo de exaustão
-  const sx0 = mL + 0.55 * M;
-  c.fillStyle = cor(mq(SCH.LONA));
-  c.beginPath();
-  c.moveTo(sx0 - 0.24 * M, mT - 0.08 * M); c.lineTo(sx0 + 0.24 * M, mT - 0.08 * M);
-  c.lineTo(sx0 + 0.15 * M, mT - 0.55 * M); c.lineTo(sx0 - 0.15 * M, mT - 0.55 * M);
-  c.closePath(); c.fill();
-  for (let i = -2; i <= 2; i++) linha(sx0 + i * 0.07 * M, mT - 0.1 * M, sx0 + i * 0.045 * M, mT - 0.53 * M, 'rgba(0,0,0,.18)');
-
-  // barra azul do topo
-  painel(mL - 0.06 * M, mT - 0.1 * M, mR - mL + 0.12 * M, 0.1 * M, SCH.AZUL, 0.15, 0.1);
-
-  // bloco creme da esquerda com duas portas
-  painel(mL, mT, wL - mL, wB - mT, SCH.CREME);
-  const meio = (mL + wL) / 2;
-  for (const [x0, x1] of [[mL + 0.07 * M, meio - 0.025 * M], [meio + 0.025 * M, wL - 0.07 * M]]) {
-    c.strokeStyle = sombraAresta; c.lineWidth = 1.2;
-    c.strokeRect(x0, mT + 0.12 * M, x1 - x0, wB - mT - 0.24 * M);
-    linha(x0 + 1, mT + 0.12 * M + 1, x1 - 1, mT + 0.12 * M + 1, luzAresta);
-    // dobradiças e puxador
-    c.fillStyle = 'rgba(40,40,40,.55)';
-    c.fillRect(x0 - 0.015 * M, mT + 0.3 * M, 0.03 * M, 0.12 * M);
-    c.fillRect(x0 - 0.015 * M, wB - 0.42 * M, 0.03 * M, 0.12 * M);
-    c.fillRect(x1 - 0.07 * M, (mT + wB) / 2 - 0.08 * M, 0.025 * M, 0.16 * M);
-  }
-  // venezianas na porta da esquerda
-  for (let i = 0; i < 6; i++) {
-    const y = mT + 0.3 * M + i * 0.09 * M;
-    linha(mL + 0.17 * M, y, meio - 0.12 * M, y, 'rgba(0,0,0,.3)', 1.2);
-    linha(mL + 0.17 * M, y + 1.2, meio - 0.12 * M, y + 1.2, 'rgba(255,255,255,.18)');
-  }
-  // plaqueta da máquina (na porta da esquerda, embaixo das venezianas; a da direita leva o painel de comando)
-  const plL = mL + 0.1 * M, plW = PAINEL(M, wL, mT).px - 0.08 * M - plL, plY = mT + 0.86 * M;
-  c.fillStyle = 'rgb(200,204,210)';
-  c.fillRect(plL, plY, plW, 0.13 * M);
-  c.fillStyle = 'rgb(40,44,52)';
-  let tam = 0.075 * M;
-  c.font = `700 ${tam}px ${fonte('--font-barlow-cond', '"Barlow Condensed", "Arial Narrow", sans-serif')}`;
-  const largTexto = c.measureText('SCHLATTER').width;
-  if (largTexto > plW * 0.86) { tam *= (plW * 0.86) / largTexto; c.font = `700 ${tam}px ${fonte('--font-barlow-cond', '"Barlow Condensed", "Arial Narrow", sans-serif')}`; }
-  c.textBaseline = 'middle';
-  c.textAlign = 'center';
-  c.fillText('SCHLATTER', plL + plW / 2, plY + 0.066 * M);
-  c.textAlign = 'left';
-  // botoeira de emergência amarela com o botão vermelho
-  const bx = mL + 0.16 * M, by = wB - 0.62 * M;
-  painel(bx, by, 0.2 * M, 0.24 * M, SCH.AMARELO, 0.15, 0.1);
-  c.fillStyle = 'rgb(205,40,36)';
-  c.beginPath(); c.arc(bx + 0.1 * M, by + 0.12 * M, 0.06 * M, 0, 6.283); c.fill();
-  c.fillStyle = 'rgba(255,255,255,.35)';
-  c.beginPath(); c.arc(bx + 0.085 * M, by + 0.105 * M, 0.02 * M, 0, 6.283); c.fill();
-
-  // faixa sobre a janela, com uma etiqueta de aviso
-  painel(wL, mT, wR - wL, wT - mT, SCH.CREME, 0.06, 0.18);
-  c.fillStyle = cor(mq(SCH.AZUL));
-  c.fillRect(wL, wT - 0.12 * M, wR - wL, 0.05 * M);
-  const tx = (wL + wR) / 2, ty = mT + 0.28 * M, ts = 0.12 * M;
-  c.fillStyle = cor(SCH.AMARELO);
-  c.beginPath(); c.moveTo(tx, ty - ts); c.lineTo(tx + ts, ty + ts * 0.75); c.lineTo(tx - ts, ty + ts * 0.75); c.closePath(); c.fill();
-  c.strokeStyle = 'rgb(30,30,30)'; c.lineWidth = Math.max(1, M * 0.012); c.stroke();
-  c.beginPath(); c.moveTo(tx + 0.02 * M, ty - 0.06 * M); c.lineTo(tx - 0.03 * M, ty + 0.01 * M); c.lineTo(tx + 0.02 * M, ty + 0.01 * M); c.lineTo(tx - 0.02 * M, ty + 0.07 * M); c.stroke();
-
-  // corpo da máquina atrás da porta (aparece quando a porta fecha sobre a janela)
-  painel(wR, mT, mR - wR, wB - mT, misturar(SCH.CREME, [0, 0, 0], 0.22), 0.04, 0.2);
-  for (let i = 0; i < 8; i++) {
-    const y = mT + 0.3 * M + i * 0.1 * M;
-    linha(wR + 0.2 * M, y, mR - 0.2 * M, y, 'rgba(0,0,0,.28)', 1.2);
-  }
-  // trilhos da porta (em cima e embaixo, da janela até a direita) e as guias da grade, dos lados da janela
-  c.fillStyle = 'rgb(58,62,70)';
-  c.fillRect(wL - 0.04 * M, mT - 0.02 * M, mR - wL + 0.04 * M, 0.05 * M);
-  c.fillRect(wL - 0.04 * M, wB - 0.03 * M, mR - wL + 0.04 * M, 0.05 * M);
-  c.fillRect(wL - 0.1 * M, mT + 0.05 * M, 0.04 * M, wB - mT - 0.05 * M);
-  c.fillRect(wR + 0.06 * M, mT + 0.05 * M, 0.04 * M, wB - mT - 0.05 * M);
-  // cilindro do hidráulico da porta, em cima da janela da esquerda (puxa a porta da direita para a esquerda)
-  const cg = c.createLinearGradient(0, mT - 0.2 * M, 0, mT - 0.08 * M);
-  cg.addColorStop(0, 'rgb(90,96,104)'); cg.addColorStop(0.5, 'rgb(150,156,164)'); cg.addColorStop(1, 'rgb(70,74,80)');
-  c.fillStyle = cg;
-  c.beginPath(); c.roundRect(mL + 0.15 * M, mT - 0.2 * M, wL - mL - 0.15 * M, 0.12 * M, 0.04 * M); c.fill();
-
-  // base azul com a sapata escura e parafusos
-  painel(mL, wB, mR - mL, piso - wB, SCH.AZUL, 0.08, 0.2);
-  c.fillStyle = 'rgba(0,0,0,.35)';
-  c.fillRect(mL - 0.04 * M, piso - 0.08 * M, mR - mL + 0.08 * M, 0.08 * M);
-  for (let x = mL + 0.15 * M; x < mR - 0.1 * M; x += 0.3 * M) parafuso(x, wB + 0.08 * M);
-  linha(mL, wB, mR, wB, luzAresta);
-
-  // painel de comando Siemens preso na lateral, à esquerda da porta (como na foto): caixa bege com as duas telas,
-  // botão de emergência em cima, fileira de alavancas embaixo e o controle amarelo pendurado no suporte azul
-  {
-    const pn = PAINEL(M, wL, mT);
-    // braço articulado que segura o painel, subindo até a viga azul
-    c.fillStyle = cor(mq([176, 150, 104]));
-    c.fillRect(pn.x0 + (pn.x1 - pn.x0) * 0.55, mT - 0.02 * M, 0.07 * M, pn.y0 - mT + 0.02 * M);
-    c.fillStyle = cor(mq([120, 100, 70]));
-    c.beginPath(); c.ellipse(pn.x0 + (pn.x1 - pn.x0) * 0.55 + 0.035 * M, pn.y0, 0.07 * M, 0.025 * M, 0, 0, 6.283); c.fill();
-    // cabo preto do controle
-    c.strokeStyle = 'rgb(24,24,28)'; c.lineWidth = Math.max(1.2, 0.018 * M);
-    c.beginPath(); c.moveTo(pn.px + pn.pw / 2, pn.py0); c.quadraticCurveTo(pn.px + pn.pw * 0.6, pn.y0 - 0.12 * M, pn.x0 + (pn.x1 - pn.x0) * 0.5, pn.y0 - 0.05 * M); c.stroke();
-    // caixa
-    c.fillStyle = 'rgba(0,0,0,.3)';
-    c.fillRect(pn.x0 + 0.02 * M, pn.y0 + 0.02 * M, pn.x1 - pn.x0, pn.y1 - pn.y0);
-    painel(pn.x0, pn.y0, pn.x1 - pn.x0, pn.y1 - pn.y0, [214, 206, 186], 0.12, 0.12);
-    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1;
-    c.strokeRect(pn.x0, pn.y0, pn.x1 - pn.x0, pn.y1 - pn.y0);
-    const pw = pn.x1 - pn.x0, ph = pn.y1 - pn.y0;
-    // tela de texto (verde) com teclado e o painel de teclas
-    c.fillStyle = cor(mq([196, 200, 204]));
-    c.fillRect(pn.x0 + pw * 0.1, pn.y0 + ph * 0.24, pw * 0.34, ph * 0.5);
-    c.fillStyle = 'rgb(150,196,110)';
-    c.fillRect(pn.x0 + pw * 0.14, pn.y0 + ph * 0.28, pw * 0.26, ph * 0.13);
-    c.fillStyle = 'rgba(40,60,40,.6)';
-    for (let i = 0; i < 2; i++) c.fillRect(pn.x0 + pw * 0.16, pn.y0 + ph * (0.31 + i * 0.05), pw * 0.2, Math.max(0.6, ph * 0.012));
-    c.fillStyle = 'rgba(60,64,70,.55)';
-    for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) c.fillRect(pn.x0 + pw * (0.14 + k * 0.065), pn.y0 + ph * (0.46 + r * 0.065), pw * 0.04, ph * 0.04);
-    c.fillStyle = cor(mq([228, 230, 228]));
-    c.fillRect(pn.x0 + pw * 0.5, pn.y0 + ph * 0.24, pw * 0.4, ph * 0.5);
-    for (let r = 0; r < 5; r++) for (let k = 0; k < 6; k++) {
-      const verde = (r * 7 + k * 3) % 5 === 0;
-      c.fillStyle = verde ? 'rgb(150,230,60)' : 'rgba(80,84,90,.45)';
-      c.fillRect(pn.x0 + pw * (0.53 + k * 0.058), pn.y0 + ph * (0.29 + r * 0.085), pw * 0.04, ph * 0.05);
-    }
-    // botão de emergência (cogumelo vermelho na base amarela)
-    c.fillStyle = cor(SCH.AMARELO);
-    c.beginPath(); c.arc(pn.x0 + pw * 0.4, pn.y0 + ph * 0.12, ph * 0.075, 0, 6.283); c.fill();
-    c.fillStyle = 'rgb(205,40,36)';
-    c.beginPath(); c.arc(pn.x0 + pw * 0.4, pn.y0 + ph * 0.12, ph * 0.055, 0, 6.283); c.fill();
-    // fileira de alavanquinhas embaixo (a primeira, maior, é o joystick que faz a barra andar: desenhada à parte)
-    for (let k = 1; k < 8; k++) {
-      const ax = pn.jx + k * pw * 0.1, ay = pn.jy;
-      c.fillStyle = 'rgb(30,32,36)';
-      c.fillRect(ax - pw * 0.025, ay - ph * 0.04, pw * 0.05, ph * 0.08);
-      c.strokeStyle = 'rgb(20,20,24)'; c.lineWidth = Math.max(1, pw * 0.018);
-      c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax + pw * 0.03, ay + ph * 0.07); c.stroke();
-    }
-    c.fillStyle = 'rgb(40,42,46)';
-    c.beginPath(); c.arc(pn.jx, pn.jy, pw * 0.04, 0, 6.283); c.fill();
-    // alça cromada embaixo
-    c.strokeStyle = 'rgb(196,200,206)'; c.lineWidth = Math.max(1.2, 0.014 * M);
-    c.beginPath(); c.moveTo(pn.x0 + pw * 0.75, pn.y1); c.quadraticCurveTo(pn.x0 + pw * 0.95, pn.y1 + ph * 0.18, pn.x1, pn.y1 - ph * 0.08); c.stroke();
-    // controle amarelo (botoeira pendente) no suporte azul, do lado esquerdo do painel
-    c.fillStyle = cor(mq([44, 84, 170]));
-    c.fillRect(pn.px - pn.pw * 0.18, pn.py0 - ph * 0.04, pn.pw * 1.36, Math.max(2, ph * 0.035));
-    c.fillRect(pn.px - pn.pw * 0.18, pn.py1, pn.pw * 1.36, Math.max(2, ph * 0.035));
-    c.fillRect(pn.px - pn.pw * 0.18, pn.py0 - ph * 0.04, Math.max(1.5, pn.pw * 0.12), pn.py1 - pn.py0 + ph * 0.07);
-    painel(pn.px, pn.py0, pn.pw, pn.py1 - pn.py0, SCH.AMARELO, 0.18, 0.08);
-    c.fillStyle = 'rgb(205,40,36)';
-    c.beginPath(); c.arc(pn.px + pn.pw / 2, pn.py0 + (pn.py1 - pn.py0) * 0.16, pn.pw * 0.26, 0, 6.283); c.fill();
-    c.fillStyle = 'rgb(26,26,30)';
-    for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(pn.px + pn.pw / 2, pn.py0 + (pn.py1 - pn.py0) * (0.36 + k * 0.16), pn.pw * 0.2, 0, 6.283); c.fill(); }
-  }
-
-  // moldura da janela, com chanfro
-  c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = Math.max(2, 0.03 * M);
-  c.strokeRect(wL, wT, wR - wL, wB - wT);
-  linha(wL, wB + 1, wR, wB + 1, luzAresta);
-
-  // pórtico de tubo azul-claro por cima da Schlatter (como nas fotos): dois quadros, um atrás do outro, com as
-  // pernas dos dois lados da máquina; o duto de exaustão fica pendurado nele
-  {
-    const azulT = mq([110, 162, 210]);
-    const yV = mT - 1.75 * M, e = Math.max(2.5, 0.095 * M);
-    const tuboV = (x: number, y0: number, y1: number, k = 0) => {
-      const gp = c.createLinearGradient(x - e / 2, 0, x + e / 2, 0);
-      gp.addColorStop(0, cor(misturar(azulT, [255, 255, 255], 0.25 - k))); gp.addColorStop(1, cor(misturar(azulT, [0, 0, 0], 0.25 + k)));
-      c.fillStyle = gp; c.fillRect(x - e / 2, y0, e, y1 - y0);
-    };
-    const tuboH = (x0: number, x1: number, y: number, k = 0) => {
-      const gp = c.createLinearGradient(0, y - e / 2, 0, y + e / 2);
-      gp.addColorStop(0, cor(misturar(azulT, [255, 255, 255], 0.25 - k))); gp.addColorStop(1, cor(misturar(azulT, [0, 0, 0], 0.25 + k)));
-      c.fillStyle = gp; c.fillRect(x0, y - e / 2, x1 - x0, e);
-    };
-    // quadro de trás (mais alto e deslocado, um pouco mais escuro): só a viga e a perna da direita aparecem
-    const dx = 0.35 * M, dy = 0.3 * M;
-    tuboH(mL - 0.25 * M + dx, mR + 0.35 * M + dx, yV - dy, 0.12);
-    tuboV(mR + 0.35 * M + dx, yV - dy, piso, 0.12);
-    // quadro da frente
-    tuboV(mL - 0.25 * M, yV, piso);
-    tuboV(mR + 0.35 * M, yV, piso);
-    tuboH(mL - 0.25 * M - e / 2, mR + 0.35 * M + e / 2, yV);
-    // ligações entre os dois quadros, em cima
-    c.strokeStyle = cor(misturar(azulT, [0, 0, 0], 0.15)); c.lineWidth = e * 0.8;
-    c.beginPath();
-    c.moveTo(mL - 0.25 * M, yV); c.lineTo(mL - 0.25 * M + dx, yV - dy);
-    c.moveTo(mR + 0.35 * M, yV); c.lineTo(mR + 0.35 * M + dx, yV - dy);
-    c.stroke();
-    // sapatas das pernas
-    c.fillStyle = cor(misturar(azulT, [0, 0, 0], 0.35));
-    for (const x of [mL - 0.25 * M, mR + 0.35 * M]) c.fillRect(x - 0.1 * M, piso - 0.04 * M, 0.2 * M, 0.04 * M);
-  }
-}
-
-/** Porta laranja da Schlatter (desliza da direita para a esquerda, com hidráulico), desenhada a partir de (0, 0). */
-function desenharPortaSchlatter(c: CanvasRenderingContext2D, M: number, w: number, h: number, mq: (c: RGB) => RGB) {
-  const gr = c.createLinearGradient(0, 0, w * 0.6, h);
-  gr.addColorStop(0, cor(misturar(mq(SCH.LARANJA), [255, 255, 255], 0.1)));
-  gr.addColorStop(1, cor(misturar(mq(SCH.LARANJA), [0, 0, 0], 0.16)));
-  c.fillStyle = gr;
-  c.fillRect(0, 0, w, h);
-  c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 1.2;
-  c.strokeRect(0.05 * M, 0.08 * M, w - 0.1 * M, h - 0.16 * M);
-  c.fillStyle = 'rgba(255,255,255,.2)';
-  c.fillRect(0.05 * M, 0.08 * M, w - 0.1 * M, 1);
-  for (let i = 0; i < 5; i++) {
-    for (const y of [0.14 * M, h - 0.13 * M]) {
-      c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(0.12 * M + i * ((w - 0.24 * M) / 4), y, Math.max(1, M * 0.012), 0, 6.283); c.fill();
-    }
-  }
-  // roldanas em cima (corre no trilho) e o puxador
-  c.fillStyle = 'rgb(50,52,58)';
-  for (const x of [0.18 * M, w - 0.18 * M]) { c.beginPath(); c.arc(x, 0.03 * M, 0.04 * M, 0, 6.283); c.fill(); }
-  c.fillStyle = cor(mq(misturar(SCH.LARANJA, [0, 0, 0], 0.45)));
-  c.fillRect(0.12 * M, h * 0.42, 0.05 * M, 0.45 * M);
-  // etiqueta zebrada e aviso
-  c.fillStyle = cor(SCH.AMARELO);
-  c.fillRect(w * 0.35, h - 0.62 * M, 0.3 * M, 0.2 * M);
-  c.fillStyle = 'rgb(30,30,30)';
-  for (let i = 0; i < 4; i++) c.fillRect(w * 0.35 + i * 0.08 * M, h - 0.62 * M, 0.035 * M, 0.035 * M);
-  const tx = w * 0.78, ty = h * 0.2, ts = 0.1 * M;
-  c.fillStyle = cor(SCH.AMARELO);
-  c.beginPath(); c.moveTo(tx, ty - ts); c.lineTo(tx + ts, ty + ts * 0.75); c.lineTo(tx - ts, ty + ts * 0.75); c.closePath(); c.fill();
-  c.strokeStyle = 'rgb(30,30,30)'; c.lineWidth = Math.max(1, M * 0.012); c.stroke();
-
-  // conjunto da janelinha de visita (como na foto): caixa azul com etiqueta amarela, alavanca preta com bola
-  // vermelha em cima e, ao lado, a abertura com moldura creme onde desce a grade de barras
-  const j = JANELINHA(M);
-  const azulCx = c.createLinearGradient(j.caixaX, 0, j.caixaX + j.caixaW, 0);
-  azulCx.addColorStop(0, cor(mq([58, 104, 178]))); azulCx.addColorStop(1, cor(mq([34, 72, 138])));
-  c.fillStyle = azulCx;
-  c.fillRect(j.caixaX, j.y, j.caixaW, j.h);
-  c.fillStyle = cor(SCH.AMARELO);
-  c.fillRect(j.caixaX + j.caixaW * 0.55, j.y + j.h * 0.12, j.caixaW * 0.32, j.h * 0.42);
-  c.fillStyle = 'rgb(28,30,34)';
-  c.fillRect(j.caixaX + j.caixaW * 0.12, j.y + j.h * 0.62, j.caixaW * 0.4, j.h * 0.28);
-  c.strokeStyle = 'rgb(28,30,34)'; c.lineWidth = Math.max(1.5, 0.025 * M); c.lineCap = 'round';
-  c.beginPath(); c.moveTo(j.caixaX + j.caixaW * 0.7, j.y); c.lineTo(j.caixaX + j.caixaW * 0.7, j.y - 0.1 * M); c.lineTo(j.caixaX + j.caixaW * 0.15, j.y - 0.2 * M); c.stroke();
-  c.fillStyle = 'rgb(200,50,40)';
-  c.beginPath(); c.arc(j.caixaX + j.caixaW * 0.25, j.y - 0.04 * M, 0.035 * M, 0, 6.283); c.fill();
-  c.strokeStyle = 'rgb(28,30,34)';
-  c.beginPath(); c.moveTo(j.caixaX + j.caixaW * 0.25, j.y - 0.01 * M); c.lineTo(j.caixaX + j.caixaW * 0.25, j.y); c.stroke();
-  // abertura (escura) com a moldura creme
-  c.fillStyle = 'rgb(20,22,26)';
-  c.fillRect(j.abX, j.y, j.abW, j.h);
-  c.strokeStyle = cor(mq([214, 204, 176])); c.lineWidth = Math.max(2, 0.03 * M);
-  c.strokeRect(j.abX, j.y, j.abW, j.h);
-}
-
-/** Painel de comando Siemens à esquerda da porta: caixa, joystick (jx, jy), botão de solda, lâmpadas e o controle amarelo. */
-function PAINEL(M: number, wL: number, mT: number) {
-  const x0 = wL - 0.6 * M, x1 = wL - 0.1 * M, y0 = mT + 0.8 * M, y1 = mT + 1.38 * M;
-  const pw = 0.13 * M;
-  return {
-    x0, x1, y0, y1,
-    jx: x0 + (x1 - x0) * 0.12, jy: y1 - (y1 - y0) * 0.1,
-    botao: [x0 + (x1 - x0) * 0.62, y0 + (y1 - y0) * 0.45] as [number, number],
-    lampLaranja: [x0 + (x1 - x0) * 0.16, y0 - 0.045 * M] as [number, number],
-    lampVerde: [x0 + (x1 - x0) * 0.86, y0 - 0.045 * M] as [number, number],
-    px: x0 - pw - 0.04 * M, pw, py0: y0 + 0.06 * M, py1: y0 + 0.5 * M,
-  };
-}
-
-/** Posição da janelinha de visita na porta (em relação ao canto da porta). */
-function JANELINHA(M: number) {
-  return { caixaX: 0.2 * M, caixaW: 0.24 * M, abX: 0.48 * M, abW: 0.32 * M, y: 0.95 * M, h: 0.48 * M };
 }
 
 // ---------- marcação de caneta de tinta nos trilhos ("S-01", "S-02"...) ----------
@@ -1208,7 +919,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
   let cicloK = 0;
   let cicloInicio = CHEGA - FB.voltaCtrl1; // na abertura ele já fechou a grade e está chegando no painel
   let ciclo: { k: number; inicio: number } | null = null;
-  const fumaca: { x: number; y: number; r: number; v: number; foge: boolean; giro: number }[] = [];
+  const fumaca: Fumo[] = [];
   let frente: HTMLCanvasElement | null = null; // frente da máquina desenhada uma vez e reaproveitada
   let chaveFrente = '';
   let portaCache: HTMLCanvasElement | null = null;
@@ -1252,39 +963,13 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
   let vel = 0;
   let ultimoT = 0;
 
-  // Textura do aço (pontinhos e manchas), desenhada uma vez e repetida.
-  const tex = document.createElement('canvas');
-  tex.width = 256; tex.height = 64;
-  const tc = tex.getContext('2d');
-  if (tc) {
-    let sem = 3;
-    const r = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 520; i++) {
-      tc.fillStyle = r() < 0.5 ? `rgba(255,255,255,${0.05 + r() * 0.08})` : `rgba(0,0,0,${0.08 + r() * 0.12})`;
-      tc.fillRect(r() * 256, r() * 64, 1 + r() * 2, 1);
-    }
-    for (let i = 0; i < 14; i++) {
-      tc.fillStyle = `rgba(120,70,40,${0.05 + r() * 0.06})`;
-      tc.beginPath(); tc.ellipse(r() * 256, r() * 64, 6 + r() * 14, 2 + r() * 4, 0, 0, 6.283); tc.fill();
-    }
-  }
-  let padrao: CanvasPattern | null = null;
+  let barra: { chave: string; tela: HTMLCanvasElement } | null = null; // uma barra de 12 m, pintada uma vez
+  let clarao: HTMLCanvasElement | null = null; // a luz da solda batendo na frente da máquina
+  let pulso = 0, pulsoAlvo = 0, pulsoAte = 0; // o clarão não pisca certinho: salta de um valor para outro
   let horaCena = horaDeBrasilia(), conferirHora = 60;
 
-  /** Cor da solda pela idade (s): branco, amarelo, laranja, vermelho, e então some (fica o aço). */
-  const calor = (idade: number): { c: RGB; a: number } => {
-    if (idade < 0) return { c: [255, 255, 255], a: 0 };
-    const pontos: [number, RGB][] = [[0, [255, 255, 245]], [0.35, [255, 236, 170]], [1.4, [255, 170, 70]], [3.2, [232, 84, 28]], [6.5, [150, 30, 14]], [11, [90, 20, 10]]];
-    for (let i = 0; i < pontos.length - 1; i++) {
-      const [t0, c0] = pontos[i], [t1, c1] = pontos[i + 1];
-      if (idade <= t1) return { c: misturar(c0, c1, (idade - t0) / (t1 - t0)), a: 1 - suave(6.5, 11, idade) * 0.999 };
-    }
-    return { c: [90, 20, 10], a: 0 };
-  };
-
-
   // no celular a tela já é densa: 1,5 basta e deixa a cena bem mais leve
-  const controle = laco(cv, window.innerWidth < 700 ? 1.5 : 2, () => { pal = paletaAbertura(caixa); padrao = null; fundoCache = null; }, (ctx, W, H, tReal, dt) => {
+  const controle = laco(cv, window.innerWidth < 700 ? 1.5 : 2, () => { pal = paletaAbertura(caixa); barra = null; fundoCache = null; }, (ctx, W, H, tReal, dt) => {
     const t = tReal + pulo;
     // Passeio pela linha (tela inicial): o canvas fica fixo atrás da página. Enquanto a parte de cima rola, a cena
     // rola junto (offY), com a altura do "mundo" igual à da parte de cima; quando a seção .linha-tour entra, a câmera
@@ -1364,34 +1049,27 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     if (fase >= F.centelha && !soldada.has(kAtual)) soldada.set(kAtual, cicloInicio + F.centelha);
     // centelhamento: chuva de faíscas saindo da fresta para os dois lados
     const centelhando = !parado && ciclo !== null && fase > F.garra && fase < F.centelha;
-    const forcaCentelha = centelhando ? suave(F.garra, F.garra + 0.3, fase) * (0.75 + 0.25 * Math.sin(t * 40)) : 0;
-    if (centelhando) {
-      // a porta está fechada: as faíscas escapam pelas frestas de baixo e da borda esquerda
-      const n = Math.round(170 * dt * forcaCentelha + Math.random() * 0.6);
+    // o contato abre e fecha dezenas de vezes por segundo: a luz salta, às vezes quase apaga, e estoura no recalque
+    if (centelhando && t > pulsoAte) { pulsoAte = t + 0.025 + Math.random() * 0.06; pulsoAlvo = Math.random() < 0.13 ? 0.32 : 0.6 + Math.random() * 0.4; }
+    pulso += ((centelhando ? pulsoAlvo : 0) - pulso) * Math.min(1, dt * 42);
+    const recalca = ciclo !== null && !parado ? suave(F.centelha - 0.16, F.centelha, fase) * (1 - suave(F.centelha, F.recalque + 0.12, fase)) : 0;
+    const forcaCentelha = parado ? 0 : Math.min(1, pulso * suave(F.garra, F.garra + 0.25, fase) + recalca * 0.9);
+    if (forcaCentelha > 0.05) {
+      const G = 8.5 * M, leve = document.documentElement.hasAttribute('data-leve') ? 0.45 : 1;
+      const qtd = (porSegundo: number) => Math.round(porSegundo * leve * dt * (forcaCentelha + recalca * 1.6) + Math.random() * 0.6);
+      const solta = (x: number, y: number, ang: number, abre: number, v0: number, v1: number, vida: number) => {
+        const a = ang + (Math.random() - 0.5) * abre, v = (v0 + Math.random() ** 1.6 * (v1 - v0)) * M, grossa = Math.random() < 0.1;
+        faiscas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, v: vida * (0.55 + Math.random() * 0.75) * (grossa ? 1.35 : 1), g: G, grossa });
+      };
+      // a porta está fechada: por baixo dela cai uma cortina, e pela borda esquerda escapa um filete
       const mWL = xm - 0.6 * M, mWB = topo + R + 0.2 * M, mWT = topo - 0.45 * M;
-      for (let i = 0; i < n; i++) {
-        if (Math.random() < 0.6) {
-          faiscas.push({ x: mWL + Math.random() * 1.2 * M, y: mWB, vx: (Math.random() - 0.5) * 160, vy: 30 + Math.random() * 80, v: 0.25 + Math.random() * 0.35 });
-        } else {
-          faiscas.push({ x: mWL - 1, y: mWT + Math.random() * (mWB - mWT), vx: -(80 + Math.random() * 260), vy: -(20 + Math.random() * 160), v: 0.25 + Math.random() * 0.4 });
-        }
-      }
-      // a Schlatter é aberta dos lados, onde o trilho entra e sai: ali vaza bastante faísca, em leque, para fora
-      const nLado = Math.round(420 * dt * forcaCentelha + Math.random() * 0.6);
-      for (let i = 0; i < nLado; i++) {
-        const esq = Math.random() < 0.5;
-        const x0 = esq ? xm - 1.8 * M + 2 : xm + 1.8 * M - 2;
-        const y0 = topo - 0.25 * M + Math.random() * (R + 0.45 * M);
-        const vx = (esq ? -1 : 1) * (140 + Math.random() * 420);
-        faiscas.push({ x: x0, y: y0, vx, vy: -(Math.random() * 300) + 40, v: 0.35 + Math.random() * 0.5 });
-      }
+      for (let i = qtd(110); i > 0; i--) solta(mWL + Math.random() * 1.2 * M, mWB, Math.PI / 2, 2.2, 0.4, 2.4, 0.6);
+      for (let i = qtd(45); i > 0; i--) solta(mWL - 1, mix(mWT, mWB, 0.3 + Math.random() * 0.7), Math.PI + 0.25, 0.9, 1, 4.6, 0.55);
+      // a máquina é aberta dos lados, onde o trilho entra e sai: ali o jato é forte, rente ao trilho, e abre em leque
+      for (let i = qtd(400); i > 0; i--) { const esq = Math.random() < 0.5; solta(esq ? xm - 1.8 * M + 2 : xm + 1.8 * M - 2, topo + (Math.random() * 1.1 - 0.25) * R, esq ? Math.PI + 0.22 : -0.22, 0.95, 1.6, 8.6, 0.85); }
       // e um pouco pela grade da janelinha, entre as barras
-      const jg = JANELINHA(M);
-      const gx = xm - 0.6 * M + jg.abX, gy = piso - 2.6 * M + jg.y;
-      const nGrade = Math.round(45 * dt * forcaCentelha + Math.random() * 0.3);
-      for (let i = 0; i < nGrade; i++) {
-        faiscas.push({ x: gx + Math.random() * jg.abW, y: gy + Math.random() * jg.h, vx: (Math.random() - 0.3) * 160, vy: -(Math.random() * 120), v: 0.2 + Math.random() * 0.3 });
-      }
+      const jg = JANELINHA(M), gx = xm - 0.6 * M + jg.abX, gy = piso - 2.6 * M + jg.y;
+      for (let i = qtd(40); i > 0; i--) solta(gx + Math.random() * jg.abW, gy + Math.random() * jg.h, -Math.PI / 2, 3, 0.4, 2.6, 0.4);
     }
     // garras: 0 em cima, 1 apertando o trilho
     const garra = !ciclo ? 0 : fase < F.garra ? suave(F.garraIni, F.garra, fase) : fase < F.rebarba ? 1 : 1 - suave(F.rebarba, F.sobe, fase);
@@ -2219,12 +1897,14 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     }
 
     // o clarão da solda pisca na parede, no teto e no chão do galpão; a roupa de quem está perto também acende
-    luzSolda.x = xm; luzSolda.alcance = 4.6 * M; luzSolda.forca = forcaCentelha * (0.72 + 0.28 * Math.sin(t * 57) * Math.sin(t * 23));
+    luzSolda.x = xm; luzSolda.alcance = 4.6 * M; luzSolda.forca = forcaCentelha;
     if (luzSolda.forca > 0.02) {
+      // a câmera fecha um pouco quando a solda estoura: o resto escurece e o clarão parece mais forte
+      ctx.fillStyle = `rgba(8,7,12,${0.24 * luzSolda.forca})`; ctx.fillRect(vx0, 0, vx1 - vx0, H);
       const r = 6.5 * M;
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(xm, topo);
       const g = ctx.createRadialGradient(0, 0, 0.4 * M, 0, 0, r);
-      g.addColorStop(0, `rgba(255,196,120,${0.34 * luzSolda.forca})`); g.addColorStop(0.35, `rgba(255,150,80,${0.15 * luzSolda.forca})`); g.addColorStop(1, 'rgba(255,120,50,0)');
+      g.addColorStop(0, `rgba(255,206,140,${0.5 * luzSolda.forca})`); g.addColorStop(0.3, `rgba(255,160,86,${0.22 * luzSolda.forca})`); g.addColorStop(1, 'rgba(255,120,50,0)');
       ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r + H - topo); ctx.restore();
     }
 
@@ -2232,12 +1912,13 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     const mq = (c: RGB): RGB => (escuro ? misturar(c, pal.ceuTopo, 0.3) : c);
     const mL = xm - 1.8 * M, mR = xm + 1.8 * M, mT = piso - 2.6 * M; // a máquina tem 3,6 m de largura e 2,6 m de altura
     const wL = xm - 0.6 * M, wR = xm + 0.6 * M, wT = topo - 0.45 * M, wB = topo + R + 0.2 * M;
-    ctx.fillStyle = 'rgb(22,24,28)';
-    ctx.fillRect(wL, wT, wR - wL, wB - wT);
+    ctx.fillStyle = 'rgb(16,18,23)';
+    ctx.fillRect(mL + 2, mT + 1.05 * M, mR - mL - 4, 0.95 * M);
     if (forcaCentelha > 0) {
-      const g = ctx.createRadialGradient(xm, topo + R * 0.4, 0, xm, topo + R * 0.4, 0.9 * M);
-      g.addColorStop(0, `rgba(255,200,120,${0.55 * forcaCentelha})`); g.addColorStop(1, 'rgba(255,140,60,0)');
-      ctx.fillStyle = g; ctx.fillRect(wL, wT, wR - wL, wB - wT);
+      // por dentro tudo clareia, dos dois lados, e aparece pelas telas de arame
+      const g = ctx.createRadialGradient(xm, topo + R * 0.4, 0, xm, topo + R * 0.4, 1.9 * M);
+      g.addColorStop(0, `rgba(255,226,170,${0.95 * forcaCentelha})`); g.addColorStop(0.3, `rgba(255,170,86,${0.75 * forcaCentelha})`); g.addColorStop(1, `rgba(190,70,20,${0.3 * forcaCentelha})`);
+      ctx.fillStyle = g; ctx.fillRect(mL + 2, mT + 1.05 * M, mR - mL - 4, 0.95 * M);
     }
 
     // ---------- estação da régua (atrás do trilho): tela de arame, pés de trás dos portais e o bloco amarelo "01" ----------
@@ -2757,55 +2438,29 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     // a linha termina na última barra que o pórtico colocou (do lado da preparação)
     ctx.save();
     ctx.beginPath(); ctx.rect(vx0 - 10, -H, Math.max(0, fimTrilho - vx0 + 10), H * 3); ctx.clip();
-    const escuroAco = misturar(pal.acoLado, pal.ceuTopo, 0.62);
-    const faixas: { y0: number; y1: number; topo: RGB; base: RGB }[] = [
-      { y0: -0.06, y1: 0.0, topo: misturar(pal.aco, pal.acoLado, 0.15), base: pal.aco }, // superfície de rolamento, polida
-      { y0: 0.0, y1: 0.25, topo: misturar(pal.aco, pal.acoLado, 0.45), base: misturar(pal.acoLado, pal.ceuTopo, 0.2) }, // lateral do boleto
-      { y0: 0.25, y1: 0.31, topo: misturar(pal.acoLado, pal.ceuTopo, 0.3), base: escuroAco }, // concordância, entrando na sombra
-      { y0: 0.31, y1: 0.76, topo: escuroAco, base: misturar(pal.acoLado, pal.ceuTopo, 0.42) }, // alma, recuada na sombra do boleto
-      { y0: 0.76, y1: 0.85, topo: misturar(pal.acoLado, pal.ceuTopo, 0.3), base: misturar(pal.aco, pal.acoLado, 0.45) }, // rampa do patim, pegando a luz
-      { y0: 0.85, y1: 1.0, topo: misturar(pal.acoLado, pal.ceuTopo, 0.15), base: misturar(pal.acoLado, pal.ceuTopo, 0.55) }, // borda do patim
-    ];
     // sombra no piso
     const sombra = ctx.createLinearGradient(0, piso, 0, piso + R * 0.5);
     sombra.addColorStop(0, 'rgba(0,0,0,.35)'); sombra.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = sombra; ctx.fillRect(vx0, piso, W, R * 0.5);
-    for (const f of faixas) {
-      const y0 = topo + f.y0 * R, y1 = topo + f.y1 * R;
-      const g = ctx.createLinearGradient(0, y0, 0, y1);
-      g.addColorStop(0, cor(f.topo)); g.addColorStop(1, cor(f.base));
-      ctx.fillStyle = g;
-      ctx.fillRect(vx0, y0, W, y1 - y0 + 0.5);
+    const yTr = topo - R * 0.06, hTr = R * 1.06;
+    {
+      const dprB = cv.width / Math.max(1, W), chaveB = `${M.toFixed(2)}|${dprB}|${escuro}|${pal.ceuTopo.join(',')}`;
+      if (barra?.chave !== chaveB) barra = { chave: chaveB, tela: fazerBarra(L, hTr, dprB, M, escuro, pal.ceuTopo, fonte('--font-barlow-cond', '"Arial Narrow", sans-serif')) };
+      for (let k = Math.floor((u + vx0 - xm) / L); k <= Math.floor((u + vx1 - xm) / L); k++) ctx.drawImage(barra.tela, xm + k * L - u, yTr, L + 0.6, hTr);
     }
-    // fios de luz nas arestas (boleto e patim) e a sombra do boleto caindo na alma
-    ctx.fillStyle = `rgba(255,255,255,${escuro ? 0.55 : 0.8})`;
-    ctx.fillRect(vx0, topo - R * 0.06, W, 1.2);
-    ctx.fillStyle = `rgba(255,255,255,${escuro ? 0.22 : 0.4})`;
-    ctx.fillRect(vx0, topo + R * 0.765, W, 1);
-    const somb = ctx.createLinearGradient(0, topo + R * 0.29, 0, topo + R * 0.42);
-    somb.addColorStop(0, 'rgba(0,0,0,.35)'); somb.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = somb; ctx.fillRect(vx0, topo + R * 0.29, W, R * 0.13);
-    // textura do aço andando com o trilho
-    if (!padrao) padrao = ctx.createPattern(tex, 'repeat');
-    if (padrao) {
-      ctx.save();
-      ctx.translate(Math.floor(vx0 / 256) * 256 - (u % 256), topo - R * 0.07);
-      ctx.fillStyle = padrao;
-      ctx.globalAlpha = escuro ? 0.9 : 0.55;
-      ctx.fillRect(0, 0, W + 512, R * 1.07);
-      ctx.restore();
+    // reflexo das luminárias na pista polida: fica parado enquanto a barra anda por baixo dele
+    for (let x = Math.floor(vx0 / (3.75 * M)) * 3.75 * M; x < vx1 + 2 * M; x += 3.75 * M) {
+      const g = ctx.createLinearGradient(x - 1.5 * M, 0, x + 1.5 * M, 0); g.addColorStop(0, 'rgba(255,250,236,0)'); g.addColorStop(0.5, `rgba(255,250,236,${escuro ? 0.5 : 0.7})`); g.addColorStop(1, 'rgba(255,250,236,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - 1.5 * M, yTr, 3 * M, hTr * 0.055); ctx.globalAlpha = 0.4; ctx.fillRect(x - 1.2 * M, yTr + hTr * 0.09, 2.4 * M, hTr * 0.09); ctx.globalAlpha = 0.3; ctx.fillRect(x - 1.2 * M, yTr + hTr * 0.84, 2.4 * M, hTr * 0.04); ctx.globalAlpha = 1;
     }
-    // brilho que corre na lateral do boleto
-    const pos = ((t * 0.05) % 1.6) - 0.3;
-    const brilho = ctx.createLinearGradient(vx0, 0, vx1, 0);
-    brilho.addColorStop(0, 'rgba(255,255,255,0)');
-    brilho.addColorStop(Math.min(1, Math.max(0, pos)), 'rgba(255,255,255,0)');
-    brilho.addColorStop(Math.min(1, Math.max(0, pos + 0.12)), `rgba(255,255,255,${escuro ? 0.22 : 0.35})`);
-    brilho.addColorStop(Math.min(1, Math.max(0, pos + 0.24)), 'rgba(255,255,255,0)');
-    brilho.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = brilho;
-    ctx.fillRect(vx0, topo + R * 0.04, W, R * 0.05);
-    ctx.fillRect(vx0, topo + R * 0.79, W, R * 0.03);
+    // dentro da máquina, a luz do galpão ainda alcança o trilho atrás das telas de arame
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(116,140,172,.34)'; ctx.fillRect(mL, yTr, mR - mL, hTr * 0.3); ctx.fillStyle = 'rgba(116,120,130,.2)'; ctx.fillRect(mL, yTr + hTr * 0.36, mR - mL, hTr * 0.64); ctx.restore();
+    // o clarão corre pelo aço polido, para os dois lados da máquina
+    if (forcaCentelha > 0.03) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createLinearGradient(xm - 6 * M, 0, xm + 6 * M, 0); g.addColorStop(0, 'rgba(255,150,70,0)'); g.addColorStop(0.3, `rgba(255,180,96,${0.5 * forcaCentelha})`); g.addColorStop(0.5, `rgba(255,236,190,${forcaCentelha})`); g.addColorStop(0.7, `rgba(255,180,96,${0.5 * forcaCentelha})`); g.addColorStop(1, 'rgba(255,150,70,0)');
+      ctx.fillStyle = g; ctx.fillRect(xm - 6 * M, yTr, 12 * M, hTr * 0.09); ctx.globalAlpha = 0.42; ctx.fillRect(xm - 6 * M, yTr + hTr * 0.09, 12 * M, hTr * 0.18); ctx.fillRect(xm - 6 * M, yTr + hTr * 0.79, 12 * M, hTr * 0.1); ctx.globalAlpha = 0.16; ctx.fillRect(xm - 6 * M, yTr + hTr * 0.4, 12 * M, hTr * 0.36); ctx.restore();
+    }
 
     // emendas e a marcação de caneta de tinta na alma de cada barra: S-01, S-02... (a S-01 é a que já está
     // passando pela máquina na abertura; as barras de antes ficam sem número)
@@ -2872,33 +2527,24 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       ctx.fillStyle = 'rgba(0,0,0,.28)';
       ctx.fillRect(x - 0.75, topo, 1.5, R);
       const h = calor(idade);
+      desenharEmendaQuente(ctx, x, yTr, hTr, M, idade);
+      if (rebordo > 0.01) desenharRebarba(ctx, x, yTr, hTr, M, idade, rebordo);
       if (h.a > 0.01) {
-        // zona quente espalhando pelo trilho dos dois lados da emenda
-        const hw = M * (0.08 + 0.17 * Math.min(1, idade / 5)); // a zona quente vai se espalhando
+        // a luz da emenda em brasa no ar e no chão embaixo dela
+        const hw = M * (0.08 + 0.17 * Math.min(1, idade / 5));
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        const g = ctx.createRadialGradient(x, topo + R * 0.45, 0, x, topo + R * 0.45, 0.7 * M);
-        g.addColorStop(0, cor(h.c, 0.45 * h.a)); g.addColorStop(0.4, cor(h.c, 0.14 * h.a)); g.addColorStop(1, cor(h.c, 0));
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, topo + R * 0.45, 0.7 * M, 0, 6.283); ctx.fill();
-        const gp = ctx.createRadialGradient(x, piso + 2, 0, x, piso + 2, 0.5 * M);
-        gp.addColorStop(0, cor(h.c, 0.3 * h.a)); gp.addColorStop(1, cor(h.c, 0));
-        ctx.fillStyle = gp; ctx.fillRect(x - 0.5 * M, piso, M, 0.2 * M);
+        const g = ctx.createRadialGradient(x, topo + R * 0.35, 0, x, topo + R * 0.35, 0.85 * M);
+        g.addColorStop(0, cor(h.c, 0.42 * h.a)); g.addColorStop(0.35, cor(h.c, 0.13 * h.a)); g.addColorStop(1, cor(h.c, 0));
+        ctx.fillStyle = g; ctx.fillRect(x - 0.85 * M, topo + R * 0.35 - 0.85 * M, 1.7 * M, 1.7 * M);
+        ctx.translate(x, piso + 0.05 * M); ctx.scale(1, 0.26);
+        const gp = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.8 * M);
+        gp.addColorStop(0, cor(h.c, 0.34 * h.a)); gp.addColorStop(1, cor(h.c, 0));
+        ctx.fillStyle = gp; ctx.fillRect(-0.8 * M, -0.8 * M, 1.6 * M, 1.6 * M);
         ctx.restore();
-        const zona = ctx.createLinearGradient(x - hw, 0, x + hw, 0);
-        zona.addColorStop(0, cor(h.c, 0));
-        zona.addColorStop(0.5, cor(misturar(h.c, [255, 255, 240], 0.25), 0.95 * h.a));
-        zona.addColorStop(1, cor(h.c, 0));
-        ctx.fillStyle = zona;
-        ctx.fillRect(x - hw, topo - R * 0.06, hw * 2, R * 1.06);
-        if (rebordo > 0.01) {
-          ctx.fillStyle = cor(misturar(h.c, [255, 255, 235], 0.4), h.a);
-          ctx.beginPath();
-          ctx.roundRect(x - 0.03 * M, topo - R * 0.06 - 0.02 * M * rebordo, 0.06 * M, R * 1.06 + 0.04 * M * rebordo, 0.01 * M);
-          ctx.fill();
-        }
         // o ar treme em cima da emenda quente
         if (!parado && h.a > 0.12) {
-          ctx.strokeStyle = `rgba(255,226,196,${(escuro ? 0.16 : 0.3) * h.a})`; ctx.lineWidth = Math.max(1, 0.018 * M); ctx.beginPath();
+          ctx.strokeStyle = `rgba(255,226,196,${(escuro ? 0.07 : 0.12) * h.a})`; ctx.lineWidth = Math.max(1, 0.018 * M); ctx.beginPath();
           for (let i = -2; i <= 2; i++) {
             const bx = x + i * hw * 0.42, alt = (0.5 - Math.abs(i) * 0.09) * M, sobe = (t * 1.5 + i * 0.37) % 1;
             for (let k = 0; k <= 7; k++) { const f = k / 7, y = topo - R * 0.1 - f * alt - sobe * 0.05 * M, xx = bx + Math.sin(f * 9 - t * 9 + i * 2) * 0.026 * M * (0.4 + f); if (k) ctx.lineTo(xx, y); else ctx.moveTo(xx, y); }
@@ -2906,7 +2552,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
           ctx.stroke();
         }
         // brasas subindo da solda quente
-        if (!parado && h.a > 0.35 && Math.random() < dt * 14 * h.a) {
+        if (!parado && idade < 4.5 && Math.random() < dt * 14 * h.a) {
           brasas.push({ x: x + (Math.random() - 0.5) * R * 0.4, y: topo, vy: -(20 + Math.random() * 40), vx: (Math.random() - 0.5) * 14, v: 1 });
         }
       }
@@ -3535,7 +3181,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       }
       // frente da máquina: desenhada uma vez numa tela à parte (refeita se mudar o tamanho ou o tema)
       const estreito = W < 900;
-      const geo: GeoMaquina = { M, mL, mR, mT, wL, wR, wT, wB, piso, estreito, mq };
+      const geo: GeoMaquina = { M, mL, mR, mT, wL, wR, wT, wB, piso, estreito, mq, letra: fonte('--font-barlow-cond', '"Barlow Condensed", "Arial Narrow", sans-serif') };
       const dpr = cv.width / Math.max(1, W);
       const ox = mL - 0.3 * M, oy = mT - 1.75 * M, ow = mR - mL + 1.9 * M, oh = piso - oy + 2;
       const chave = `${Math.round(M * 10)}|${escuro}|${estreito}|${dpr}|${pal.ceuTopo.join(',')}`;
@@ -3548,6 +3194,9 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
           fc.setTransform(dpr, 0, 0, dpr, -ox * dpr, -oy * dpr);
           fc.clearRect(ox, oy, ow, oh);
           desenharFrenteSchlatter(fc, geo);
+          clarao = clarao ?? document.createElement('canvas'); clarao.width = frente.width; clarao.height = frente.height;
+          const cc = clarao.getContext('2d');
+          if (cc) { cc.setTransform(dpr, 0, 0, dpr, -ox * dpr, -oy * dpr); cc.clearRect(ox, oy, ow, oh); pintarClarao(cc, geo, frente, ox, oy, ow, oh); }
         }
         chaveFrente = chave;
       }
@@ -3589,18 +3238,29 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         ctx.fillRect(portaX + portaW - 1, mT + 0.1 * M, 1.5, portaH - 0.15 * M);
         ctx.restore();
       }
+      if (forcaCentelha > 0.02 && clarao) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, forcaCentelha * 1.15); ctx.drawImage(clarao, ox, oy, ow, oh);
+        // e na porta, em volta da janelinha e na barra de baixo
+        const jl = JANELINHA(M), px = portaX + jl.abX + jl.abW / 2, py = mT + jl.y + jl.h / 2;
+        ctx.beginPath(); ctx.rect(portaX, mT, portaW, portaH); ctx.clip();
+        for (const [gx, gy, gr, ga] of [[px, py, 0.8 * M, 0.42], [portaX + portaW / 2, wB, 0.75 * M, 0.4]] as const) { const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr); g.addColorStop(0, `rgba(255,176,90,${ga})`); g.addColorStop(1, 'rgba(255,130,50,0)'); ctx.fillStyle = g; ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2); }
+        ctx.restore();
+      }
       // a máquina é aberta dos lados (por onde o trilho passa): o clarão da solda sai por ali
       if (forcaCentelha > 0) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         for (const lx of [mL, mR]) {
           const ly = topo + R * 0.5;
-          const gl = ctx.createRadialGradient(lx, ly, 0, lx, ly, 0.9 * M);
+          const nu = ctx.createRadialGradient(lx, ly, 0, lx, ly, 0.42 * M);
+          nu.addColorStop(0, `rgba(255,252,240,${forcaCentelha})`); nu.addColorStop(0.3, `rgba(255,226,160,${0.7 * forcaCentelha})`); nu.addColorStop(1, 'rgba(255,170,80,0)');
+          ctx.fillStyle = nu; ctx.fillRect(lx - 0.42 * M, ly - 0.42 * M, 0.84 * M, 0.84 * M);
+          const gl = ctx.createRadialGradient(lx, ly, 0, lx, ly, 1.5 * M);
           gl.addColorStop(0, `rgba(255,200,120,${0.55 * forcaCentelha})`);
           gl.addColorStop(0.4, `rgba(255,140,50,${0.22 * forcaCentelha})`);
           gl.addColorStop(1, 'rgba(255,110,30,0)');
           ctx.fillStyle = gl;
-          ctx.fillRect(lx - 0.9 * M, ly - 0.9 * M, 1.8 * M, 1.8 * M);
+          ctx.fillRect(lx - 1.5 * M, ly - 1.5 * M, 3 * M, 3 * M);
         }
         ctx.restore();
       }
@@ -3750,30 +3410,22 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         }
         ctx.stroke();
       };
-      tubo(M * 0.3, cor(mq([118, 138, 160])));
-      tubo(M * 0.1, cor(mq([160, 176, 194]), 0.55));
-      tubo(M * 0.02, 'rgba(255,255,255,.5)');
+      for (const [l, k, a] of [[0.33, [40, 50, 62], 1], [0.3, [78, 94, 112], 1], [0.235, [116, 136, 158], 1], [0.15, [146, 166, 188], 0.85], [0.07, [196, 212, 228], 0.75], [0.022, [255, 255, 255], 0.5]] as [number, RGB, number][]) tubo(M * l, cor(mq(k), a));
+      ctx.setLineDash([0.018 * M, 0.52 * M]); ctx.lineCap = 'butt'; tubo(M * 0.32, 'rgba(20,26,34,.55)'); ctx.lineDashOffset = -0.02 * M; ctx.setLineDash([0.012 * M, 0.526 * M]); ctx.lineCap = 'butt'; tubo(M * 0.31, 'rgba(255,255,255,.3)'); ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.lineCap = 'round';
 
-      // fumaça da solda subindo e sendo puxada pelo tubo de exaustão
-      if (!parado && ciclo && fase > F.garra && fase < F.rebarba + 0.6 && Math.random() < dt * 15 && fumaca.length < 34) {
-        // a maior parte sobe para o tubo; um pouco escapa pela porta e se espalha por cima da máquina
-        const foge = Math.random() < 0.35;
-        fumaca.push({ x: xm + (foge ? 0.5 * M : (Math.random() - 0.5) * 0.3 * M), y: wT + 0.15 * M, r: (foge ? 0.09 : 0.06) * M, v: foge ? 1.25 : 1, foge, giro: Math.random() * 6.28 });
+      // fumaça da solda: a maior parte sobe para a boca de exaustão; o resto escapa dos lados e se espalha no galpão
+      if (!parado && ciclo && fase > F.garra && fase < F.rebarba + 1.2 && fumaca.length < 24 && Math.random() < dt * (forcaCentelha > 0.05 ? 13 : 4)) {
+        const foge = Math.random() < 0.58, lado = Math.random() < 0.5 ? -1 : 1, vida = foge ? 3.4 + Math.random() * 1.8 : 1.7;
+        fumaca.push({ x: foge ? xm + lado * (1.5 + Math.random() * 0.4) * M : mL + (0.45 + Math.random() * 0.5) * M, y: foge ? topo - Math.random() * 0.3 * M : mT - 0.05 * M, vx: foge ? lado * (0.25 + Math.random() * 0.4) * M : 0, r: (0.19 + Math.random() * 0.12) * M, v: vida, vida, foge, giro: Math.random() * 6.28, tipo: (Math.random() * 3) | 0 });
       }
       for (const f of fumaca) {
-        const alvoX = mL + 0.55 * M;
-        if (f.foge) f.x += (0.1 + 0.16 * Math.sin(t * 1.6 + f.giro)) * M * dt;
-        else f.x += (alvoX - f.x) * dt * 0.8;
-        f.y -= dt * (f.foge ? 0.5 : 0.35) * M;
-        f.r += dt * (f.foge ? 0.3 : 0.18) * M;
-        f.v -= dt * 0.35;
+        const k = 1 - f.v / f.vida, exaustao = mL + 0.55 * M;
+        if (f.foge) { f.vx *= 1 - dt * 0.7; f.x += (f.vx + 0.12 * M * Math.sin(t * 1.3 + f.giro)) * dt; f.y -= dt * (0.95 - 0.55 * k) * M; f.r += dt * 0.27 * M; }
+        else { f.x += (exaustao - f.x) * dt * 2.2; f.y -= dt * 0.5 * M; f.r += dt * 0.04 * M; }
+        f.v -= dt;
       }
-      for (let i = fumaca.length - 1; i >= 0; i--) if (fumaca[i].v <= 0 || fumaca[i].y < mT - (fumaca[i].foge ? 1.8 : 0.6) * M) fumaca.splice(i, 1);
-      for (const f of fumaca) {
-        const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
-        g.addColorStop(0, `rgba(186,184,178,${Math.min(0.26, 0.24 * f.v)})`); g.addColorStop(1, 'rgba(170,170,165,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
-      }
+      for (let i = fumaca.length - 1; i >= 0; i--) if (fumaca[i].v <= 0) fumaca.splice(i, 1);
+      desenharFumo(ctx, fumaca, forcaCentelha, xm, topo, M);
 
       // ---------- o soldador: painel, portinhola, espátula ----------
       const Hs = 1.75 * M;
