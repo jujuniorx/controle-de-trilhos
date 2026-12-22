@@ -26,7 +26,14 @@ export interface MetasAno {
   };
   geracao: { /** Metros por mês (jan a dez). */ meses: number[] };
   serra: { /** Meta de recolhimento do ano, em metros. */ metaAnoM: number };
-  estaleiro: { /** 0 = sem meta. */ soldasDia: number; desafioDia: number };
+  estaleiro: {
+    /** 0 = sem meta. */
+    soldasDia: number;
+    desafioDia: number;
+    /** Meta e desafio de soldas de cada mês (jan a dez); 0 = sem meta. O relatório reparte pelos dias de escala. */
+    meses: number[];
+    desafioMeses: number[];
+  };
 }
 
 export interface Parametros {
@@ -111,7 +118,12 @@ export function metasPadrao(ano: number): MetasAno {
     },
     geracao: { meses: Array(12).fill(3500) },
     serra: { metaAnoM: 47625 },
-    estaleiro: { soldasDia: 0, desafioDia: 0 },
+    estaleiro: {
+      soldasDia: 0,
+      desafioDia: 0,
+      meses: ano === 2026 ? [500, 400, 600, 600, 600, 512, 500, 500, 500, 500, 500, 500] : Array(12).fill(0),
+      desafioMeses: ano === 2026 ? [600, 500, 710, 700, 700, 617, 610, 605, 605, 605, 595, 610] : Array(12).fill(0),
+    },
   };
 }
 
@@ -147,7 +159,12 @@ export function lerMetas(ano: number, bruto: unknown): MetasAno {
     caminhao: { meses: meses(cw.meses, p.caminhao.meses), contam, foraDaMeta: fora },
     geracao: { meses: meses(obj(b.geracao).meses, p.geracao.meses) },
     serra: { metaAnoM: numero(obj(b.serra).metaAnoM, p.serra.metaAnoM) },
-    estaleiro: { soldasDia: numero(est.soldasDia, 0), desafioDia: numero(est.desafioDia, 0) },
+    estaleiro: {
+      soldasDia: numero(est.soldasDia, 0),
+      desafioDia: numero(est.desafioDia, 0),
+      meses: meses(est.meses, p.estaleiro.meses),
+      desafioMeses: meses(est.desafioMeses, p.estaleiro.desafioMeses),
+    },
   };
 }
 

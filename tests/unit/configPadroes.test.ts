@@ -22,7 +22,10 @@ describe('configurações', () => {
     expect(m.caminhao.contam).toEqual(['CW01']);
     expect(m.caminhao.foraDaMeta).toEqual([]);
     expect(m.serra.metaAnoM).toBe(50000);
-    expect(lerMetas(2026, null).estaleiro).toEqual({ soldasDia: 0, desafioDia: 0 });
+    const est = lerMetas(2026, null).estaleiro;
+    expect(est).toMatchObject({ soldasDia: 0, desafioDia: 0 });
+    expect([est.meses, est.desafioMeses].map((v) => v.reduce((a, b) => a + b, 0))).toEqual([6212, 7457]);
+    expect(lerMetas(2027, null).estaleiro.meses).toEqual(Array(12).fill(0));
   });
 
   it('meta acumulada: meses fechados + fração do mês corrente', () => {

@@ -6,6 +6,8 @@ import { CARGAS_GIRO, TRILHEIROS_GIRO, salvarCargaGiro, type TrilheiroGiroCod } 
 
 import { revalidatePath } from 'next/cache';
 import { parametros } from '@/lib/services/configuracao';
+import { salvarCausaEstaleiro } from '@/lib/services/relatorioEstaleiro';
+import { ehCausaEstaleiro } from '@/lib/domain/estaleiroCausas';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
 import { ajustarCiclo, acumularDescargas } from '@/lib/domain/cicloTrilheiro';
@@ -481,7 +483,7 @@ export async function salvarSerraDoDiaAction(_: ResultadoUsina | undefined, form
 
 /** Estaleiro de solda no dia: soldas, cortes e a observação do setor. */
 export async function salvarEstaleiroDoDiaAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
-  await requireAdmin();
+  const { nome } = await requireAdmin();
   const data = dataDoForm(formData.get('data'));
   if (!data) return { ok: false, erro: 'Data inválida.' };
   const soldas = inteiro(formData.get('soldas'));
@@ -489,6 +491,9 @@ export async function salvarEstaleiroDoDiaAction(_: ResultadoUsina | undefined, 
   if (soldas === 'invalido' || cortes === 'invalido') return { ok: false, erro: 'Use só números inteiros em soldas e cortes.' };
   await salvarEstaleiroDia(data, soldas, cortes);
   await salvarObservacaoSetor(data, 'estaleiro', texto(formData.get('obs'), 500));
+  // Só grava quando a causa foi trocada à mão; senão ela continua sendo lida da observação e das paradas.
+  const motivo = String(formData.get('motivo') ?? '');
+  if (motivo !== String(formData.get('motivoAntes') ?? '') && (motivo === '' || ehCausaEstaleiro(motivo))) await salvarCausaEstaleiro(data, motivo === '' ? null : motivo, nome);
   atualizar();
   return { ok: true };
 }

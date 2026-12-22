@@ -14,10 +14,13 @@ import { RelatorioTrilheirosSvg } from '@/components/relatorios/RelatorioTrilhei
 import { montarRelatorioTrilheiros } from '@/lib/domain/relatorioTrilheiros';
 import { girosDoRelatorio } from '@/lib/services/relatorioTrilheiros';
 import { justificativasDoPeriodo } from '@/lib/services/motivosTrilheiro';
+import { estaleiroDoPeriodo } from '@/lib/services/relatorioEstaleiro';
+import { RelatorioEstaleiroSvg } from '@/components/relatorios/RelatorioEstaleiro';
 import { BaixarImagemSerra } from '@/components/relatorios/BaixarImagemSerra';
 import { alertasDoSetor } from '@/lib/services/alertasSetor';
 import { buscarObservacaoRelatorio } from '@/lib/services/observacaoRelatorio';
 import { ObservacaoRelatorioPainel } from './ObservacaoRelatorioPainel';
+import { CausasEstaleiroPainel } from './CausasEstaleiroPainel';
 import { FiltroPeriodoRelatorio } from './FiltroPeriodoRelatorio';
 
 export const dynamic = 'force-dynamic';
@@ -42,6 +45,8 @@ export default async function RelatorioSetorPage({
   // Trilheiros têm visual próprio (linha do tempo dos giros); os outros setores usam o modelo compartilhado.
   const trilheiros = setor === 'trilheiros' ? montarRelatorioTrilheiros(await girosDoRelatorio(periodo), periodo) : null;
   const justificativas = setor === 'trilheiros' ? await justificativasDoPeriodo(periodo.inicio, periodo.fim) : null;
+  // Estaleiro: relatório gerencial com as causas lidas dos lançamentos (sem meta no ano, vale o modelo simples).
+  const estaleiro = setor === 'estaleiro' ? await estaleiroDoPeriodo(periodo, hoje) : null;
   // Só a imagem dos caminhões de solda tem a faixa de observação.
   const temObservacao = setor === 'caminhoes';
   const observacao = temObservacao ? await buscarObservacaoRelatorio(setor, periodo.ano) : null;
@@ -100,12 +105,20 @@ export default async function RelatorioSetorPage({
         </section>
       )}
 
+      {estaleiro && (
+        <CausasEstaleiroPainel
+          dias={estaleiro.causas.map(({ data, soldas, meta, lancado, observacao, motivo, origem }) => ({ data, soldas, meta, lancado, observacao, motivo, origem }))}
+        />
+      )}
+
       {r.linhas.length === 0 ? (
         <div className="card">Período ainda não começou.</div>
       ) : (
         <div className="card overflow-x-auto p-0" style={{ background: '#ffffff' }}>
           <div style={{ minWidth: 720 }}>
-            {trilheiros ? (
+            {estaleiro ? (
+              <RelatorioEstaleiroSvg r={estaleiro.relatorio} id="grafico-setor" geradoEm={`${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}`} />
+            ) : trilheiros ? (
               <RelatorioTrilheirosSvg m={trilheiros} justificativas={justificativas} id="grafico-setor" geradoEm={`${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}`} />
             ) : (
               <GraficoSetor r={r} id="grafico-setor" observacao={observacao} />

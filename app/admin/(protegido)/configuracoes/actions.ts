@@ -44,6 +44,9 @@ function resumoMetas(antes: MetasAno, depois: MetasAno, parte: string): string {
   if (parte === 'estaleiro') {
     if (antes.estaleiro.soldasDia !== depois.estaleiro.soldasDia) itens.push(`estaleiro ${fmt(depois.estaleiro.soldasDia)} soldas/dia`);
     if (antes.estaleiro.desafioDia !== depois.estaleiro.desafioDia) itens.push(`desafio ${fmt(depois.estaleiro.desafioDia)}/dia`);
+    const total = (v: number[]) => v.reduce((t, x) => t + x, 0);
+    if (antes.estaleiro.meses.join() !== depois.estaleiro.meses.join()) itens.push(`estaleiro ${fmt(total(depois.estaleiro.meses))} soldas no ano`);
+    if (antes.estaleiro.desafioMeses.join() !== depois.estaleiro.desafioMeses.join()) itens.push(`desafio ${fmt(total(depois.estaleiro.desafioMeses))} soldas no ano`);
   }
   return itens.join('; ') || 'salvo sem mudanças';
 }
@@ -76,6 +79,12 @@ export async function salvarMetasAction(_prev: ResultadoConfig | null, formData:
     const meses = (bruto as { meses?: unknown[] }).meses;
     if (!Array.isArray(meses) || meses.length !== 12 || meses.some((m) => !Number.isFinite(Number(m)) || Number(m) < 0)) {
       return { ok: false, mensagem: 'Preencha os metros dos 12 meses com números a partir de 0.' };
+    }
+  }
+  if (parte === 'estaleiro') {
+    const e = bruto as { meses?: unknown[]; desafioMeses?: unknown[] };
+    if ([e.meses, e.desafioMeses].some((v) => !Array.isArray(v) || v.length !== 12 || v.some((m) => m === null || !Number.isFinite(Number(m)) || Number(m) < 0))) {
+      return { ok: false, mensagem: 'Preencha a meta e o desafio dos 12 meses com números a partir de 0.' };
     }
   }
   if (parte === 'serra' && !(Number((bruto as { metaAnoM?: unknown }).metaAnoM) > 0)) return { ok: false, mensagem: 'Informe a meta da serra em metros, com valor maior que zero.' };

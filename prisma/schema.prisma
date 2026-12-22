@@ -493,6 +493,16 @@ model EstaleiroDia {
 
 // Estaleiro de solda: dia da manutenção de cada semana (padrão sexta, mas pode trocar).
 // A chave é a segunda-feira da semana.
+/// Causa principal do dia do estaleiro escolhida ou conferida por alguém. Sem linha aqui, a causa é lida da observação e das paradas.
+model EstaleiroMotivoDia {
+  data          DateTime @id @db.Date
+  motivo        String?
+  manutencao    String?
+  fonte         String   @default("ESCOLHA")
+  atualizadoPor String?
+  atualizadoEm  DateTime @default(now()) @updatedAt
+}
+
 model ManutencaoSemana {
   id              String   @id @default(cuid())
   semanaInicio    DateTime @unique @db.Date

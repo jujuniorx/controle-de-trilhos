@@ -37,6 +37,7 @@ import { FarolAmostras } from '@/components/producao/FarolAmostras';
 import { AmostrasLaboratorio } from '@/components/usina/AmostrasLaboratorio';
 import { PainelTrilheiros } from '@/components/usina/PainelTrilheiros';
 import { CartaoLancamento } from '@/components/usina/CartaoLancamento';
+import { causaDoDia } from '@/lib/services/relatorioEstaleiro';
 import { lancamentoDoDia } from '@/lib/services/lancamentoDia';
 import { cadastros } from '@/lib/services/configuracao';
 import { CampoEstacao } from '@/components/ui/CampoEstacao';
@@ -155,7 +156,11 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
     observacoesDoPeriodo(est.semana, somarDiasPagina(est.semana, 6)),
     setor === 'trilheiros' ? painelTrilheiros(data) : Promise.resolve([]),
   ]);
-  const doDia = await lancamentoDoDia(data);
+  // A causa é um complemento: se ela falhar, o lançamento do dia continua funcionando.
+  const [doDia, causaEstaleiro] = await Promise.all([
+    lancamentoDoDia(data),
+    setor === 'estaleiro' ? causaDoDia(data).catch((e) => { console.error('Causa do estaleiro indisponível:', e); return undefined; }) : undefined,
+  ]);
   // Situação de cada dia da semana no setor da aba: tudo lançado, parte ou nada.
   const situacao = (feitos: number, total: number): StatusDia => (feitos === 0 ? '' : feitos >= total ? 'feito' : 'parcial');
   const temValor = (o: Record<string, unknown>) => Object.values(o).some((v) => v !== null && v !== '' && !(Array.isArray(v) && v.length === 0));
@@ -251,6 +256,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
             observacao={{ setor: 'estaleiro', valor: doDia.estaleiro.hoje.observacao, ontem: doDia.estaleiro.ontem.observacao }}
             situacoes={[{ rotulo: 'Produção normal', observacao: 'Produção normal' }, { rotulo: 'Folga', observacao: 'Folga', semProducao: true }, { rotulo: 'Manutenção', observacao: 'Parada para manutenção programada', semProducao: true }]}
             totais={[{ rotulo: 'Soldas no mês', valor: String(doDia.estaleiro.mes.soldas) }, { rotulo: 'Cortes no mês', valor: String(doDia.estaleiro.mes.cortes) }]}
+            causa={causaEstaleiro}
             lancado={doDia.estaleiro.lancado}
             acao={salvarEstaleiroDoDiaAction}
           />

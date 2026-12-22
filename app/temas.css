@@ -1106,6 +1106,15 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .trp-motivo-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .78rem; color: var(--ink-muted); }
 .trp-motivo-origem { font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--ink-muted); }
 .trp-motivo-origem.auto { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+/* Causas do estaleiro (relatório): dia, observação e escolha */
+.cau-lista { list-style: none; margin: 0; padding: 0; }
+.cau-linha { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.cau-dia { display: flex; flex-direction: column; font-size: .8rem; color: var(--ink-muted); }
+.cau-dia b { font-size: .95rem; color: var(--ink); }
+.cau-obs { margin: 0; font-size: .85rem; color: var(--ink-muted); overflow-wrap: anywhere; }
+.cau-escolha { display: flex; flex-direction: column; gap: 4px; font-size: .75rem; color: var(--ink-muted); }
+.cau-mais { cursor: pointer; font-weight: 600; padding: 10px 0; }
+@media (min-width: 900px) { .cau-linha { grid-template-columns: 150px minmax(0, 1fr) 300px; align-items: center; gap: 16px; } }
 .trp-fatores { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .trp-fatores-tit { font-size: .75rem; color: var(--ink-muted); }
 .trp-fator { min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); font-size: .78rem; font-weight: 600; color: var(--ink); cursor: pointer; }

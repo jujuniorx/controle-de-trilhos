@@ -111,7 +111,7 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
               <Secao cor={COR.serra} titulo="Recolhimento da serra" ondeAparece="informativo do trilho, relatório da serra e resumo da serra">
                 <MetaSerra key={`serra-${ano}`} ano={ano} inicial={metas.serra.metaAnoM} />
               </Secao>
-              <Secao cor={COR.estaleiro} titulo="Estaleiro de solda" ondeAparece="relatório do estaleiro, no destaque de soldas">
+              <Secao cor={COR.estaleiro} titulo="Estaleiro de solda" ondeAparece="relatório do estaleiro e causa do dia no lançamento">
                 <MetaEstaleiro key={`est-${ano}`} ano={ano} inicial={metas.estaleiro} />
               </Secao>
             </>

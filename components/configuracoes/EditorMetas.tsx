@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { CampoNumero, Chave, FormConfig } from '@/components/configuracoes/FormConfig';
 import { IconeLixeira, IconeMais } from '@/components/icones/Icones';
 import { distribuir, NOMES_MESES, type CaminhaoCadastro, type MetasAno, type PeriodoFora } from '@/lib/config/padroes';
@@ -195,26 +195,44 @@ export function MetaSerra({ ano, inicial }: { ano: number; inicial: number }) {
 }
 
 export function MetaEstaleiro({ ano, inicial }: { ano: number; inicial: MetasAno['estaleiro'] }) {
-  const [soldasDia, setSoldas] = useState(inicial.soldasDia);
-  const [desafioDia, setDesafio] = useState(inicial.desafioDia);
-  const aviso = useMemo(() => (desafioDia > 0 && soldasDia > 0 && desafioDia < soldasDia ? 'O desafio costuma ser maior que a meta.' : null), [soldasDia, desafioDia]);
+  const [meses, setMeses] = useState(inicial.meses);
+  const [desafioMeses, setDesafio] = useState(inicial.desafioMeses);
+  const menor = meses.findIndex((m, i) => m > 0 && desafioMeses[i] > 0 && desafioMeses[i] < m);
+  const trocar = (v: number[], i: number, n: number) => v.map((x, j) => (j === i ? n : x));
   return (
     <FormConfig
       acao={salvarMetasAction}
-      payload={{ soldasDia, desafioDia }}
+      payload={{ ...inicial, meses, desafioMeses }}
       extras={{ ano: String(ano), parte: 'estaleiro' }}
       aoDesfazer={() => {
-        setSoldas(inicial.soldasDia);
-        setDesafio(inicial.desafioDia);
+        setMeses(inicial.meses);
+        setDesafio(inicial.desafioMeses);
       }}
       rotuloSalvar="Salvar meta do estaleiro"
     >
-      <div className="cfg-linha cfg-linha--dupla">
-        <CampoNumero id={`est-${ano}`} rotulo="Meta por dia" valor={soldasDia} aoMudar={setSoldas} unidade="soldas" />
-        <CampoNumero id={`est-des-${ano}`} rotulo="Desafio por dia" valor={desafioDia} aoMudar={setDesafio} unidade="soldas" />
+      <div className="cfg-destaque">
+        <div>
+          <p className="cfg-destaque-rotulo">Meta do ano</p>
+          <p className="cfg-destaque-valor">
+            {fmt(soma(meses))} <span>soldas</span>
+          </p>
+          <p className="cfg-destaque-apoio">desafio de {fmt(soma(desafioMeses))} soldas</p>
+        </div>
       </div>
-      <p className="cfg-ajuda">Deixe 0 para não mostrar meta. No relatório do mês, a média dos dias trabalhados fica verde quando bate a meta.</p>
-      {aviso && <p className="cfg-aviso">{aviso}</p>}
+      <h4 className="cfg-subtitulo">Meta de cada mês</h4>
+      <div className="cfg-meses">
+        {meses.map((m, i) => (
+          <CampoNumero key={i} id={`est-${ano}-${i}`} rotulo={NOMES_MESES[i]} valor={m} aoMudar={(n) => setMeses((v) => trocar(v, i, n))} />
+        ))}
+      </div>
+      <h4 className="cfg-subtitulo">Desafio de cada mês</h4>
+      <div className="cfg-meses">
+        {desafioMeses.map((m, i) => (
+          <CampoNumero key={i} id={`est-des-${ano}-${i}`} rotulo={NOMES_MESES[i]} valor={m} aoMudar={(n) => setDesafio((v) => trocar(v, i, n))} />
+        ))}
+      </div>
+      <p className="cfg-ajuda">A meta do dia é a do mês dividida pelos dias de escala. Deixe 0 nos meses sem meta.</p>
+      {menor >= 0 && <p className="cfg-aviso">Em {NOMES_MESES[menor]}, o desafio está menor que a meta.</p>}
     </FormConfig>
   );
 }

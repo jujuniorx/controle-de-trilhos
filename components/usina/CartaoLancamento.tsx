@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from 'react';
 import { IconeCheck } from '@/components/icones/Icones';
 import { SeletorObservacao } from '@/components/usina/CampoObservacaoPadrao';
+import { CausaDoDia, type DadosCausa } from '@/components/usina/CausaEstaleiro';
 import type { SetorObservacao } from '@/lib/domain/observacoesPadrao';
 
 type Resultado = { ok: boolean; erro?: string };
@@ -42,6 +43,7 @@ export function CartaoLancamento({
   totais = [],
   lancado,
   acao,
+  causa,
 }: {
   titulo: string;
   detalhe?: string;
@@ -52,9 +54,12 @@ export function CartaoLancamento({
   totais?: { rotulo: string; valor: string }[];
   lancado: boolean;
   acao: (e: Resultado | undefined, f: FormData) => Promise<Resultado>;
+  /** Só no estaleiro: causa do dia abaixo da meta. */
+  causa?: DadosCausa;
 }) {
   const [valores, setValores] = useState<Record<string, string>>(() => Object.fromEntries(campos.map((c) => [c.nome, c.valor ?? ''])));
   const [obs, setObs] = useState(observacao.valor ?? '');
+  const [motivo, setMotivo] = useState<string>(causa?.gravado ?? '');
   // Trocar a observação por fora (situação rápida, repetir ontem) remonta o seletor com o texto novo.
   const [versaoObs, setVersaoObs] = useState(0);
   const [sujo, setSujo] = useState(false);
@@ -150,6 +155,8 @@ export function CartaoLancamento({
         <span>Observação</span>
         <SeletorObservacao key={versaoObs} setor={observacao.setor} valor={obs} aoMudar={(t) => { setObs(t); setSujo(true); }} rotulo={`Observação ${titulo}`} largura="w-full" />
       </div>
+
+      {causa && <CausaDoDia dados={causa} soldas={valores.soldas ?? ''} observacao={obs} valor={motivo} aoMudar={(v) => { setMotivo(v); setSujo(true); }} />}
 
       {totais.length > 0 && (
         <p className="lan-totais">
