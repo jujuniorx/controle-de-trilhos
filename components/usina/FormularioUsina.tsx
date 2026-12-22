@@ -25,7 +25,7 @@ export function FormularioUsina({
     } catch {
       return {
         ok: false,
-        erro: 'Não foi salvo: esta tela está desatualizada. Recarregue a página (F5) e lance de novo.',
+        erro: 'Não foi salvo: esta tela está desatualizada. Recarregue a página e lance de novo.',
       };
     }
   };

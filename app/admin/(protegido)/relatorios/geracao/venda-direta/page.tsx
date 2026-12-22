@@ -21,7 +21,7 @@ export default async function VendaDiretaPage() {
     <main className="pagina">
       <p><Link href="/admin/usina?setor=geracao">Usina</Link> → Geração → Venda direta</p>
       <h1>Venda direta de trilho da geração</h1>
-      <p>Medições que não passam pelo pátio (ex.: ficou no trecho). Entram no real da equipe no dia lançado.</p>
+      <p>Medições que não passam pelo pátio, como o trilho que ficou no trecho. Entram no real da equipe no dia lançado.</p>
       <FormularioVendaDireta turmas={TURMAS_GERACAO_LANCAMENTO} hoje={hoje} />
       <h2>Lançamentos do mês</h2>
       {lancamentos.length === 0 ? (

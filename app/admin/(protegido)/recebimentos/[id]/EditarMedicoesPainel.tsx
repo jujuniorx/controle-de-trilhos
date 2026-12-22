@@ -116,7 +116,7 @@ export function EditarMedicoesPainel({ grupos, movimentacaoId, statusRecebimento
 
       {/* Comprimento */}
       <div>
-        <label className="block text-sm font-medium text-ink-muted mb-1">Comprimento (m)</label>
+        <label className="block text-sm font-medium text-ink-muted mb-1">Comprimento em metros</label>
         <input
           type="text"
           value={comprimento}

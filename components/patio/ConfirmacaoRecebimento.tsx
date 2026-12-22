@@ -125,7 +125,7 @@ export function ConfirmacaoRecebimento({ clientId }: { clientId: string }) {
                 Grupo {i + 1}: {g.perfil} — {g.tipoMaterial}
               </span>
               <p className="text-ink-muted">
-                {g.medicoes.length} medição(ões) — {metros(metrosDoGrupo(g.medicoes))} —{' '}
+                {g.medicoes.length} {g.medicoes.length === 1 ? 'medição' : 'medições'} — {metros(metrosDoGrupo(g.medicoes))} —{' '}
                 {g.tipoMaterial === 'SUCATA' ? (
                   <span className="font-medium text-warn">peso pendente</span>
                 ) : (

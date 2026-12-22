@@ -13,7 +13,7 @@ export default async function LancarRemetidoVagaoPage() {
         <div className="page-header mt-1 !mb-0">
           <h1 className="page-title">Lançar remetido de vagão</h1>
         </div>
-        <p className="text-sm text-ink-muted">Copie os dados do B.O. do trilheiro. Metros e toneladas são calculados pelo número de TLS (312 m cada).</p>
+        <p className="text-sm text-ink-muted">Copie os dados do B.O. do trilheiro. Metros e toneladas são calculados pelo número de TLS, com 312 m cada.</p>
       </div>
       <FormRemetidoVagao />
     </main>

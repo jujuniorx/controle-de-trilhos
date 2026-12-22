@@ -66,13 +66,13 @@ const relatoSchema = z
     trilheiro: z.enum(TRILHEIROS_MANUT, 'Escolha o trilheiro.'),
     parte: z.enum(PARTES_TRILHEIRO.map((p) => p.id) as [string, ...string[]], 'Escolha onde está o problema.'),
     item: z.union([z.literal(''), z.enum(ITENS_LOBSTER.map((i) => i.id) as [string, ...string[]])]),
-    gravidade: z.enum(['PAROU', 'RESTRICAO', 'AVISO'], 'Diga como está o trilheiro.'),
+    gravidade: z.enum(['PAROU', 'RESTRICAO', 'AVISO'], 'Informe como está o trilheiro.'),
     descricao: z.string().trim().max(1000, 'Texto muito longo.'),
     foto: z.union([z.literal(''), fotoSchema]),
     audio: z.union([z.literal(''), audioSchema]),
     segundos: z.number().int().min(0).max(120),
   })
-  .refine((d) => d.parte !== 'LOBSTER' || !!d.item, { message: 'Escolha o que deu na Lobster.' })
+  .refine((d) => d.parte !== 'LOBSTER' || !!d.item, { message: 'Escolha o problema da Lobster.' })
   .refine((d) => d.descricao.length >= 3 || !!d.audio, { message: 'Escreva o que aconteceu ou grave um áudio.' });
 
 export type DadosRelato = z.input<typeof relatoSchema>;
@@ -89,7 +89,7 @@ export async function enviarRelatoAction(dados: DadosRelato): Promise<ResultadoR
   if (typeof dados?.audio === 'string' && dados.audio && !audioSchema.safeParse(dados.audio).success) {
     console.warn('[manutencao] áudio do relato recusado', { tamanho: dados.audio.length, inicio: dados.audio.slice(0, 40) });
     if (String(dados.descricao ?? '').trim().length >= 3) {
-      avisoAudio = ' (o áudio gravado não pôde ser enviado)';
+      avisoAudio = ' Obs.: o áudio gravado não pôde ser enviado.';
       dados = { ...dados, audio: '', segundos: 0 };
     }
   }
@@ -128,11 +128,11 @@ export async function assumirDefeitoAction(formData: FormData): Promise<void> {
   if (!id.success) return;
   const r = await assumirDefeito(id.data, ator);
   atualizar();
-  // Da fila, "Vou arrumar" já abre o defeito para quem pegou.
+  // Da fila, "Assumir serviço" já abre o defeito para quem pegou.
   if (r.ok && formData.get('abrir') === '1') redirect(`/manutencao/defeito/${id.data}`);
 }
 
-/** "Peguei sem querer": devolve o defeito para a fila e volta para o trabalho. */
+/** "Devolver para a fila": devolve o defeito para a fila e volta para o trabalho. */
 export async function devolverDefeitoAction(formData: FormData): Promise<void> {
   const ator = await requireManutencao();
   if (!podeAtender(ator.role)) return;
@@ -148,11 +148,11 @@ const pecaSchema = z.object({
   nome: z.string().trim().min(2, 'Escreva o nome da peça.').max(80, 'Nome de peça muito longo.'),
   quantidade: z.coerce.number('Quantidade inválida.').positive('A quantidade precisa ser maior que zero.').max(10000, 'Quantidade alta demais.'),
   unidade: z.enum(UNIDADES, 'Unidade inválida.'),
-  origem: z.enum(ORIGENS_PECA.map((o) => o.id) as [string, ...string[]], 'Diga de onde veio a peça.'),
+  origem: z.enum(ORIGENS_PECA.map((o) => o.id) as [string, ...string[]], 'Informe a origem da peça.'),
 });
 const servicoSchema = z.object({
   id: idSchema,
-  resultado: z.enum(RESULTADOS.map((r) => r.id) as [string, ...string[]], 'Diga como ficou.'),
+  resultado: z.enum(RESULTADOS.map((r) => r.id) as [string, ...string[]], 'Informe a situação.'),
   servico: z.string().trim().max(1000, 'Texto muito longo.'),
   audio: z.union([z.literal(''), audioSchema]),
   segundos: z.coerce.number().int().min(0).max(600),
@@ -160,7 +160,7 @@ const servicoSchema = z.object({
   tempo: z.string().trim().max(20),
   inicio: hora,
   fim: hora,
-  pessoas: z.array(z.string().trim().min(2).max(60)).min(1, 'Diga quem fez o serviço.').max(12, 'Pessoas demais.'),
+  pessoas: z.array(z.string().trim().min(2).max(60)).min(1, 'Informe quem fez o serviço.').max(12, 'Limite de pessoas atingido.'),
   pecas: z.array(pecaSchema).max(30, 'No máximo 30 peças por registro.'),
   foto: z.union([z.literal(''), fotoSchema]),
   prev: z.enum(['', '1']),
@@ -199,14 +199,14 @@ export async function concluirDefeitoAction(_prev: ResultadoManut | null, formDa
   });
   if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o que foi preenchido.' };
   const d = lido.data;
-  if (d.servico.length < 3 && !d.audio) return { ok: false, erro: 'Diga o que foi feito: escreva, escolha uma opção ou grave um áudio.' };
+  if (d.servico.length < 3 && !d.audio) return { ok: false, erro: 'Informe o que foi feito: escreva, escolha uma opção ou grave um áudio.' };
   let minutos = lerMinutos(d.tempo);
   if (minutos !== null && (Number.isNaN(minutos) || minutos > 24 * 60 * 7)) return { ok: false, erro: 'Tempo inválido. Escreva como 2h30, 45 ou 1h.' };
   if (minutos === null) minutos = minutosEntre(d.inicio, d.fim);
   let preventiva: { nome: string; intervaloDias: number } | null = null;
   if (d.prev === '1') {
     const dias = Number(d.prevDias);
-    if (d.prevNome.length < 3) return { ok: false, erro: 'Diga o nome da preventiva.' };
+    if (d.prevNome.length < 3) return { ok: false, erro: 'Informe o nome da preventiva.' };
     if (!Number.isInteger(dias) || dias < 1 || dias > 365) return { ok: false, erro: 'A preventiva precisa de um intervalo de 1 a 365 dias.' };
     preventiva = { nome: d.prevNome, intervaloDias: dias };
   }
@@ -214,7 +214,7 @@ export async function concluirDefeitoAction(_prev: ResultadoManut | null, formDa
     d.id,
     {
       resultado: d.resultado as 'RESOLVIDO' | 'PARCIAL' | 'AGUARDANDO_PECA',
-      servico: d.servico.length >= 3 ? d.servico : 'Contado em áudio.',
+      servico: d.servico.length >= 3 ? d.servico : 'Descrito em áudio.',
       causa: d.causa || null,
       minutos,
       inicio: d.inicio || null,
@@ -231,9 +231,9 @@ export async function concluirDefeitoAction(_prev: ResultadoManut | null, formDa
   atualizar();
   const msg =
     d.resultado === 'RESOLVIDO'
-      ? 'Defeito fechado. A equipe do trilheiro foi avisada.'
+      ? 'Defeito concluído. A equipe do trilheiro foi avisada.'
       : d.resultado === 'AGUARDANDO_PECA'
-        ? 'Salvo. O defeito ficou esperando peça.'
+        ? 'Salvo. O defeito está aguardando peça.'
         : 'Salvo. O defeito continua aberto com o que falta.';
   return { ok: true, mensagem: preventiva ? `${msg} A preventiva foi criada.` : msg, quando: Date.now() };
 }
@@ -260,7 +260,7 @@ export async function apagarDefeitoAction(formData: FormData): Promise<void> {
 
 const planoSchema = z.object({
   trilheiro: z.enum(TRILHEIROS_MANUT, 'Escolha o trilheiro.'),
-  nome: z.string().trim().min(3, 'Diga qual é a preventiva.').max(80, 'Nome muito longo.'),
+  nome: z.string().trim().min(3, 'Informe qual é a preventiva.').max(80, 'Nome muito longo.'),
   modo: z.enum(['DIAS', 'PASSAGEM']),
   dias: z.string().trim().max(4),
 });
@@ -273,7 +273,7 @@ export async function criarPlanoAction(_prev: ResultadoManut | null, formData: F
   let intervaloDias: number | null = null;
   if (lido.data.modo === 'DIAS') {
     intervaloDias = Number(lido.data.dias);
-    if (!Number.isInteger(intervaloDias) || intervaloDias < 1 || intervaloDias > 730) return { ok: false, erro: 'Diga de quantos em quantos dias (1 a 730).' };
+    if (!Number.isInteger(intervaloDias) || intervaloDias < 1 || intervaloDias > 730) return { ok: false, erro: 'Informe o intervalo, de 1 a 730 dias.' };
   }
   await criarPlano({ trilheiro: lido.data.trilheiro, nome: lido.data.nome, intervaloDias }, ator);
   atualizar();
@@ -292,7 +292,7 @@ export async function desativarPlanoAction(formData: FormData): Promise<void> {
 const feitaSchema = z.object({
   planoId: idSchema,
   data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.'),
-  feitoPor: z.string().trim().min(2, 'Diga quem fez.').max(120, 'Texto muito longo.'),
+  feitoPor: z.string().trim().min(2, 'Informe quem fez.').max(120, 'Texto muito longo.'),
   tempo: z.string().trim().max(20),
   observacao: z.string().trim().max(500, 'Texto muito longo.'),
 });
@@ -328,14 +328,14 @@ const numero = (v: FormDataEntryValue | null) => String(v ?? '').trim().replace(
 
 export async function criarReservaAction(_prev: ResultadoManut | null, formData: FormData): Promise<ResultadoManut> {
   const ator = await requireManutencao();
-  if (!podeAtender(ator.role)) return { ok: false, erro: 'Só a manutenção cuida das peças reserva.' };
+  if (!podeAtender(ator.role)) return { ok: false, erro: 'Só a manutenção altera as peças reserva.' };
   const lido = reservaSchema.safeParse({ nome: String(formData.get('nome') ?? ''), unidade: String(formData.get('unidade') ?? ''), minimo: numero(formData.get('minimo')), saldo: numero(formData.get('saldo')) });
   if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o que foi preenchido.' };
   const r = await criarReserva(lido.data, ator);
   if (!r.ok) return { ok: false, erro: r.erro };
   revalidatePath('/manutencao/reservas');
   revalidatePath('/manutencao');
-  return { ok: true, mensagem: `${lido.data.nome} entrou na lista.`, quando: Date.now() };
+  return { ok: true, mensagem: `${lido.data.nome} foi incluída na lista.`, quando: Date.now() };
 }
 
 const mexerSchema = z.discriminatedUnion('tipo', [
@@ -347,7 +347,7 @@ const mexerSchema = z.discriminatedUnion('tipo', [
 
 export async function mexerReservaAction(_prev: ResultadoManut | null, formData: FormData): Promise<ResultadoManut> {
   const ator = await requireManutencao();
-  if (!podeAtender(ator.role)) return { ok: false, erro: 'Só a manutenção cuida das peças reserva.' };
+  if (!podeAtender(ator.role)) return { ok: false, erro: 'Só a manutenção altera as peças reserva.' };
   const lido = mexerSchema.safeParse({ tipo: String(formData.get('tipo') ?? ''), id: String(formData.get('id') ?? ''), valor: numero(formData.get('valor')) });
   if (!lido.success) return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira o número.' };
   const d = lido.data;
@@ -359,7 +359,7 @@ export async function mexerReservaAction(_prev: ResultadoManut | null, formData:
   if (!r.ok) return { ok: false, erro: r.erro };
   revalidatePath('/manutencao/reservas');
   revalidatePath('/manutencao');
-  return { ok: true, mensagem: d.tipo === 'TIRAR' ? 'Peça tirada da lista.' : 'Salvo.', quando: Date.now() };
+  return { ok: true, mensagem: d.tipo === 'TIRAR' ? 'Peça removida da lista.' : 'Salvo.', quando: Date.now() };
 }
 
 // ---------- Checklist da descarga ----------

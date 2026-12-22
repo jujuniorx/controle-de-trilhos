@@ -122,11 +122,11 @@ export default async function InicioManutencao({ searchParams }: { searchParams:
     <main className="mt-corpo mt-corpo--estreito mt-com-menu">
       <AtualizarAuto segundos={20} />
       <div>
-        <h1 className="mt-titulo">Meu trabalho</h1>
+        <h1 className="mt-titulo">Serviços</h1>
         <p className="mt-sub">
           {contagem.FAZER === 0 && meus === 0
-            ? `Olá, ${primeiroNome(sessao.nome)}. Nada esperando por você agora.`
-            : `Olá, ${primeiroNome(sessao.nome)}. ${contagem.FAZER === 0 ? 'Nenhum defeito novo' : `${contagem.FAZER} ${contagem.FAZER === 1 ? 'defeito esperando alguém' : 'defeitos esperando alguém'}`}${meus ? `, ${meus} com você` : ''}.`}
+            ? `Olá, ${primeiroNome(sessao.nome)}. Nenhum serviço pendente.`
+            : `Olá, ${primeiroNome(sessao.nome)}. ${contagem.FAZER === 0 ? 'Nenhum defeito pendente' : `${contagem.FAZER} ${contagem.FAZER === 1 ? 'defeito pendente' : 'defeitos pendentes'}`}${meus ? `, ${meus} com você` : ''}.`}
         </p>
       </div>
 
@@ -154,16 +154,16 @@ export default async function InicioManutencao({ searchParams }: { searchParams:
   );
 }
 
-const ROTULO_GRAVIDADE: Record<string, string> = { PAROU: 'Parou', RESTRICAO: 'Com restrição', AVISO: 'Só aviso' };
+const ROTULO_GRAVIDADE: Record<string, string> = { PAROU: 'Parou', RESTRICAO: 'Com restrição', AVISO: 'Aviso' };
 
 function CartaoTrabalho({ d, eu }: { d: Defeito; eu: string }) {
   const concluido = d.status === 'CONCLUIDO';
   const cor = concluido ? 'CONCLUIDO' : d.gravidade;
   const comigo = d.assumidoPorId === eu;
   const situacao = concluido
-    ? `Arrumado por ${d.feitoPor ?? d.concluidoPorNome ?? '—'} · ${quandoFoi(d.concluidoEm)}`
+    ? `Concluído por ${d.feitoPor ?? d.concluidoPorNome ?? '—'} · ${quandoFoi(d.concluidoEm)}`
     : d.status === 'AGUARDANDO_PECA'
-      ? `Esperando peça · ${comigo ? 'com você' : `com ${d.assumidoPorNome ?? '—'}`}`
+      ? `Aguardando peça · ${comigo ? 'com você' : `com ${d.assumidoPorNome ?? '—'}`}`
       : d.status === 'ASSUMIDO'
         ? `${comigo ? 'Com você' : `Com ${d.assumidoPorNome}`} · desde ${quandoFoi(d.assumidoEm)}`
         : null;
@@ -175,7 +175,7 @@ function CartaoTrabalho({ d, eu }: { d: Defeito; eu: string }) {
           <span className="mt-trab-tags">
             {ehLobster(d) && <span className="mt-pill mt-pill--neutro">Lobster</span>}
             {!concluido && <span className={`mt-pill mt-pill--${d.gravidade}`}>{ROTULO_GRAVIDADE[d.gravidade] ?? d.gravidade}</span>}
-            {concluido && <span className="mt-pill mt-pill--CONCLUIDO">Arrumado</span>}
+            {concluido && <span className="mt-pill mt-pill--CONCLUIDO">Concluído</span>}
           </span>
         </div>
         <b className="mt-trab-parte">{nomeDoDefeito(d.parte, d.item)}</b>
@@ -192,14 +192,14 @@ function CartaoTrabalho({ d, eu }: { d: Defeito; eu: string }) {
           <input type="hidden" name="id" value={d.id} />
           <input type="hidden" name="abrir" value="1" />
           <button type="submit" className="mt-btn mt-btn--cheio">
-            Vou arrumar
+            Assumir serviço
           </button>
         </form>
       ) : d.status === 'AGUARDANDO_PECA' ? (
         <form action={pecaChegouAction}>
           <input type="hidden" name="id" value={d.id} />
           <button type="submit" className="mt-btn mt-btn--cheio">
-            Chegou a peça
+            Peça recebida
           </button>
         </form>
       ) : d.status === 'ASSUMIDO' ? (

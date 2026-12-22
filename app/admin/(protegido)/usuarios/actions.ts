@@ -51,7 +51,7 @@ export async function alterarAtivoAction(userId: string, ativo: boolean): Promis
     const { nome } = await alterarAtivo(userId, ativo, ator.userId);
     await registrarAuditoria(ator, ativo ? 'Conta reativada' : 'Conta desativada', nome);
     revalidatePath('/admin/usuarios');
-    return { sucesso: ativo ? `${nome} reativado(a).` : `${nome} desativado(a).` };
+    return { sucesso: ativo ? `${nome} foi reativado.` : `${nome} foi desativado.` };
   } catch (e) {
     return { erro: mensagem(e) };
   }

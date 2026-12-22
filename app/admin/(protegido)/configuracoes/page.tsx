@@ -108,7 +108,7 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
               <Secao cor={COR.geracao} titulo="Geração de trilho" ondeAparece="Usina > Geração, na barra de meta do mês de cada equipe">
                 <MetaGeracao key={`ger-${ano}`} ano={ano} inicial={metas.geracao.meses} />
               </Secao>
-              <Secao cor={COR.serra} titulo="Serra (recolhimento)" ondeAparece="informativo do trilho, relatório da serra e resumo da serra">
+              <Secao cor={COR.serra} titulo="Recolhimento da serra" ondeAparece="informativo do trilho, relatório da serra e resumo da serra">
                 <MetaSerra key={`serra-${ano}`} ano={ano} inicial={metas.serra.metaAnoM} />
               </Secao>
               <Secao cor={COR.estaleiro} titulo="Estaleiro de solda" ondeAparece="relatório do estaleiro, no destaque de soldas">

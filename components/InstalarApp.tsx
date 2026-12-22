@@ -18,7 +18,7 @@ function dispensadoRecentemente(): boolean {
 function PassoAPassoIos() {
   return (
     <span>
-      No Safari, toque em <b>Compartilhar</b> (quadrado com seta) e depois em <b>Adicionar à Tela de Início</b>.
+      No Safari, toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.
     </span>
   );
 }
@@ -108,7 +108,7 @@ export function BotaoInstalar({ className = '' }: { className?: string }) {
             <PassoAPassoIos />
           ) : (
             <span>
-              No Chrome, abra o menu <b>⋮</b> e toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).
+              No Chrome, abra o menu <b>⋮</b> e toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.
             </span>
           )}
         </p>

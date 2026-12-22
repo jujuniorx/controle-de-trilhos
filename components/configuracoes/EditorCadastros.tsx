@@ -91,7 +91,7 @@ const GRUPOS: Grupo[] = [
   {
     titulo: 'Conversões de trilho',
     itens: [
-      { chave: 'metrosPorBarra', rotulo: 'Metros por barra (W61/W62)', unidade: 'm', casas: 2, ajuda: 'Transforma barras recolhidas em metros no informativo e nos relatórios da serra.' },
+      { chave: 'metrosPorBarra', rotulo: 'Metros por barra de W61 e W62', unidade: 'm', casas: 2, ajuda: 'Transforma barras recolhidas em metros no informativo e nos relatórios da serra.' },
       { chave: 'metrosPorUnidade', rotulo: 'Metros por unidade da serra', unidade: 'm', casas: 2, ajuda: 'Recolhimento lançado em unidades: cada unidade vale isto em metros.' },
       { chave: 'barrasPorTrilheiro', rotulo: 'Barras por trilheiro', unidade: 'barras', casas: 0, ajuda: 'Quanto um trilheiro leva quando o carregado não é informado.' },
     ],

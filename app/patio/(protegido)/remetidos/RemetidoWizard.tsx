@@ -111,7 +111,7 @@ function metrosDoGrupo(g: GrupoLocal): number {
   return g.medicoes.reduce((acc, m) => acc + Math.round(m.quantidade * m.comprimento * 100) / 100, 0);
 }
 
-const MSG_PLACA_INVALIDA = 'Placa inválida. Ex.: ABC1D23 (Mercosul) ou CMG1234 (padrão antigo).';
+const MSG_PLACA_INVALIDA = 'Placa inválida. Ex.: ABC1D23 ou CMG1234.';
 const MSG_PELO_MENOS_UMA_PLACA = 'Informe ao menos uma placa: a do cavalo ou a de uma das carretas.';
 
 function validarDados(d: Dados, exigirPlaca: boolean) {
@@ -399,7 +399,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
       setErroFinal(
         grupos.some((g) => g.tipoMaterial === 'NOVO' && !g.formaNovo)
           ? 'Escolha se é barra lisa ou tala em cada grupo de trilho novo.'
-          : 'Complete todos os grupos (medições e classificação) antes de confirmar.',
+          : 'Complete as medições e a classificação de todos os grupos antes de confirmar.',
       );
       return;
     }
@@ -501,7 +501,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
           )}
           <div className="field">
             <label htmlFor="f-tipo-remetido">
-              Tipo de carga{props.modo === 'novo' ? ' (opcional — o Administrativo pode completar depois)' : ''}
+              Tipo de carga{props.modo === 'novo' ? ' · o Administrativo pode completar depois' : ''}
             </label>
             <select
               id="f-tipo-remetido"
@@ -553,7 +553,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
         {props.modo !== 'confirmar' && (
           <>
           <div className="field">
-            <label htmlFor="f-nf">Nota fiscal {numeroDocumentoPreCadastrado ? '' : '(se já souber)'}</label>
+            <label htmlFor="f-nf">Nota fiscal{numeroDocumentoPreCadastrado ? '' : ', se já souber'}</label>
             <input
               id="f-nf"
               inputMode="numeric"
@@ -587,7 +587,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
 
             {mostrarCarreta2 ? (
               <div className="field mt-2">
-                <label htmlFor="f-carreta2">2ª carreta (opcional)</label>
+                <label htmlFor="f-carreta2">2ª carreta, se houver</label>
                 <input
                   id="f-carreta2"
                   maxLength={7}
@@ -625,13 +625,13 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
           </>
         )}
         <div className="field">
-          <label htmlFor="f-resp">Responsável (Pátio) *</label>
+          <label htmlFor="f-resp">Responsável no Pátio *</label>
           <input id="f-resp" className="h-11" value={dadosBrutos.responsavelPatio} onChange={(e) => setDados({ ...dadosBrutos, responsavelPatio: e.target.value })} />
           {errosDados.responsavelPatio && <p className="erro-campo" role="alert"><IconeAlerta size={18} aria-hidden="true" />{errosDados.responsavelPatio}</p>}
         </div>
         <div className="field">
-          <label htmlFor="f-obs">Observação (opcional)</label>
-          <textarea id="f-obs" rows={3} maxLength={500} className="min-h-[5rem] w-full" placeholder="Algo que o Administrativo precisa saber (avaria, falta de material, aviso...)" value={dadosBrutos.observacao ?? ''} onChange={(e) => setDados({ ...dadosBrutos, observacao: e.target.value })} />
+          <label htmlFor="f-obs">Observação, se houver</label>
+          <textarea id="f-obs" rows={3} maxLength={500} className="min-h-[5rem] w-full" placeholder="Ex.: avaria, falta de material, aviso" value={dadosBrutos.observacao ?? ''} onChange={(e) => setDados({ ...dadosBrutos, observacao: e.target.value })} />
         </div>
       </section>
 
@@ -641,8 +641,8 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
           <div key={g.clientId} className="grupo-card !mb-0 p-3">
             <div className="flex items-center justify-between">
               <span className="grupo-title">
-                {g.perfil === PERFIL_TOCO ? 'DIVERSOS (TOCO) — SUCATA' : `${rotuloPerfil(g.perfil)} — ${g.tipoMaterial}`}
-                {g.tipoMaterial === 'REEMPREGO' && (g.classificacao === 'G1' || g.classificacao === 'G2') ? ' (Tampão)' : ''}
+                {g.perfil === PERFIL_TOCO ? 'DIVERSOS, TOCO — SUCATA' : `${rotuloPerfil(g.perfil)} — ${g.tipoMaterial}`}
+                {g.tipoMaterial === 'REEMPREGO' && (g.classificacao === 'G1' || g.classificacao === 'G2') ? ' · Tampão' : ''}
               </span>
               <button className="text-sm text-bad" onClick={() => removerGrupo(g.clientId)}>
                 Remover
@@ -682,7 +682,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
                   {(
                     [
                       ['LISA', 'Barra lisa'],
-                      ['TALA', 'Tala (com furos)'],
+                      ['TALA', 'Tala com furos'],
                     ] as const
                   ).map(([valor, rotulo]) => (
                     <button
@@ -781,7 +781,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
                     )}
                     <input
                       inputMode="decimal"
-                      placeholder="Comprimento (m), ex.: digite 810 para 8,10"
+                      placeholder="Comprimento em metros. Digite 810 para 8,10"
                       className="h-11 flex-1 min-w-[160px]"
                       value={draftMedicao.comprimento}
                       onChange={(e) => {
@@ -844,7 +844,7 @@ function RemetidoWizardInterno({ props, rascunhoInicial }: { props: Props; rascu
                 {rotuloPerfil(p)}
               </option>
             ))}
-            <option value={PERFIL_TOCO}>Diversos (sem medição — só peso)</option>
+            <option value={PERFIL_TOCO}>Diversos, só por peso</option>
           </select>
           <select
             className="h-11 w-28"

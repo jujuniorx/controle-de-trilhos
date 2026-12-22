@@ -47,7 +47,7 @@ export default async function RemetidosAguardandoPage({
       <h2 className="mt-6 font-condensed font-bold uppercase tracking-wide text-ink">Aguardando chegada</h2>
       {remetidos.length > 0 && (
         <p className="mt-1 text-sm text-ink-muted">
-          Toque numa carga quando o caminhão chegar para confirmar o carregamento. Se ainda não chegou, o escritório avisa aqui quando a nota sair.
+          Toque numa carga quando o caminhão chegar para confirmar o carregamento. Se ainda não chegou, o Administrativo avisa aqui quando a nota sair.
         </p>
       )}
 
@@ -77,7 +77,7 @@ export default async function RemetidosAguardandoPage({
       </div>
       {liberadasComNota.length > 0 && (
         <section className="mt-6 space-y-2" aria-label="Notas fiscais das carretas liberadas">
-          <h2 className="font-condensed font-bold uppercase tracking-wide text-ink">Notas das carretas liberadas (últimos 3 dias)</h2>
+          <h2 className="font-condensed font-bold uppercase tracking-wide text-ink">Notas das carretas liberadas nos últimos 3 dias</h2>
           {liberadasComNota.map((c) => (
             <div key={c.id} className="card space-y-1">
               <p className="font-medium text-ink">{normalizarLocal(c.destino) || 'Carga'}{c.placaCarreta || c.placaCavalo ? ` · ${c.placaCarreta ?? c.placaCavalo}` : ''}</p>
@@ -87,7 +87,7 @@ export default async function RemetidosAguardandoPage({
               ) : c.status === 'CONFERIDO' ? (
                 <span className="badge badge-warn">Nota fiscal pendente</span>
               ) : (
-                <span className="badge badge-muted">Falta o escritório conferir</span>
+                <span className="badge badge-muted">Aguardando conferência</span>
               )}
             </div>
           ))}

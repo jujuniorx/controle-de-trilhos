@@ -18,11 +18,11 @@ interface LinhaPeca {
 let proxima = 1;
 const novaPeca = (): LinhaPeca => ({ chave: proxima++, nome: '', quantidade: '1', unidade: 'un', origem: 'ESTOQUE' });
 
-const ENVIAR: Record<string, string> = { RESOLVIDO: 'Fechar o defeito', PARCIAL: 'Salvar, continua aberto', AGUARDANDO_PECA: 'Salvar, esperando peça' };
+const ENVIAR: Record<string, string> = { RESOLVIDO: 'Concluir defeito', PARCIAL: 'Salvar e manter aberto', AGUARDANDO_PECA: 'Salvar e aguardar peça' };
 const PERGUNTA_FEZ: Record<string, string> = {
-  RESOLVIDO: 'O que você fez?',
-  PARCIAL: 'O que você fez e o que falta?',
-  AGUARDANDO_PECA: 'O que você viu e qual peça falta?',
+  RESOLVIDO: 'O que foi feito?',
+  PARCIAL: 'O que foi feito e o que falta?',
+  AGUARDANDO_PECA: 'O que foi verificado e qual peça falta?',
 };
 
 /**
@@ -99,15 +99,15 @@ export function TerminarServico({
 
   const falta3 =
     usouPeca === null
-      ? 'Diga se usou peça.'
+      ? 'Informe se usou alguma peça.'
       : usouPeca && pecasValidas.length === 0
-        ? 'Escreva o nome da peça, ou marque que não usou.'
+        ? 'Informe o nome da peça ou marque que não usou.'
         : pecaSemQtd
           ? 'Confira a quantidade das peças.'
           : quem.length === 0
             ? 'Marque quem fez o serviço.'
             : prev && (prevNome.trim().length < 3 || !(Number(prevDias) >= 1))
-              ? 'Complete a preventiva: nome e de quantos em quantos dias.'
+              ? 'Complete a preventiva: nome e intervalo em dias.'
               : null;
 
   function usarRapido(t: string) {
@@ -138,7 +138,7 @@ export function TerminarServico({
     try {
       setFoto(await reduzirFoto(f));
     } catch {
-      setErroFoto('Não consegui abrir essa foto. Tente outra.');
+      setErroFoto('Não foi possível abrir a foto. Tente outra.');
     }
   }
 
@@ -151,10 +151,10 @@ export function TerminarServico({
           </p>
         )}
         <button type="button" className="mt-btn mt-btn--cheio" onClick={() => setAberto(true)}>
-          Terminei / registrar o que fiz
+          Registrar serviço
         </button>
         <span className="mt-meta" style={{ textAlign: 'center' }}>
-          Também serve se faltou peça ou se ainda falta terminar.
+          Use também se faltou peça ou se o serviço continua depois.
         </span>
       </div>
     );
@@ -163,7 +163,7 @@ export function TerminarServico({
   return (
     <div ref={topo} className="mt-card mt-form" style={{ scrollMarginTop: 80 }}>
       <div className="mt-passos-topo">
-        <span className="mt-h2">Registrar o serviço</span>
+        <span className="mt-h2">Registrar serviço</span>
         <span className="mt-passos-barra" aria-label={`Passo ${passo} de 3`}>
           {[1, 2, 3].map((n) => (
             <span key={n} data-feito={n <= passo ? '1' : '0'} />
@@ -173,7 +173,7 @@ export function TerminarServico({
 
       {passo === 1 && (
         <>
-          <p className="mt-passo">Como ficou?</p>
+          <p className="mt-passo">Qual é a situação?</p>
           <div className="mt-grande">
             {RESULTADOS.map((r) => (
               <button
@@ -199,7 +199,7 @@ export function TerminarServico({
 
       {passo === 2 && (
         <>
-          <p className="mt-passo">{PERGUNTA_FEZ[resultado] ?? 'O que você fez?'}</p>
+          <p className="mt-passo">{PERGUNTA_FEZ[resultado] ?? 'O que foi feito?'}</p>
           <div className="mt-chips-botoes">
             {rapidos.map((t) => (
               <button key={t} type="button" className="mt-chip-btn" onClick={() => usarRapido(t)}>
@@ -295,7 +295,7 @@ export function TerminarServico({
                       value={p.nome}
                       onChange={(e) => mudarPeca(p.chave, 'nome', e.target.value)}
                     />
-                    <button type="button" className="mt-icone-btn" aria-label={`Tirar a peça ${i + 1}`} onClick={() => setPecas((ps) => ps.filter((x) => x.chave !== p.chave))}>
+                    <button type="button" className="mt-icone-btn" aria-label={`Remover a peça ${i + 1}`} onClick={() => setPecas((ps) => ps.filter((x) => x.chave !== p.chave))}>
                       <IconeFechar size={18} strokeWidth={2.4} />
                     </button>
                   </div>
@@ -307,7 +307,7 @@ export function TerminarServico({
                       </option>
                     ))}
                   </select>
-                  <select className="mt-entrada" aria-label={`De onde veio a peça ${i + 1}`} value={p.origem} onChange={(e) => mudarPeca(p.chave, 'origem', e.target.value)}>
+                  <select className="mt-entrada" aria-label={`Origem da peça ${i + 1}`} value={p.origem} onChange={(e) => mudarPeca(p.chave, 'origem', e.target.value)}>
                     {ORIGENS_PECA.map((o) => (
                       <option key={o.id} value={o.id}>
                         {o.nome}
@@ -353,13 +353,13 @@ export function TerminarServico({
           </div>
 
           <div className="mt-campo">
-            <label htmlFor={`tempo-${id}`}>Tempo do serviço {tempoInicial ? '(contado de quando você pegou)' : ''}</label>
+            <label htmlFor={`tempo-${id}`}>Tempo do serviço {tempoInicial ? '· contado desde que foi assumido' : ''}</label>
             <input id={`tempo-${id}`} name="tempo" maxLength={20} placeholder="Ex.: 2h30 ou 45 min" value={tempo} onChange={(e) => setTempo(e.target.value)} />
           </div>
 
           <details className="mt-abrir">
             <summary>
-              <span className="mt-rotulo">Mais detalhes (opcional): causa, foto, preventiva</span>
+              <span className="mt-rotulo">Mais detalhes: causa, foto e preventiva</span>
             </summary>
             <div className="mt-form" style={{ gap: 14, marginTop: 10 }}>
               <div className="mt-secao-form">
@@ -373,7 +373,7 @@ export function TerminarServico({
                 </div>
               </div>
               <div className="mt-secao-form">
-                <span className="mt-rotulo">Foto do depois</span>
+                <span className="mt-rotulo">Foto do serviço</span>
                 <input ref={arquivo} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void escolherFoto(e)} />
                 {foto ? (
                   <div className="mt-foto-previa">
@@ -393,7 +393,7 @@ export function TerminarServico({
               <div className="mt-secao-form">
                 <label className="mt-marcar">
                   <input type="checkbox" checked={prev} onChange={(e) => setPrev(e.target.checked)} />
-                  Fazer isso de novo de tempos em tempos (vira preventiva deste trilheiro)
+                  Repetir este serviço como preventiva do trilheiro
                 </label>
                 {prev && (
                   <div className="mt-linha-campos">
@@ -402,7 +402,7 @@ export function TerminarServico({
                       <input id={`prevNome-${id}`} maxLength={80} value={prevNome} onChange={(e) => setPrevNome(e.target.value)} placeholder="Ex.: Troca dos filtros" />
                     </div>
                     <div className="mt-campo">
-                      <label htmlFor={`prevDias-${id}`}>A cada quantos dias</label>
+                      <label htmlFor={`prevDias-${id}`}>Intervalo em dias</label>
                       <input id={`prevDias-${id}`} inputMode="numeric" maxLength={3} value={prevDias} onChange={(e) => setPrevDias(e.target.value.replace(/\D/g, ''))} />
                     </div>
                   </div>

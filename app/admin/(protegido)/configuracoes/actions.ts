@@ -65,20 +65,20 @@ export async function salvarMetasAction(_prev: ResultadoConfig | null, formData:
   if (parte === 'caminhao') {
     const meses = (bruto as { meses?: unknown[] }).meses;
     if (!Array.isArray(meses) || meses.length !== 12 || meses.some((m) => !Number.isFinite(Number(m)) || Number(m) < 0)) {
-      return { ok: false, mensagem: 'Preencha a meta dos 12 meses com números (0 ou mais).' };
+      return { ok: false, mensagem: 'Preencha a meta dos 12 meses com números a partir de 0.' };
     }
     const fora = (bruto as { foraDaMeta?: unknown[] }).foraDaMeta ?? [];
     if (Array.isArray(fora) && fora.length !== proposta.caminhao.foraDaMeta.length) {
-      return { ok: false, mensagem: 'Confira os períodos fora da meta: cada um precisa de caminhão, início e fim (o fim depois do início).' };
+      return { ok: false, mensagem: 'Confira os períodos fora da meta: cada um precisa de caminhão, início e fim, com o fim depois do início.' };
     }
   }
   if (parte === 'geracao') {
     const meses = (bruto as { meses?: unknown[] }).meses;
     if (!Array.isArray(meses) || meses.length !== 12 || meses.some((m) => !Number.isFinite(Number(m)) || Number(m) < 0)) {
-      return { ok: false, mensagem: 'Preencha os metros dos 12 meses com números (0 ou mais).' };
+      return { ok: false, mensagem: 'Preencha os metros dos 12 meses com números a partir de 0.' };
     }
   }
-  if (parte === 'serra' && !(Number((bruto as { metaAnoM?: unknown }).metaAnoM) > 0)) return { ok: false, mensagem: 'Informe a meta da serra em metros (maior que zero).' };
+  if (parte === 'serra' && !(Number((bruto as { metaAnoM?: unknown }).metaAnoM) > 0)) return { ok: false, mensagem: 'Informe a meta da serra em metros, com valor maior que zero.' };
 
   await salvarMetas(proposta, ator, resumoMetas(antes, proposta, parte));
   atualizarTudo();
@@ -102,7 +102,7 @@ export async function salvarParametrosAction(_prev: ResultadoConfig | null, form
   const antes = await parametros();
   const pedido = { ...antes, ...Object.fromEntries(Object.entries(bruto).map(([k, v]) => [k, Number(String(v).replace(',', '.'))])) } as Parametros;
   if (pedido.farolAmarelo >= pedido.farolCiclo) return { ok: false, mensagem: 'O aviso amarelo precisa ser menor que o ciclo do farol.' };
-  if (pedido.farolVermelho >= pedido.farolAmarelo) return { ok: false, mensagem: 'O aviso vermelho precisa ser menor que o amarelo (fica mais perto da amostra).' };
+  if (pedido.farolVermelho >= pedido.farolAmarelo) return { ok: false, mensagem: 'O aviso vermelho precisa ser menor que o amarelo, porque fica mais perto da amostra.' };
   const novo = lerParametros(pedido);
   // Valor recusado pela leitura (fora do limite) não passa calado.
   for (const k of Object.keys(PARAMETROS_PADRAO) as (keyof Parametros)[]) {

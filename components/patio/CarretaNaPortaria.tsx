@@ -93,7 +93,7 @@ export function CarretaNaPortaria({ id, ordemDia, placaCarreta, placaCavalo, ori
       <MaisAcoes>
         {faltaConfirmar && (
           <button type="button" className="btn btn-ghost btn-sm" disabled={pendente} onClick={liberar}>
-            {pendente ? 'Liberando...' : 'Liberar sem medir'}
+            {pendente ? 'Liberando...' : 'Liberar sem medição'}
           </button>
         )}
         <ExcluirPatioBotao nome={titulo} oQue="esta carreta" alvoId={id} aoConfirmar={excluirRemetidoPatioAction} />

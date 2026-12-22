@@ -113,7 +113,7 @@ export function LinhaMedicao({ movimentacaoId, medicaoId, numero, quantidade, co
             <input id={`q-${medicaoId}`} inputMode="numeric" value={qtd} onChange={(e) => setQtd(e.target.value)} className="h-11" />
           </div>
           <div className="field">
-            <label htmlFor={`c-${medicaoId}`}>Comprimento (m)</label>
+            <label htmlFor={`c-${medicaoId}`}>Comprimento em metros</label>
             <input id={`c-${medicaoId}`} inputMode="decimal" value={comp} onChange={(e) => setComp(e.target.value)} className="h-11" />
           </div>
           <button type="button" className="btn btn-primary h-11" onClick={salvar} disabled={ocupado}>

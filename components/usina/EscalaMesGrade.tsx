@@ -126,7 +126,7 @@ export function EscalaMesGrade({
     try {
       return await acao(anterior, fd);
     } catch {
-      return { ok: false, erro: 'Não foi salvo: esta tela está desatualizada. Recarregue a página (F5) e marque de novo.' };
+      return { ok: false, erro: 'Não foi salvo: esta tela está desatualizada. Recarregue a página e marque de novo.' };
     }
   };
   const [estado, acaoForm, salvando] = useActionState(acaoSegura, undefined);

@@ -134,11 +134,11 @@ export function ConferenciaPainel({ movimentacaoId, status, temSucata, pesoSucat
             </p>
           )}
           <label className="field-label block" htmlFor="peso-sucata">
-            Peso real da sucata (t) — com base no documento de pesagem
+            Peso real da sucata em toneladas, conforme a pesagem
           </label>
           {pesoSucataReal == null && pesoSucataEstimado > 0 && (
             <p className="mb-1 mt-1 text-xs text-ink-dim">
-              Valor sugerido pelo cálculo automático (metros × fator do perfil). Confirme ou corrija com o peso real da pesagem.
+              Valor sugerido pelo cálculo automático. Confirme ou corrija com o peso real da pesagem.
             </p>
           )}
           <div className="mt-1 flex gap-2">

@@ -96,7 +96,7 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
 
   return (
     <div className="card space-y-3">
-      <p className="font-semibold">Carreta que chegou sem aviso</p>
+      <p className="font-semibold">Carreta sem aviso prévio</p>
       <p className="text-sm text-ink-muted">Destino e uma placa são obrigatórios. O Pátio recebe o aviso na hora.</p>
       <div className="space-y-2 rounded-xl border-2 border-primary/40 bg-primary/5 p-3">
         {campo('motoristaTelefone', 'Comece pelo telefone do motorista', { placeholder: '(00) 00000-0000', maxLength: 16 })}
@@ -104,8 +104,8 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
         <BuscaMotorista telefone={valores.motoristaTelefone} desabilitado={pendente} aoEscolher={(d) => setValores((a) => ({ ...a, ...d }))} />
       </div>
       {/* Cidades do cadastro de locais: sempre o mesmo nome, sem erro de digitação. */}
-      <CampoLocais id="novo-envio-destino" rotulo="Carregar para (destino)" required className="h-11 w-full" locais={origens} value={valores.destino} onChange={(x) => mudar('destino', x)} disabled={pendente} />
-      <CampoLocal id="novo-envio-origem" rotulo="Local (de onde sai)" className="h-11 w-full" locais={origens} value={valores.origem} onChange={(x) => mudar('origem', x)} disabled={pendente} />
+      <CampoLocais id="novo-envio-destino" rotulo="Destino do carregamento" required className="h-11 w-full" locais={origens} value={valores.destino} onChange={(x) => mudar('destino', x)} disabled={pendente} />
+      <CampoLocal id="novo-envio-origem" rotulo="Origem" className="h-11 w-full" locais={origens} value={valores.origem} onChange={(x) => mudar('origem', x)} disabled={pendente} />
       {campo('materialPrevisto', 'Material')}
       {campo('transportadora', 'Empresa')}
       {campo('motoristaNome', 'Motorista')}
@@ -113,10 +113,10 @@ export function NovoEnvioPortaria({ origens = [] }: { origens?: string[] }) {
         {campo('placaCavalo', 'Placa do cavalo', { placeholder: 'ABC1D23 ou CMG1234', maxLength: 7 })}
         {campo('placaCarreta', 'Placa da carreta', { placeholder: 'ABC1D23 ou CMG1234', maxLength: 7 })}
       </div>
-      {campo('placaCarreta2', '2ª placa da carreta (opcional)', { placeholder: 'ABC1D23 ou CMG1234', maxLength: 7 })}
+      {campo('placaCarreta2', '2ª placa da carreta, se houver', { placeholder: 'ABC1D23 ou CMG1234', maxLength: 7 })}
       <div className="grid grid-cols-2 gap-2">
-        {campo('capacidadeCarga', 'Limite de carga (t)', { numerico: true, placeholder: 'ex.: 48 (máx. 200)', maxLength: 6 })}
-        {campo('comprimentoCarreta', 'Comprimento da carreta (m)', { numerico: true, placeholder: 'ex.: 15,5 (máx. 60)', maxLength: 6 })}
+        {campo('capacidadeCarga', 'Limite de carga em toneladas', { numerico: true, placeholder: 'Ex.: 48', maxLength: 6 })}
+        {campo('comprimentoCarreta', 'Comprimento da carreta em metros', { numerico: true, placeholder: 'Ex.: 15,5', maxLength: 6 })}
       </div>
       {campo('observacao', 'Observação', { maxLength: 500 })}
       {erro && <p role="alert" className="text-sm text-bad">{erro}</p>}

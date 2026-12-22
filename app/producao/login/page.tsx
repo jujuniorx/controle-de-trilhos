@@ -29,7 +29,7 @@ export default function LoginProducaoPage() {
         )}
       </form>
       <Link href="/" className="btn btn-ghost mt-6 h-12 w-full">
-        Voltar ao início (trocar de setor)
+        Voltar ao início
       </Link>
     </TelaEntrada>
   );

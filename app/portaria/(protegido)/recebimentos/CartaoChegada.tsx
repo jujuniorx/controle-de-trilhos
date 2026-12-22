@@ -164,7 +164,7 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
         <div className="space-y-1 rounded-xl border border-line p-3">
           <div className="flex flex-wrap items-end gap-2">
             <div className="field">
-              <label htmlFor={`${item.id}-ordem`}>Número do caminhão (ordem)</label>
+              <label htmlFor={`${item.id}-ordem`}>Ordem do caminhão</label>
               <input id={`${item.id}-ordem`} className="h-12 w-28" inputMode="numeric" maxLength={3} value={ordemTexto} onChange={(e) => setOrdemTexto(e.target.value.replace(/\D/g, '').slice(0, 3))} disabled={ordemPendente} />
             </div>
             <button type="button" className="btn btn-ghost h-12" disabled={ordemPendente || !ordemTexto} onClick={() => trocarOrdem(Number(ordemTexto))}>
@@ -194,12 +194,12 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
             <BuscaMotorista telefone={v.motoristaTelefone} excluirId={item.id} desabilitado={pendente || bloqueado} aoEscolher={(d) => setV((a) => ({ ...a, ...d }))} />
           </div>
           <Secao titulo="Motorista">
-            {campo('transportadora', 'Empresa (transportadora)')}
+            {campo('transportadora', 'Transportadora')}
             {campo('motoristaNome', 'Motorista')}
           </Secao>
           <Secao titulo="Veículo">
             {campo('placaCarreta', 'Placa do veículo', { maxLength: 7, placeholder: 'ABC1D23 ou CMG1234', placa: true })}
-            {campo('placaCarreta2', '2ª placa do veículo (opcional)', { maxLength: 7, placeholder: 'ABC1D23 ou CMG1234', placa: true })}
+            {campo('placaCarreta2', '2ª placa do veículo, se houver', { maxLength: 7, placeholder: 'ABC1D23 ou CMG1234', placa: true })}
             {campo('placaCavalo', 'Placa do cavalo', { maxLength: 7, placeholder: 'ABC1D23 ou CMG1234', placa: true })}
           </Secao>
           <Secao titulo="Carga">
@@ -207,8 +207,8 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
             <CampoLocal id={`${item.id}-origem`} rotulo="Origem" locais={origens} value={v.origem} onChange={(x) => setV((a) => ({ ...a, origem: x }))} disabled={pendente || bloqueado} />
           </Secao>
           <div className="grid grid-cols-2 gap-2">
-            {campo('capacidadeCarga', 'Limite de carga (t)', { inputMode: 'decimal', maxLength: 6, placeholder: 'ex.: 48 (máx. 200)' })}
-            {campo('comprimentoCarreta', 'Comprimento do veículo (m)', { inputMode: 'decimal', maxLength: 6, placeholder: 'ex.: 15,5 (máx. 60)' })}
+            {campo('capacidadeCarga', 'Limite de carga em toneladas', { inputMode: 'decimal', maxLength: 6, placeholder: 'Ex.: 48' })}
+            {campo('comprimentoCarreta', 'Comprimento do veículo em metros', { inputMode: 'decimal', maxLength: 6, placeholder: 'Ex.: 15,5' })}
           </div>
           <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line px-4 text-sm">
             <input type="checkbox" className="h-5 w-5" checked={cargaDescarga} onChange={(e) => setCargaDescarga(e.target.checked)} disabled={pendente || saiu || descarregado} />
@@ -216,7 +216,7 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
           </label>
           {cargaDescarga && (
             <div>
-              <CampoLocais id={`${item.id}-destino-carga`} rotulo="Carregar para (destino)" required locais={origens} value={destinoCarga} onChange={setDestinoCarga} disabled={pendente || saiu || descarregado} placeholder="Para onde vai o carregamento" />
+              <CampoLocais id={`${item.id}-destino-carga`} rotulo="Destino do carregamento" required locais={origens} value={destinoCarga} onChange={setDestinoCarga} disabled={pendente || saiu || descarregado} placeholder="Para onde vai o carregamento" />
               <p className="text-xs text-ink-muted">Obrigatório quando a caixa estiver marcada. Aparece na aba Carga.</p>
             </div>
           )}
@@ -255,7 +255,7 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
 
           {saiu && (
             <button type="button" className="btn btn-ghost h-12 w-full" disabled={pendente} onClick={() => executar(() => desfazerSaidaChegadaAction(item.id))}>
-              {pendente ? 'Aguarde...' : 'Desfazer saída (voltar para a portaria)'}
+              {pendente ? 'Aguarde...' : 'Desfazer saída'}
             </button>
           )}
 

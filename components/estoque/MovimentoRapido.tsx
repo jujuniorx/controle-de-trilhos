@@ -31,7 +31,7 @@ export function MovimentoRapido({
     try {
       return await registrarMovimentoEstoqueAction(anterior, fd);
     } catch {
-      return { ok: false, erro: 'Não foi salvo: a tela está desatualizada. Recarregue a página (F5) e lance de novo.' };
+      return { ok: false, erro: 'Não foi salvo: a tela está desatualizada. Recarregue a página e lance de novo.' };
     }
   };
   const [estado, acao, pendente] = useActionState(acaoSegura, undefined);
@@ -76,12 +76,12 @@ export function MovimentoRapido({
           </div>
           {entrada && (
             <div className="field">
-              <label htmlFor={`nf-${materialId}`}>Nota fiscal (opcional)</label>
+              <label htmlFor={`nf-${materialId}`}>Nota fiscal, se houver</label>
               <input id={`nf-${materialId}`} name="documento" className="h-12" autoComplete="off" />
             </div>
           )}
           <div className="field">
-            <label htmlFor={`mot-${materialId}-${tipo}`}>{entrada ? 'Observação (opcional)' : 'Motivo da baixa'}</label>
+            <label htmlFor={`mot-${materialId}-${tipo}`}>{entrada ? 'Observação, se houver' : 'Motivo da baixa'}</label>
             <input id={`mot-${materialId}-${tipo}`} name="motivo" className="h-12" required={!entrada} placeholder={entrada ? '' : 'Ex.: retirado para a Usina'} autoComplete="off" />
           </div>
           {estado && !estado.ok && <p role="alert" className="text-sm text-bad">{estado.erro}</p>}

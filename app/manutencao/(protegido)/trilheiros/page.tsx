@@ -25,7 +25,7 @@ export default async function TrilheirosManutencao() {
       <AtualizarAuto segundos={30} />
       <div>
         <h1 className="mt-titulo">Trilheiros</h1>
-        <p className="mt-sub">Prazo na usina de {situacoes[0]?.prazo ?? 6} dias úteis. Toque no trilheiro para ver tudo dele.</p>
+        <p className="mt-sub">Prazo na usina de {situacoes[0]?.prazo ?? 6} dias úteis. Toque no trilheiro para ver a ficha.</p>
       </div>
 
       <div className="mt-grade-trilheiros">
@@ -43,7 +43,7 @@ export default async function TrilheirosManutencao() {
         <h2 id="parado" className="mt-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <IconeRelogio size={20} /> Tempo parado em {parado.mes}
         </h2>
-        <span className="mt-meta">Horas corridas, de quando relataram &ldquo;Parou&rdquo; até arrumar.</span>
+        <span className="mt-meta">Horas corridas, do relato de &ldquo;Parou&rdquo; até a conclusão.</span>
         <div className="mt-parado" style={{ marginTop: 10 }}>
           {parado.trilheiros.map((t) => (
             <div key={t.trilheiro} className={`mt-parado-item ${t.aindaParado ? 'mt-parado-item--agora' : ''}`}>
@@ -63,7 +63,7 @@ export default async function TrilheirosManutencao() {
         </h2>
         <span className="mt-meta">&quot;Nesta passagem&quot; vence antes do trilheiro sair da usina.</span>
         {prevs.length === 0 ? (
-          <p className="mt-vazio">Nenhuma preventiva cadastrada. Abra um trilheiro e cadastre as dele.</p>
+          <p className="mt-vazio">Nenhuma preventiva cadastrada. Abra um trilheiro para cadastrar.</p>
         ) : (
           [...pendentes, ...proximas].map((p) => (
             <Link key={p.id} href={`/manutencao/trilheiro/${p.trilheiro}#preventivas`} className="mt-prev-linha">
@@ -103,7 +103,7 @@ function CartaoAnel({ s, defeitos, pendentes }: { s: SituacaoTrilheiro; defeitos
             {abertos.length === 0 ? 'Sem defeitos' : `${abertos.length} ${abertos.length === 1 ? 'defeito' : 'defeitos'}${parou ? ` · ${parou} parou` : ''}`}
           </span>
           <span className="mt-chip">{pendentes === 0 ? 'Preventivas em dia' : `${pendentes} ${pendentes === 1 ? 'preventiva' : 'preventivas'}`}</span>
-          <span className="mt-chip">{daLobster.length === 0 ? 'Lobster ok' : `Lobster: ${daLobster.length}${daLobster[0]?.item ? ` · ${nomeDoItemLobster(daLobster[0].item)}` : ''}`}</span>
+          <span className="mt-chip">{daLobster.length === 0 ? 'Lobster sem defeito' : `Lobster: ${daLobster.length}${daLobster[0]?.item ? ` · ${nomeDoItemLobster(daLobster[0].item)}` : ''}`}</span>
         </div>
       </div>
     </Link>

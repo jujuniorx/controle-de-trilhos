@@ -87,7 +87,7 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
         <Kpi rotulo="Saldo" valor={qtdTexto(m.quantidade, m.unidade, m.categoria)} nota={m.ultimo ? `Última: ${rotuloMovimento(m.ultimo.tipo).toLowerCase()} em ${quandoCurto(m.ultimo.criadoEm)}` : 'Sem movimentos'} tom={baixo ? 'alerta' : undefined} />
         <Kpi rotulo="Mínimo" valor={m.minimo ? qtdTexto(m.minimo, m.unidade, m.categoria) : '—'} nota={pct == null ? 'Defina em "Dados do item"' : baixo ? `Abaixo do mínimo · ${pct}%` : `${pct}% do mínimo`} />
         <Kpi rotulo={terceiro.rotulo} valor={terceiro.valor} nota={terceiro.nota} tom={terceiro.tom} />
-        <Kpi rotulo="Baixas (30 dias)" valor={qtdTexto(m.consumo30, m.unidade, m.categoria)} nota={dias != null && m.areaId !== AREA_OLEO ? `No ritmo atual, dura ${dias} dias` : 'Saídas registradas no período'} />
+        <Kpi rotulo="Baixas em 30 dias" valor={qtdTexto(m.consumo30, m.unidade, m.categoria)} nota={dias != null && m.areaId !== AREA_OLEO ? `No ritmo atual, dura ${dias} dias` : 'Saídas registradas no período'} />
       </section>
 
       {!m.excluido && (
@@ -96,7 +96,7 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
           <div className="grid gap-4 md:grid-cols-3">
             {(['ENTRADA', 'BAIXA', 'AJUSTE'] as const).map((tipo) => (
               <div key={tipo} className="rounded-2xl border border-line p-4">
-                <p className="mb-3 font-bold">{tipo === 'ENTRADA' ? 'Entrada' : tipo === 'BAIXA' ? 'Baixa' : 'Ajuste (contagem)'}</p>
+                <p className="mb-3 font-bold">{tipo === 'ENTRADA' ? 'Entrada' : tipo === 'BAIXA' ? 'Baixa' : 'Ajuste de contagem'}</p>
                 <FormularioUsina acao={registrarMovimentoEstoqueAction} rotuloBotao={tipo === 'ENTRADA' ? 'Lançar entrada' : tipo === 'BAIXA' ? 'Lançar baixa' : 'Ajustar saldo'}>
                   <input type="hidden" name="materialId" value={m.id} />
                   <input type="hidden" name="tipo" value={tipo} />
@@ -106,12 +106,12 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
                   </div>
                   {tipo === 'ENTRADA' && (
                     <div className="field">
-                      <label htmlFor="nf-entrada">Nota fiscal (opcional)</label>
+                      <label htmlFor="nf-entrada">Nota fiscal, se houver</label>
                       <input id="nf-entrada" name="documento" className="h-11" maxLength={40} autoComplete="off" />
                     </div>
                   )}
                   <div className="field">
-                    <label htmlFor={`mot-${tipo}`}>{tipo === 'ENTRADA' ? 'Observação (opcional)' : 'Motivo'}</label>
+                    <label htmlFor={`mot-${tipo}`}>{tipo === 'ENTRADA' ? 'Observação, se houver' : 'Motivo'}</label>
                     <input id={`mot-${tipo}`} name="motivo" className="h-11" required={tipo !== 'ENTRADA'} placeholder={tipo === 'BAIXA' ? 'Ex.: retirado para a Usina' : tipo === 'AJUSTE' ? 'Ex.: diferença na contagem' : ''} autoComplete="off" />
                   </div>
                 </FormularioUsina>
@@ -139,7 +139,7 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
                 <input id="cal-ate" name="calibracaoValidade" type="date" className="h-11" required />
               </div>
               <div className="field">
-                <label htmlFor="cal-doc">Certificado (opcional)</label>
+                <label htmlFor="cal-doc">Certificado, se houver</label>
                 <input id="cal-doc" name="documento" className="h-11" maxLength={40} autoComplete="off" />
               </div>
             </div>

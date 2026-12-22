@@ -40,7 +40,7 @@ export default async function ManutencaoAdminPage({ searchParams }: { searchPara
         <div>
           <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Manutenção dos trilheiros</h1>
           <p className="text-sm text-ink-muted">
-            Acompanhamento. Quem pega e arruma os defeitos é a equipe da Manutenção. Prazo na usina: {situacoes[0]?.prazo ?? 6} dias úteis.
+            Acompanhamento. Os defeitos são atendidos pela equipe da Manutenção. Prazo na usina: {situacoes[0]?.prazo ?? 6} dias úteis.
           </p>
         </div>
         <Link href="/admin/manutencao/checklists" className="btn h-11">
@@ -53,16 +53,16 @@ export default async function ManutencaoAdminPage({ searchParams }: { searchPara
           Números de {resumo.mes}
         </h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <Numero rotulo="Defeitos relatados" valor={String(resumo.relatados)} detalhe={resumo.relatadosParou ? `${resumo.relatadosParou} pararam o trilheiro` : 'nenhum parou o trilheiro'} />
-          <Numero rotulo="Arrumados" valor={String(resumo.arrumados)} detalhe="fechados no mês" />
+          <Numero rotulo="Defeitos relatados" valor={String(resumo.relatados)} detalhe={resumo.relatadosParou ? `${resumo.relatadosParou} ${resumo.relatadosParou === 1 ? 'parou' : 'pararam'} o trilheiro` : 'nenhum parou o trilheiro'} />
+          <Numero rotulo="Concluídos" valor={String(resumo.arrumados)} detalhe="no mês" />
           <Numero rotulo="Abertos agora" valor={String(resumo.abertos)} detalhe={abertos.filter((d) => d.gravidade === 'PAROU').length ? `${abertos.filter((d) => d.gravidade === 'PAROU').length} com trilheiro parado` : 'nenhum com trilheiro parado'} alerta={abertos.some((d) => d.gravidade === 'PAROU')} />
-          <Numero rotulo="Tempo para pegar" valor={resumo.mediaPegarMs == null ? '—' : formatarDuracao(resumo.mediaPegarMs)} detalhe="média, do relato até alguém pegar" />
-          <Numero rotulo="Tempo para arrumar" valor={resumo.mediaArrumarMs == null ? '—' : formatarDuracao(resumo.mediaArrumarMs)} detalhe="média, do relato até fechar" />
+          <Numero rotulo="Tempo para assumir" valor={resumo.mediaPegarMs == null ? '—' : formatarDuracao(resumo.mediaPegarMs)} detalhe="média, do relato até ser assumido" />
+          <Numero rotulo="Tempo para concluir" valor={resumo.mediaArrumarMs == null ? '—' : formatarDuracao(resumo.mediaArrumarMs)} detalhe="média, do relato até a conclusão" />
           <Numero rotulo="Tempo parado" valor={formatarDuracao(paradoTotal)} detalhe="somando os três trilheiros" alerta={parado.trilheiros.some((t) => t.aindaParado)} />
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="card space-y-2">
-            <h3 className="card-title">Partes que mais deram defeito</h3>
+            <h3 className="card-title">Partes com mais defeitos</h3>
             {resumo.partes.length === 0 ? (
               <p className="text-sm text-ink-muted">Nenhum defeito relatado no mês.</p>
             ) : (
@@ -125,15 +125,15 @@ export default async function ManutencaoAdminPage({ searchParams }: { searchPara
           </h2>
           <div className="flex gap-2">
             <Link href="/admin/manutencao" className="chip-filtro" aria-current={!verArrumados ? 'true' : undefined}>
-              Abertos ({abertos.length})
+              Abertos · {abertos.length}
             </Link>
             <Link href="/admin/manutencao?ver=arrumados" className="chip-filtro" aria-current={verArrumados ? 'true' : undefined}>
-              Arrumados nos últimos 30 dias ({arrumados.length})
+              Concluídos nos últimos 30 dias · {arrumados.length}
             </Link>
           </div>
         </div>
         {lista.length === 0 ? (
-          <p className="card text-sm text-ink-muted">{verArrumados ? 'Nenhum defeito arrumado nos últimos 30 dias.' : 'Nenhum defeito aberto. Tudo arrumado.'}</p>
+          <p className="card text-sm text-ink-muted">{verArrumados ? 'Nenhum defeito concluído nos últimos 30 dias.' : 'Nenhum defeito aberto.'}</p>
         ) : (
           <div className="card divide-y divide-line p-0">
             {lista.map((d) => (
@@ -232,7 +232,7 @@ function CartaoTrilheiro({
         </div>
         <div>
           <dt className="text-xs text-ink-muted">Lobster</dt>
-          <dd>{daLobster.length ? <b className="text-warn">{daLobster.length} aberto{daLobster.length > 1 ? 's' : ''}</b> : 'ok'}</dd>
+          <dd>{daLobster.length ? <b className="text-warn">{daLobster.length} aberto{daLobster.length > 1 ? 's' : ''}</b> : 'Sem defeito'}</dd>
         </div>
         <div>
           <dt className="text-xs text-ink-muted">Preventivas pendentes</dt>
@@ -256,19 +256,19 @@ function LinhaDefeito({ d }: { d: Defeito }) {
   const esperouPegar = d.assumidoEm ? d.assumidoEm.getTime() - d.lancadoEm.getTime() : agora - d.lancadoEm.getTime();
   const total = (concluido && d.concluidoEm ? d.concluidoEm.getTime() : agora) - d.lancadoEm.getTime();
   const situacao = concluido
-    ? `Arrumado por ${d.feitoPor ?? d.concluidoPorNome ?? '—'}, ${quandoFoi(d.concluidoEm)}`
+    ? `Concluído por ${d.feitoPor ?? d.concluidoPorNome ?? '—'}, ${quandoFoi(d.concluidoEm)}`
     : d.status === 'AGUARDANDO_PECA'
-      ? `Esperando peça · com ${d.assumidoPorNome ?? '—'}`
+      ? `Aguardando peça · com ${d.assumidoPorNome ?? '—'}`
       : d.status === 'ASSUMIDO'
-        ? `Em serviço · com ${d.assumidoPorNome}`
-        : 'Ninguém pegou ainda';
+        ? `Em andamento · com ${d.assumidoPorNome}`
+        : 'Aguardando a manutenção';
   return (
     <Link href={`/admin/manutencao/defeito/${d.id}`} className="grid gap-2 px-4 py-3 hover:bg-surface-2 md:grid-cols-[64px_1fr_250px_110px] md:items-center">
       <div className="font-condensed text-2xl font-bold leading-none text-ink">{d.trilheiro}</div>
       <div className="min-w-0 space-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <b className="text-ink">{nomeDoDefeito(d.parte, d.item)}</b>
-          <span className={`badge ${concluido ? 'badge-ok' : (BADGE_GRAVIDADE[d.gravidade] ?? 'badge-muted')}`}>{concluido ? 'Arrumado' : rotuloGravidade(d.gravidade as Gravidade)}</span>
+          <span className={`badge ${concluido ? 'badge-ok' : (BADGE_GRAVIDADE[d.gravidade] ?? 'badge-muted')}`}>{concluido ? 'Concluído' : rotuloGravidade(d.gravidade as Gravidade)}</span>
           {d.audios.length > 0 && <span className="text-xs text-ink-muted">áudio</span>}
           {d.fotos.length > 0 && <span className="text-xs text-ink-muted">{d.fotos.length === 1 ? 'foto' : `${d.fotos.length} fotos`}</span>}
         </div>
@@ -280,7 +280,7 @@ function LinhaDefeito({ d }: { d: Defeito }) {
       <div className="text-sm">
         <div className={concluido ? 'text-ok' : d.status === 'ABERTO' ? 'text-warn' : 'text-ink'}>{situacao}</div>
         <div className="text-xs text-ink-muted">
-          {d.assumidoEm ? `Pegou em ${formatarDuracao(esperouPegar)}` : `Esperando há ${formatarDuracao(esperouPegar)}`}
+          {d.assumidoEm ? `Assumido em ${formatarDuracao(esperouPegar)}` : `Aguardando há ${formatarDuracao(esperouPegar)}`}
           {concluido ? ` · levou ${formatarDuracao(total)} no total` : ` · aberto há ${formatarDuracao(total)}`}
         </div>
       </div>

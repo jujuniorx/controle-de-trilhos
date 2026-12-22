@@ -54,7 +54,7 @@ export default async function ChecklistAdmin({ params }: { params: Promise<{ id:
                   {r.detalhe && <p className="text-sm text-ink-muted">{r.detalhe}</p>}
                   {r.defeitoId && <p className="text-xs text-ink-muted">Foi para a fila da manutenção.</p>}
                 </div>
-                {r.tipo === 'OK_PROBLEMA' && <span className={`badge ${prob ? 'badge-warn' : 'badge-ok'}`}>{prob ? 'Tem problema' : 'Tudo certo'}</span>}
+                {r.tipo === 'OK_PROBLEMA' && <span className={`badge ${prob ? 'badge-warn' : 'badge-ok'}`}>{prob ? 'Com problema' : 'Tudo certo'}</span>}
               </li>
             );
           })}

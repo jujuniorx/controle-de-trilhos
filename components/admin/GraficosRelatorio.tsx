@@ -123,7 +123,7 @@ export function GraficosRelatorio({ dados, tipo }: { dados: DadosGraficos; tipo?
   return (
     <section className="grafico-area space-y-3" aria-labelledby="titulo-graficos">
       <h2 id="titulo-graficos" className="font-condensed text-base font-semibold uppercase tracking-wide text-ink">
-        Gráficos <span className="font-sans text-xs font-normal normal-case tracking-normal text-ink-dim">(seguem os filtros acima)</span>
+        Gráficos <span className="font-sans text-xs font-normal normal-case tracking-normal text-ink-dim">· seguem os filtros acima</span>
       </h2>
 
       <div className="card grafico">

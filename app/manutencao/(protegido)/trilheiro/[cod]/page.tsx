@@ -72,7 +72,7 @@ export default async function PaginaTrilheiro({ params }: { params: Promise<{ co
               </Link>
             </div>
           </div>
-          {abertos.length === 0 && <p className="mt-vazio">Tudo certo com o {cod}. Viu algum problema? Toque em Relatar defeito.</p>}
+          {abertos.length === 0 && <p className="mt-vazio">Nenhum defeito aberto no {cod}. Se encontrar um problema, toque em Relatar defeito.</p>}
           {abertos.map((d) => (
             <CartaoDefeito key={d.id} d={d} />
           ))}
@@ -112,7 +112,7 @@ export default async function PaginaTrilheiro({ params }: { params: Promise<{ co
                     <b>{p.nome}</b>
                     <span>
                       {regraDoPlano(p.intervaloDias)}
-                      {p.ultima ? ` · última ${diaCurto(p.ultima)}${p.ultimaPor ? ` (${p.ultimaPor})` : ''}` : ''}
+                      {p.ultima ? ` · última ${diaCurto(p.ultima)}${p.ultimaPor ? ` por ${p.ultimaPor}` : ''}` : ''}
                     </span>
                   </span>
                   <span className={`mt-prev-quando mt-txt--${p.situacao.estado}`}>{p.situacao.texto}</span>
@@ -123,8 +123,8 @@ export default async function PaginaTrilheiro({ params }: { params: Promise<{ co
                   </div>
                   <form action={desativarPlanoAction}>
                     <input type="hidden" name="id" value={p.id} />
-                    <button type="submit" className="mt-btn mt-btn--perigo mt-btn--pequeno" aria-label={`Tirar a preventiva ${p.nome}`}>
-                      Tirar
+                    <button type="submit" className="mt-btn mt-btn--perigo mt-btn--pequeno" aria-label={`Remover a preventiva ${p.nome}`}>
+                      Remover
                     </button>
                   </form>
                 </div>
@@ -164,7 +164,7 @@ export default async function PaginaTrilheiro({ params }: { params: Promise<{ co
             </div>
             <div className="mt-numero">
               <b className={ficha.numeros.parteMaisProblema ? 'mt-txt--PAROU' : 'mt-txt--suave'}>{ficha.numeros.parteMaisProblema?.nome ?? '—'}</b>
-              <span>{ficha.numeros.parteMaisProblema ? `parte que mais deu problema (${ficha.numeros.parteMaisProblema.vezes})` : 'parte que mais deu problema'}</span>
+              <span>{ficha.numeros.parteMaisProblema ? `parte com mais defeitos · ${ficha.numeros.parteMaisProblema.vezes}` : 'parte com mais defeitos'}</span>
             </div>
             <div className="mt-numero">
               <b className="mt-txt--roxo">{ficha.numeros.preventivasAno}</b>
@@ -207,9 +207,9 @@ export default async function PaginaTrilheiro({ params }: { params: Promise<{ co
                         </td>
                         <td>
                           {h.href ? <Link href={h.href}>{h.oque}</Link> : h.oque}
-                          {h.status === 'ABERTO' && <span className="mt-txt--suave"> (na fila)</span>}
-                          {h.status === 'ASSUMIDO' && <span className="mt-txt--suave"> (em serviço)</span>}
-                          {h.status === 'AGUARDANDO_PECA' && <span className="mt-txt--suave"> (aguardando peça)</span>}
+                          {h.status === 'ABERTO' && <span className="mt-txt--suave"> · pendente</span>}
+                          {h.status === 'ASSUMIDO' && <span className="mt-txt--suave"> · em andamento</span>}
+                          {h.status === 'AGUARDANDO_PECA' && <span className="mt-txt--suave"> · aguardando peça</span>}
                         </td>
                         <td>{h.lancou}</td>
                         <td>{h.fez ?? '—'}</td>
@@ -240,7 +240,7 @@ function CartaoDefeito({ d }: { d: Defeito }) {
         {d.fotos.length > 0 ? ' · com foto' : ''}
       </span>
       <span className={`mt-parte-estado ${d.status === 'ASSUMIDO' ? 'mt-txt--roxo' : d.status === 'AGUARDANDO_PECA' ? 'mt-txt--AVISO' : 'mt-txt--suave'}`} style={{ marginTop: 4 }}>
-        {d.status === 'ASSUMIDO' ? `Em serviço · ${d.assumidoPorNome}` : d.status === 'AGUARDANDO_PECA' ? `Esperando peça · ${d.assumidoPorNome ?? ''}` : 'Na fila · ninguém assumiu ainda'}
+        {d.status === 'ASSUMIDO' ? `Em andamento · ${d.assumidoPorNome}` : d.status === 'AGUARDANDO_PECA' ? `Aguardando peça · ${d.assumidoPorNome ?? ''}` : 'Aguardando a manutenção'}
       </span>
     </Link>
   );

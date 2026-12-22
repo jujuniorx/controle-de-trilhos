@@ -36,7 +36,7 @@ export function LinhasEscala({ linhas, usadas, acao, onFechar }: { linhas: Linha
           setConfirmar(null);
         } else setErro(r.erro ?? 'Não foi possível salvar.');
       } catch {
-        setErro('Não foi salvo: esta tela está desatualizada. Recarregue a página (F5).');
+        setErro('Não foi salvo: esta tela está desatualizada. Recarregue a página.');
       }
     });
   }
@@ -294,7 +294,7 @@ function FormItem({
           <input id={`item-nome-${sufixo}`} value={rotulo} maxLength={30} autoFocus placeholder="Ex.: CW04 ou Marcos" onChange={(e) => setRotulo(e.target.value)} className="h-11" />
         </div>
         <div className="field">
-          <label htmlFor={`item-detalhe-${sufixo}`}>Subtítulo (opcional)</label>
+          <label htmlFor={`item-detalhe-${sufixo}`}>Subtítulo, se houver</label>
           <input id={`item-detalhe-${sufixo}`} value={detalhe} maxLength={12} placeholder="Ex.: E19" onChange={(e) => setDetalhe(e.target.value)} className="h-11" />
         </div>
         <div className="field">
@@ -303,13 +303,13 @@ function FormItem({
             {[...linhas.grupos].sort(porOrdem).map((g) => (
               <option key={g.id} value={g.id}>
                 {g.nome}
-                {g.ativo ? '' : ' (desativado)'}
+                {g.ativo ? '' : ' · desativado'}
               </option>
             ))}
           </select>
         </div>
       </div>
-      <p className="hint">O subtítulo aparece menor, embaixo do nome (como o E17 do CW01).</p>
+      <p className="hint">O subtítulo aparece menor, embaixo do nome, como o E17 do CW01.</p>
       {erro && <p role="alert" className="text-sm text-bad">{erro}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="btn btn-primary h-11" disabled={pendente}>

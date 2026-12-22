@@ -81,7 +81,7 @@ async function lerCampos(
     const categoria = texto(fd.get('categoria'), 10);
     const perfil = texto(fd.get('perfil'), 6);
     if (!ehCategoriaTrilho(categoria)) return { ok: false, erro: 'Escolha se é perfil, tala ou barra lisa.' };
-    if (!ehPerfilEstoque(perfil)) return { ok: false, erro: 'Escolha o perfil (TR37, TR57, TR68...).' };
+    if (!ehPerfilEstoque(perfil)) return { ok: false, erro: 'Escolha o perfil.' };
     let furos: number | null = null;
     let comprimentoBarra: number | null = null;
     if (categoria === 'TALA') {
@@ -90,7 +90,7 @@ async function lerCampos(
     }
     if (categoria === 'LISA') {
       const c = opcionalNum(fd.get('comprimentoBarra'));
-      if (c === 'invalido' || c == null || c <= 0 || c > 40) return { ok: false, erro: 'Informe o comprimento da barra lisa em metros (ex.: 12).' };
+      if (c === 'invalido' || c == null || c <= 0 || c > 40) return { ok: false, erro: 'Informe o comprimento da barra lisa em metros. Ex.: 12.' };
       comprimentoBarra = c;
     }
     let fatorConversao: number | null = null;
@@ -113,7 +113,7 @@ async function lerCampos(
   const nome = texto(fd.get('nome'), 80);
   const unidade = texto(fd.get('unidade'), 5);
   if (!nome) return { ok: false, erro: 'Informe o nome do material.' };
-  if (!(UNIDADES_MATERIAL as readonly string[]).includes(unidade)) return { ok: false, erro: 'Escolha a unidade (un, par, kg, L ou m).' };
+  if (!(UNIDADES_MATERIAL as readonly string[]).includes(unidade)) return { ok: false, erro: 'Escolha a unidade.' };
   const campos: CamposMaterial = { ...base, nome, unidade, grupo: texto(fd.get('grupo'), 60) || null };
 
   if (areaId === AREA_METROLOGIA) {
@@ -197,8 +197,8 @@ export async function registrarMovimentoEstoqueAction(_: ResultadoFormUsina | un
   if (q === 'invalido') return { ok: false, erro: 'Use só números positivos na quantidade.' };
   if (q === 0 && tipo !== 'AJUSTE') return { ok: false, erro: 'Informe a quantidade.' };
   const motivo = texto(formData.get('motivo'), 160) || null;
-  if (tipo === 'BAIXA' && !motivo) return { ok: false, erro: 'Informe o motivo da baixa (ex.: retirado para corte).' };
-  if (tipo === 'AJUSTE' && !motivo) return { ok: false, erro: 'No ajuste, informe o motivo (ex.: diferença na contagem).' };
+  if (tipo === 'BAIXA' && !motivo) return { ok: false, erro: 'Informe o motivo da baixa. Ex.: retirado para corte.' };
+  if (tipo === 'AJUSTE' && !motivo) return { ok: false, erro: 'No ajuste, informe o motivo. Ex.: diferença na contagem.' };
   try {
     await registrarMovimentoEstoque({
       materialId,

@@ -35,7 +35,7 @@ export function DocumentoPesagemPainel({ movimentacaoId, anexo }: Props) {
     setErro('');
     const arquivo = inputRef.current?.files?.[0];
     if (!arquivo) {
-      setErro('Selecione um arquivo (PDF, JPG ou PNG) antes de enviar.');
+      setErro('Selecione um arquivo PDF, JPG ou PNG antes de enviar.');
       return;
     }
     const formData = new FormData();

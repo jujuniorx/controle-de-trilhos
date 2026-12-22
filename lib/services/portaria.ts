@@ -301,7 +301,7 @@ export async function criarEnvioPelaPortaria(
 ): Promise<string> {
   const placa = dados.placaCarreta ?? dados.placaCarreta2 ?? dados.placaCavalo;
   if (!dados.placaCavalo && !dados.placaCarreta && !dados.placaCarreta2) {
-    throw new ErroRegraNegocio('Informe ao menos uma placa (cavalo ou carreta) para registrar a chegada.');
+    throw new ErroRegraNegocio('Informe a placa do cavalo ou da carreta para registrar a chegada.');
   }
   const agora = new Date();
   const mov = await prisma.movimentacao.create({

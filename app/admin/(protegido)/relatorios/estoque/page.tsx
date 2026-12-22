@@ -31,7 +31,7 @@ export default async function RelatorioEstoquePage({ searchParams }: { searchPar
       <div className="page-header">
         <div>
           <h1 className="page-title">Estoque de trilhos</h1>
-          <p className="page-sub">O estoque inteiro (Geral) ou só o trilho novo, o reemprego ou a sucata, na data escolhida. Baixe a imagem para mandar.</p>
+          <p className="page-sub">O estoque geral ou só o trilho novo, o reemprego ou a sucata, na data escolhida. Baixe a imagem para mandar.</p>
         </div>
         <Link href="/admin/relatorios" className="btn btn-secondary">Voltar aos relatórios</Link>
       </div>

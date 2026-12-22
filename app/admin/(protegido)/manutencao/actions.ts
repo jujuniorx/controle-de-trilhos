@@ -21,7 +21,7 @@ const perguntaSchema = z
     avisaManutencao: z.boolean(),
     obrigatoria: z.boolean(),
   })
-  .refine((d) => !d.avisaManutencao || d.tipo !== 'OK_PROBLEMA' || !!d.parte, { message: 'Diga em que parte o problema entra na fila da manutenção.' });
+  .refine((d) => !d.avisaManutencao || d.tipo !== 'OK_PROBLEMA' || !!d.parte, { message: 'Informe a parte em que o problema entra na fila da manutenção.' });
 
 const atualizar = () => {
   revalidatePath('/admin/manutencao/checklists/perguntas');

@@ -50,7 +50,7 @@ export function BotaoCompartilharFicha({ url, pdf, nomeArquivo }: { url: string;
         <IconeCompartilhar size={20} />
         {ocupado ? 'Preparando a ficha…' : 'Compartilhar ficha'}
       </button>
-      <p className="text-xs text-ink-muted">Abre o WhatsApp (ou outro app) já com a imagem da ficha, pronta para mandar no grupo. Não precisa tirar print.</p>
+      <p className="text-xs text-ink-muted">Abre o WhatsApp ou outro aplicativo com a imagem da ficha pronta para enviar.</p>
       <a href={pdf} download className="inline-flex items-center gap-1 text-sm text-ink-muted underline">
         <IconeBaixar size={14} />
         Baixar em PDF

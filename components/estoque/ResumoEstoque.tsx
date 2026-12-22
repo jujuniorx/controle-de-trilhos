@@ -59,7 +59,7 @@ function MiniVisual({ area }: { area: ResumoAreaEstoque }) {
   if (lista.length === 0) return <p className="text-sm text-ink-muted">Nada cadastrado ainda.</p>;
   if (area.id === AREA_TRILHOS) {
     const perfis = lista.filter((m) => m.categoria === 'PERFIL').sort((a, b) => b.quantidade - a.quantidade).slice(0, 5);
-    if (perfis.length === 0) return <p className="text-sm text-ink-muted">{lista.length} itens (talas e barras lisas).</p>;
+    if (perfis.length === 0) return <p className="text-sm text-ink-muted">{lista.length} itens, entre talas e barras lisas.</p>;
     const escala = escalaMetros(perfis.flatMap((m) => [m.quantidade, m.minimo ?? 0]));
     return (
       <div className="flex flex-1 flex-col justify-center gap-3">
@@ -135,7 +135,7 @@ export async function ResumoEstoque() {
           nota={r.totais.vencidas + r.totais.vencendo ? `${r.totais.vencidas} vencida${r.totais.vencidas === 1 ? '' : 's'} · ${r.totais.vencendo} vence${r.totais.vencendo === 1 ? '' : 'm'} em 30 dias` : 'Tudo em dia'}
           tom={r.totais.vencidas ? 'grave' : r.totais.vencendo ? 'alerta' : undefined}
         />
-        <Kpi rotulo="Movimentos (7 dias)" valor={r.totais.entradas7d + r.totais.baixas7d} nota={`${r.totais.entradas7d} entradas · ${r.totais.baixas7d} baixas`} />
+        <Kpi rotulo="Movimentos em 7 dias" valor={r.totais.entradas7d + r.totais.baixas7d} nota={`${r.totais.entradas7d} entradas · ${r.totais.baixas7d} baixas`} />
       </section>
 
       <section aria-labelledby="titulo-planta" className="est-bloco">

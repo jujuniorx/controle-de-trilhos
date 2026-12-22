@@ -84,7 +84,7 @@ export function CampoLocais({
         }}
         disabled={disabled}
         required={required && escolhidos.length === 0}
-        placeholder={escolhidos.length ? 'Mais uma cidade (opcional)' : placeholder}
+        placeholder={escolhidos.length ? 'Mais uma cidade, se houver' : placeholder}
         className={className}
       />
       {rascunho.trim() && !disabled && (

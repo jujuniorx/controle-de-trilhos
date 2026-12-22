@@ -28,7 +28,7 @@ export default async function RelatorioSerraPage({ searchParams }: { searchParam
         <div>
           <h1 className="page-title">Relatório da serra</h1>
           <p className="page-sub">
-            Trilhos recolhidos na serra (W61 e W62) por mês, com a meta e o pendente. Atualiza sozinho com as barras
+            Trilhos recolhidos na serra por W61 e W62, mês a mês, com a meta e o pendente. Atualiza sozinho com as barras
             lançadas na Usina; baixe a imagem para mandar ao gerente.
           </p>
         </div>

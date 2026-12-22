@@ -54,12 +54,12 @@ export async function OleoEstoque({ areaId, nomeArea }: { areaId: string; nomeAr
         <Kpi rotulo="Óleos guardados" valor={`${fmtNum(totalL)} L`} nota={outros.length ? `Mais ${outros.map((m) => qtdTexto(m.quantidade, m.unidade)).join(' e ')} de ${outros.map((m) => m.nome.toLowerCase()).join(', ')}` : `${litros.length} produtos em litros`} />
         <Kpi rotulo="Abaixo do mínimo" valor={abaixo.length} nota={abaixo.length ? abaixo.map((m) => m.nome).join(' · ') : 'Tudo acima do mínimo'} tom={abaixo.length ? 'alerta' : undefined} />
         <Kpi rotulo="Acaba primeiro" valor={primeiro ? `${primeiro.dias} dias` : '—'} nota={primeiro ? primeiro.m.nome : 'Sem baixas nos últimos 30 dias para prever'} tom={primeiro && primeiro.dias! < 30 ? 'alerta' : undefined} />
-        <Kpi rotulo="Consumo (30 dias)" valor={`${fmtNum(consumoL)} L`} nota={maisUsado && maisUsado.consumo30 > 0 ? `Mais usado: ${maisUsado.nome}` : 'Nenhuma baixa no período'} />
+        <Kpi rotulo="Consumo em 30 dias" valor={`${fmtNum(consumoL)} L`} nota={maisUsado && maisUsado.consumo30 > 0 ? `Mais usado: ${maisUsado.nome}` : 'Nenhuma baixa no período'} />
       </section>
 
       {todos.length === 0 ? (
         <section className="est-bloco">
-          <EstadoVazio titulo="Nenhum produto cadastrado" texto='Toque em "Novo produto" e informe quanto cabe guardado (o tamanho do tambor ou balde).' />
+          <EstadoVazio titulo="Nenhum produto cadastrado" texto='Toque em "Novo produto" e informe quanto cabe guardado, conforme o tambor ou balde.' />
         </section>
       ) : (
         <div className="est-colunas">

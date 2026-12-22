@@ -111,7 +111,7 @@ export default async function RemetidoDetalhePage({ params }: { params: Promise<
             <h3 className="kv-secao-titulo">Caminhão</h3>
             <dl className="kv-grid">
               <div className="kv-item"><div className="kv-label">Cavalo</div><div className="kv-val font-mono">{mov.placaCavalo ?? '—'}</div></div>
-              <div className="kv-item"><div className="kv-label">Carreta(s)</div><div className="kv-val font-mono">{[mov.placaCarreta, mov.placaCarreta2].filter(Boolean).join(' / ') || '—'}</div></div>
+              <div className="kv-item"><div className="kv-label">Carretas</div><div className="kv-val font-mono">{[mov.placaCarreta, mov.placaCarreta2].filter(Boolean).join(' / ') || '—'}</div></div>
               <div className="kv-item"><div className="kv-label">Transportadora</div><div className="kv-val">{mov.transportadora ?? '—'}</div></div>
               {mov.capacidadeCarga != null && (
                 <div className="kv-item"><div className="kv-label">Capacidade de carga</div><div className="kv-val">{Number(mov.capacidadeCarga).toLocaleString('pt-BR')} t</div></div>
@@ -189,7 +189,7 @@ export default async function RemetidoDetalhePage({ params }: { params: Promise<
                       </span>
                       <span className="grupo-meta">
                         {g.tipoMaterial === 'NOVO' && g.fabricante && <>Fabricante: {g.fabricante} · </>}
-                        {g.tipoMaterial === 'NOVO' && <>{g.formaNovo === 'TALA' ? 'Tala (com furos)' : g.formaNovo === 'LISA' ? 'Barra lisa' : 'Lisa ou tala não informado'} · </>}
+                        {g.tipoMaterial === 'NOVO' && <>{g.formaNovo === 'TALA' ? 'Tala com furos' : g.formaNovo === 'LISA' ? 'Barra lisa' : 'Lisa ou tala não informado'} · </>}
                         {g.tipoMaterial === 'REEMPREGO' && <>Classificação: {g.classificacao} · </>}
                         {g.tipoMaterial === 'SUCATA' && (
                           <>Classificações: {[...new Set(g.medicoes.map((m) => m.classificacaoSC).filter(Boolean))].join(', ')} · </>
@@ -207,11 +207,11 @@ export default async function RemetidoDetalhePage({ params }: { params: Promise<
                       <span className="whitespace-nowrap font-mono font-semibold text-ink">{fmtPeso(Number(g.pesoInformado))} t</span>
                     ) : g.perfil === 'TOCO' ? (
                       <span className="whitespace-nowrap text-right font-mono font-semibold text-warn">
-                        - <span className="text-xs font-normal">(aguardando pesagem)</span>
+                        - <span className="text-xs font-normal">· aguardando pesagem</span>
                       </span>
                     ) : (
                       <span className="whitespace-nowrap text-right font-mono font-semibold text-warn">
-                        {fmtPeso(Number(g.pesoInformado ?? g.pesoCalculado ?? 0))} t{g.pesoInformado == null && <span className="text-xs font-normal"> (estimado, a confirmar)</span>}
+                        {fmtPeso(Number(g.pesoInformado ?? g.pesoCalculado ?? 0))} t{g.pesoInformado == null && <span className="text-xs font-normal"> · estimado</span>}
                       </span>
                     )}
                   </div>
@@ -287,10 +287,10 @@ export default async function RemetidoDetalhePage({ params }: { params: Promise<
                 <p className="stat-value">{fmtMetros(totalMetros)} m</p>
               </div>
               <div className="stat-tile">
-                <p className="stat-label">Peso{mov.grupos.some((g) => g.pesoInformado == null) ? ' (até agora)' : ' total'}</p>
+                <p className="stat-label">Peso{mov.grupos.some((g) => g.pesoInformado == null) ? ' até agora' : ' total'}</p>
                 <p className="stat-value accent">{fmtPeso(pesoTotal)} t</p>
                 {mov.grupos.some((g) => g.pesoInformado == null) && (
-                  <p className="stat-unit text-warn">(inclui estimativa, a confirmar)</p>
+                  <p className="stat-unit text-warn">· inclui estimativa</p>
                 )}
               </div>
             </div>

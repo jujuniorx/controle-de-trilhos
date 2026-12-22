@@ -62,7 +62,7 @@ export function CartaoLancamento({
     try {
       return await acao(e, f);
     } catch {
-      return { ok: false, erro: 'Não foi salvo: a tela está desatualizada. Recarregue a página (F5) e tente de novo.' };
+      return { ok: false, erro: 'Não foi salvo: a tela está desatualizada. Recarregue a página e tente de novo.' };
     }
   }, undefined);
   useEffect(() => {

@@ -44,8 +44,8 @@ export async function AlmoxarifadoEstoque({ areaId, nomeArea, busca = '', pratel
       <section aria-label="Totais" className="est-kpis">
         <Kpi rotulo="Materiais" valor={todos.length} nota={`Em ${nomesGrupos.length} ${nomesGrupos.length === 1 ? 'prateleira' : 'prateleiras'}`} />
         <Kpi rotulo="Abaixo do mínimo" valor={abaixo.length} nota={abaixo.length ? abaixo.map((m) => m.nome).join(' · ') : 'Tudo acima do mínimo'} tom={abaixo.length ? 'alerta' : undefined} />
-        <Kpi rotulo="Entradas (7 dias)" valor={atividade.entradas} nota={atividade.ultimaEntrada ? `Última: ${atividade.ultimaEntrada.material}, ${quandoCurto(atividade.ultimaEntrada.quando)}` : 'Nenhuma ainda'} />
-        <Kpi rotulo="Baixas (7 dias)" valor={atividade.baixas} nota={atividade.maisRetirado ? `Mais retirado: ${atividade.maisRetirado}` : 'Nenhuma na semana'} />
+        <Kpi rotulo="Entradas em 7 dias" valor={atividade.entradas} nota={atividade.ultimaEntrada ? `Última: ${atividade.ultimaEntrada.material}, ${quandoCurto(atividade.ultimaEntrada.quando)}` : 'Nenhuma ainda'} />
+        <Kpi rotulo="Baixas em 7 dias" valor={atividade.baixas} nota={atividade.maisRetirado ? `Mais retirado: ${atividade.maisRetirado}` : 'Nenhuma na semana'} />
       </section>
 
       {todos.length === 0 ? (

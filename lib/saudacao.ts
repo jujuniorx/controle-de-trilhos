@@ -20,19 +20,19 @@ export function saudacao(agora: Date = new Date()): string {
 export function saudacaoCompleta(agora: Date = new Date()): string {
   const { diaSemana } = momentoBrasilia(agora);
   if (diaSemana === 0 || diaSemana === 6) return 'Bom fim de semana';
-  if (diaSemana === 5) return 'Boa sexta';
-  if (diaSemana === 1) return 'Boa segunda';
+  if (diaSemana === 5) return 'Boa sexta-feira';
+  if (diaSemana === 1) return 'Boa segunda-feira';
   return saudacao(agora);
 }
 
 const FRASES_POR_MOMENTO: Record<string, string[]> = {
-  madrugada: ['Boa madrugada', 'Que madrugada produtiva'],
+  madrugada: ['Boa madrugada', 'Bom trabalho'],
   manha: ['Bom dia', 'Boa manhã de trabalho', 'Bom dia, bom trabalho'],
-  tarde: ['Boa tarde', 'Boa tarde, bom trabalho', 'Boa tarde, seguimos firme'],
+  tarde: ['Boa tarde', 'Boa tarde, bom trabalho', 'Bom trabalho'],
   noite: ['Boa noite', 'Boa noite, bom descanso'],
-  segunda: ['Boa segunda', 'Bora começar a semana', 'Segunda de trilhos no lugar'],
-  sexta: ['Boa sexta', 'Feliz sexta-feira', 'Chegamos na sexta'],
-  fimDeSemana: ['Bom fim de semana', 'Aproveite o fim de semana'],
+  segunda: ['Boa segunda-feira', 'Boa semana de trabalho'],
+  sexta: ['Boa sexta-feira'],
+  fimDeSemana: ['Bom fim de semana'],
 };
 
 /**

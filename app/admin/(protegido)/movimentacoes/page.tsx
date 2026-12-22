@@ -218,11 +218,11 @@ export default async function MovimentacoesPage({
         <div className="filtros-form grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="filtros-base">
           <div className="field">
-            <label htmlFor="f-inicio">Período (início)</label>
+            <label htmlFor="f-inicio">Início do período</label>
             <input id="f-inicio" type="date" name="dataInicio" defaultValue={filtros.dataInicio} className="h-10" />
           </div>
           <div className="field">
-            <label htmlFor="f-fim">Período (fim)</label>
+            <label htmlFor="f-fim">Fim do período</label>
             <input id="f-fim" type="date" name="dataFim" defaultValue={filtros.dataFim} className="h-10" />
           </div>
           <div className="field">
@@ -273,7 +273,7 @@ export default async function MovimentacoesPage({
             </select>
           </div>
           <div className="field">
-            <label htmlFor="f-class">Classificação (reemprego)</label>
+            <label htmlFor="f-class">Classificação do reemprego</label>
             <select id="f-class" name="classificacao" defaultValue={filtros.classificacao ?? ''} className="h-10">
               <option value="">Todas</option>
               {CLASSIFICACOES_RELATORIO.map((c) => (

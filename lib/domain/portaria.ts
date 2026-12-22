@@ -44,7 +44,7 @@ export function motivoNaoPodeRegistrarChegada(
 ): string | null {
   if (m.saidaPortariaEm) return 'Esta carreta já saiu.';
   if (m.chegadaPortariaEm || m.carretaLiberadaEm) return 'A chegada desta carreta já foi registrada.';
-  if (!placaCavalo && !placaCarreta && !placaCarreta2) return 'Informe ao menos uma placa (cavalo ou carreta) para registrar a chegada.';
+  if (!placaCavalo && !placaCarreta && !placaCarreta2) return 'Informe a placa do cavalo ou da carreta para registrar a chegada.';
   return null;
 }
 
@@ -126,7 +126,7 @@ export function motivoNaoPodeLiberarChegada(
   if (estado === 'SAIU') return 'Este caminhão já saiu.';
   if (estado === 'RECEBIDA') return 'O Pátio já descarregou este caminhão.';
   if (estado === 'LIBERADA') return 'A chegada já foi registrada.';
-  if (!placaCavalo && !placaCarreta && !placaCarreta2) return 'Informe ao menos uma placa (cavalo ou carreta) para registrar a chegada.';
+  if (!placaCavalo && !placaCarreta && !placaCarreta2) return 'Informe a placa do cavalo ou da carreta para registrar a chegada.';
   return null;
 }
 

@@ -41,7 +41,7 @@ export function RetiradaAmostra(p: {
                 {p.opcoesPerfil.map((o) => <option key={o.valor} value={o.rotulo}>{o.rotulo}</option>)}
               </select>
             </div>
-            <div className="field"><label htmlFor={`fa-dia-${p.serie}`}>Solda do dia (opcional)</label><input id={`fa-dia-${p.serie}`} name="soldaDoDia" inputMode="numeric" placeholder="Ex.: 23" className="h-11" /></div>
+            <div className="field"><label htmlFor={`fa-dia-${p.serie}`}>Solda do dia, se houver</label><input id={`fa-dia-${p.serie}`} name="soldaDoDia" inputMode="numeric" placeholder="Ex.: 23" className="h-11" /></div>
             <div className="field sm:col-span-2"><label htmlFor={`fa-br-${p.serie}`}>Baixo relevo</label><input id={`fa-br-${p.serie}`} name="baixoRelevo" placeholder="Ex.: P25603005D" maxLength={40} className="h-11 uppercase" /></div>
           </div>
           {estado?.erro && <p role="alert" className="rounded-lg border border-bad/40 bg-bad/10 p-3 text-sm font-semibold text-bad">{estado.erro}</p>}

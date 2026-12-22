@@ -170,7 +170,7 @@ function metrosDoGrupo(g: GrupoLocal): number {
   return g.medicoes.reduce((acc, m) => acc + metrosDaMedicao(m), 0);
 }
 
-const MSG_PLACA_INVALIDA = 'Placa inválida. Ex.: ABC1D23 (Mercosul) ou CMG1234 (padrão antigo).';
+const MSG_PLACA_INVALIDA = 'Placa inválida. Ex.: ABC1D23 ou CMG1234.';
 const MSG_PELO_MENOS_UMA_PLACA =
   'Informe ao menos uma placa: a do cavalo ou a de uma das carretas.';
 
@@ -212,8 +212,8 @@ function descreverErroValidacao(
   if (!issue) return 'Dados inválidos. Revise os campos e tente novamente.';
   const [raiz, indiceGrupo] = issue.path;
   if (raiz === 'grupos' && typeof indiceGrupo === 'number') {
-    const sufixo = totalGrupos > 1 ? ` (grupo ${indiceGrupo + 1})` : '';
-    return `${issue.message}${sufixo}`;
+    const prefixo = totalGrupos > 1 ? `Grupo ${indiceGrupo + 1}: ` : '';
+    return `${prefixo}${issue.message}`;
   }
   return issue.message;
 }
@@ -576,7 +576,7 @@ export function RecebimentoWizard({
       <h1 className="font-condensed text-xl font-bold uppercase tracking-wide text-ink">Nova descarga — Caminhão</h1>
       {chegada && (
         <p className="mt-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-ink">
-          Dados vindos da Portaria{chegada.placaCarreta || chegada.placaCavalo ? ` (placa ${chegada.placaCarreta || chegada.placaCavalo})` : ''}. Confira e corrija se precisar.
+          Dados vindos da Portaria{chegada.placaCarreta || chegada.placaCavalo ? ` · placa ${chegada.placaCarreta || chegada.placaCavalo}` : ''}. Confira e corrija se precisar.
         </p>
       )}
       <div className="mb-6 mt-3">
@@ -636,7 +636,7 @@ export function RecebimentoWizard({
             pares={paresSubEstacao}
             onChange={(p) => setDados({ ...dados, ...p })}
           />
-          <p className="text-sm text-ink-dim">Transporte: Caminhão (único suportado nesta etapa)</p>
+          <p className="text-sm text-ink-dim">Transporte: caminhão</p>
 
           <div className="rounded-lg border-2 p-3" style={{ borderColor: 'var(--b1)', background: 'color-mix(in srgb, var(--b0) 40%, transparent)' }}>
             <p className="text-sm font-semibold text-primary">Placas * — informe ao menos uma</p>
@@ -662,7 +662,7 @@ export function RecebimentoWizard({
 
             {mostrarCarreta2 ? (
               <div className="field mt-2">
-                <label htmlFor="f-carreta2">2ª carreta (opcional)</label>
+                <label htmlFor="f-carreta2">2ª carreta, se houver</label>
                 <input
                   id="f-carreta2"
                 aria-invalid={Boolean(errosDados.placaCarreta2)}
@@ -700,7 +700,7 @@ export function RecebimentoWizard({
           </div>
 
           <div className="field">
-            <label htmlFor="f-transportadora">Transportadora (opcional)</label>
+            <label htmlFor="f-transportadora">Transportadora, se houver</label>
             <input
               id="f-transportadora"
               className="h-12 uppercase"
@@ -717,8 +717,8 @@ export function RecebimentoWizard({
             {errosDados.responsavelPatio && <p className="erro-campo" role="alert"><IconeAlerta size={18} aria-hidden="true" />{errosDados.responsavelPatio}</p>}
           </div>
           <div className="field">
-          <label htmlFor="f-obs">Observação (opcional)</label>
-          <textarea id="f-obs" rows={3} maxLength={500} className="min-h-[5rem] w-full" placeholder="Algo que o Administrativo precisa saber (avaria, falta de material, aviso...)" value={dados.observacao ?? ''} onChange={(e) => setDados({ ...dados, observacao: e.target.value })} />
+          <label htmlFor="f-obs">Observação, se houver</label>
+          <textarea id="f-obs" rows={3} maxLength={500} className="min-h-[5rem] w-full" placeholder="Ex.: avaria, falta de material, aviso" value={dados.observacao ?? ''} onChange={(e) => setDados({ ...dados, observacao: e.target.value })} />
         </div>
           <button className="btn btn-primary btn-lg h-12" onClick={proximoDeDados}>
             Próximo
@@ -793,7 +793,7 @@ export function RecebimentoWizard({
                     <div className="field">
                       <label>Qual fabricante?</label>
                       <input
-                        aria-label={`Fabricante (outros) do Grupo ${grupos.indexOf(g) + 1}`}
+                        aria-label={`Outro fabricante do Grupo ${grupos.indexOf(g) + 1}`}
                         className="h-10"
                         value={g.fabricanteOutro ?? ''}
                         onChange={(e) => atualizarGrupo(g.clientId, { fabricanteOutro: e.target.value })}
@@ -878,7 +878,7 @@ export function RecebimentoWizard({
             )}
             {!(grupoAtivo.tipoMaterial === 'SUCATA' && draft.sc === 'JACARE') && (
             <div className="field flex-1 min-w-[180px]">
-              <label htmlFor="f-comprimento">Comprimento (m)</label>
+              <label htmlFor="f-comprimento">Comprimento em metros</label>
             <input
               id="f-comprimento"
               ref={campoComprimento}
@@ -915,7 +915,7 @@ export function RecebimentoWizard({
                     key={i}
                     aria-label={`Medida ${i + 1} do jacaré`}
                     className="h-11"
-                    placeholder={`Medida ${i + 1} (m)`}
+                    placeholder={`Medida ${i + 1} em metros`}
                     inputMode="numeric"
                     value={valor}
                     onChange={(e) => {
@@ -963,7 +963,7 @@ export function RecebimentoWizard({
               <div key={m.clientId} className="medicao-row px-3">
                 <span>
                   {m.classificacaoSC === 'JACARE'
-                    ? `Jacaré (4 medidas) · ${fmtMetros(m.comprimento)} · 1 unidade`
+                    ? `Jacaré, 4 medidas · ${fmtMetros(m.comprimento)} · 1 unidade`
                     : `${m.quantidade} ${m.quantidade === 1 ? 'barra' : 'barras'} de ${fmtMetros(m.comprimento)}`}
                   {m.classificacaoSC && m.classificacaoSC !== 'JACARE' ? ` — ${m.classificacaoSC}` : ''}
                 </span>
@@ -999,7 +999,7 @@ export function RecebimentoWizard({
               </p>
             )}
             <p>
-              Carreta(s): {[dados.placaCarreta, dados.placaCarreta2].filter(Boolean).join(' / ') || '—'}
+              Carretas: {[dados.placaCarreta, dados.placaCarreta2].filter(Boolean).join(' / ') || '—'}
             </p>
             <p>Cavalo: {dados.placaCavalo || '—'}</p>
             <p>Transportadora: {dados.transportadora || '—'}</p>
@@ -1025,7 +1025,7 @@ export function RecebimentoWizard({
                   return (
                     <tr key={g.clientId}>
                       <td>
-                        Grupo {i + 1} ({rotuloPerfil(g.perfil)})
+                        Grupo {i + 1} · {rotuloPerfil(g.perfil)}
                       </td>
                       <td>{g.tipoMaterial}</td>
                       <td className="text-right font-mono">{fmtMetros(metros)}</td>
@@ -1034,7 +1034,7 @@ export function RecebimentoWizard({
                           'Fator não cadastrado'
                         ) : g.tipoMaterial === 'SUCATA' ? (
                           <>
-                            {fmtToneladas(peso)} <span className="text-xs text-warn">(estimado)</span>
+                            {fmtToneladas(peso)} <span className="text-xs text-warn">· estimado</span>
                           </>
                         ) : (
                           fmtToneladas(peso)

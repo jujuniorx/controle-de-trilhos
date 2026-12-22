@@ -25,7 +25,7 @@ export async function lancarVendaDiretaAction(
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return { ok: false, erro: 'Informe a data.' };
   if (!TURMAS_GERACAO_LANCAMENTO.some((t) => t.codigo === turma)) return { ok: false, erro: 'Escolha a equipe.' };
-  if (!Number.isFinite(metros) || metros <= 0) return { ok: false, erro: 'Informe os metros (maior que zero).' };
+  if (!Number.isFinite(metros) || metros <= 0) return { ok: false, erro: 'Informe os metros, com valor maior que zero.' };
 
   await prisma.vendaDiretaGeracao.create({
     data: { data: new Date(`${data}T00:00:00Z`), turma: turma as TurmaGeracao, metros, observacao },

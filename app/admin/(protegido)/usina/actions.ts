@@ -115,7 +115,7 @@ function texto(v: FormDataEntryValue | null, max = 300): string | null {
   return s === '' ? null : s;
 }
 
-const erroNumero = { ok: false, erro: 'Use só números (use vírgula nos decimais).' };
+const erroNumero = { ok: false, erro: 'Use só números, com vírgula nos decimais.' };
 
 export async function salvarComposicaoAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
   await requireAdmin();

@@ -14,7 +14,7 @@ export function Secao({ titulo, children }: { titulo: string; children: ReactNod
 export function CampoObservacao({ id, valor, aoMudar, desabilitado }: { id: string; valor: string; aoMudar: (v: string) => void; desabilitado: boolean }) {
   return (
     <div className="field rounded-xl border border-warn/40 bg-warn/10 p-3">
-      <label htmlFor={id}>Observação para o Pátio (opcional)</label>
+      <label htmlFor={id}>Observação para o Pátio, se houver</label>
       <textarea
         id={id}
         rows={3}

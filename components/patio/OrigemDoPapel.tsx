@@ -38,7 +38,7 @@ export function OrigemDoPapel({
 
   return (
     <fieldset className="papel-carga">
-      <legend>Do papel da carga (opcional)</legend>
+      <legend>Do papel da carga, se houver</legend>
       <div className="papel-campos">
         <div className="field">
           <label htmlFor="f-sub">Sub</label>

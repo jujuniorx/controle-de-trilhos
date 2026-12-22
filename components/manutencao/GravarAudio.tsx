@@ -69,12 +69,12 @@ export function GravarAudio({ audio, onPronto, onApagar }: { audio: string; onPr
         try {
           const dataUrl = await paraDataUrl(blob);
           if (dataUrl.length > TAMANHO_MAX) {
-            setErro('O áudio ficou longo demais para enviar. Grave de novo, mais curto (até 1 minuto).');
+            setErro('O áudio ficou longo demais para enviar. Grave de novo, com até 1 minuto.');
             return;
           }
           onPronto(dataUrl, dur);
         } catch {
-          setErro('Não consegui guardar o áudio. Tente gravar de novo.');
+          setErro('Não foi possível guardar o áudio. Tente gravar de novo.');
         }
       };
       gravador.current = g;
@@ -88,7 +88,7 @@ export function GravarAudio({ audio, onPronto, onApagar }: { audio: string; onPr
         if (s >= MAXIMO_S) g.state === 'recording' && g.stop();
       }, 250);
     } catch {
-      setErro('Não deu para usar o microfone. Libere o microfone para o site ou escreva o que aconteceu.');
+      setErro('Não foi possível usar o microfone. Libere o microfone para o site ou escreva o que aconteceu.');
     }
   }
 

@@ -67,7 +67,7 @@ export function EnviarGuardados() {
     <div className={`mt-faixa ${qtd ? 'mt-faixa--guardado' : 'mt-faixa--ok'}`} role="status">
       <span>
         {qtd
-          ? `${qtd} ${qtd === 1 ? 'relato guardado' : 'relatos guardados'} no celular. ${ocupado ? 'Enviando...' : 'Vai ser enviado quando o sinal voltar.'}`
+          ? `${qtd} ${qtd === 1 ? 'relato guardado' : 'relatos guardados'} no celular. ${ocupado ? 'Enviando...' : 'Será enviado quando o sinal voltar.'}`
           : msg}
       </span>
       {qtd > 0 && !ocupado && (

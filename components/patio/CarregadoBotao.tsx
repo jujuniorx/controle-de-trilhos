@@ -28,7 +28,7 @@ export function CarregadoBotao({ id }: { id: string }) {
           })
         }
       >
-        {pendente ? 'Aguarde...' : 'Já carreguei'}
+        {pendente ? 'Aguarde...' : 'Confirmar carregamento'}
       </button>
       {erro && <p role="alert" className="text-sm text-bad">{erro}</p>}
     </div>

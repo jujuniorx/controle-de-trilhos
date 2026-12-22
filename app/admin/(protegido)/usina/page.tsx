@@ -262,7 +262,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
         )}
 
         <details className="card lan-semana-tabela">
-          <summary>Ver a semana (tabela)</summary>
+          <summary>Ver a semana em tabela</summary>
           <div className="space-y-3 pt-2">
           <CabecalhoSemana semana={est.semana} ajuda="Lance cada dia e salve tudo de uma vez." />
           <FormularioUsina acao={salvarEstaleiroSemanaAction} rotuloBotao="Salvar a semana">
@@ -331,7 +331,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
               <p className="text-sm">Corte: {fmtMetros(l.periodo.corteM)} m · Carregamento: {fmtMetros(l.periodo.carregamentoM)} m</p>
               <p className="text-sm">Barras: {l.periodo.quantidade} · Deixadas na via: {fmtMetros(l.periodo.deixadaViaM)} m</p>
               <p className="text-xs text-ink-muted">
-                Mês: {fmtMetros(l.mes.totalM)} m de {fmtMetros(l.mes.metaM)} m da meta (carregado + deixado)
+                Mês: {fmtMetros(l.mes.totalM)} m de {fmtMetros(l.mes.metaM)} m da meta, somando carregado e deixado
               </p>
               <div className="meta-mes-barra" role="progressbar" aria-label={`${l.rotulo}: meta do mês`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, (l.mes.totalM / Math.max(1, l.mes.metaM)) * 100))}>
                 <span className={l.mes.metaAlcancada ? 'meta-mes-ok' : ''} style={{ width: `${Math.min(100, (l.mes.totalM / Math.max(1, l.mes.metaM)) * 100)}%` }} />
@@ -423,7 +423,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
           ))}
         </div>
         <details className="card lan-semana-tabela">
-          <summary>Ver a semana (tabela)</summary>
+          <summary>Ver a semana em tabela</summary>
           <div className="space-y-3 pt-2">
           <CabecalhoSemana semana={est.semana} ajuda="Lance cada dia e salve tudo de uma vez." />
           <FormularioUsina acao={salvarSerraSemanaAction} rotuloBotao="Salvar a semana">
@@ -486,8 +486,8 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                 { nome: 'perda', rotulo: 'Soldas reprovadas', tipo: 'inteiro', valor: c.hoje.perda, ontem: c.ontem.perda, producao: true, naoRepetir: true },
                 { nome: 'local', rotulo: 'Local', tipo: 'texto', valor: c.hoje.local, ontem: c.ontem.local, placeholder: 'ZRX' },
                 { nome: 'sub', rotulo: 'Sub', tipo: 'texto', valor: c.hoje.sub, ontem: c.ontem.sub, placeholder: '170' },
-                { nome: 'inicio', rotulo: 'Início (macro 1)', tipo: 'hora', valor: c.hoje.inicio, ontem: c.ontem.inicio, placeholder: '07:00', producao: true },
-                { nome: 'termino', rotulo: 'Término (macro 9)', tipo: 'hora', valor: c.hoje.termino, ontem: c.ontem.termino, placeholder: '17:00', producao: true },
+                { nome: 'inicio', rotulo: 'Início, macro 1', tipo: 'hora', valor: c.hoje.inicio, ontem: c.ontem.inicio, placeholder: '07:00', producao: true },
+                { nome: 'termino', rotulo: 'Término, macro 9', tipo: 'hora', valor: c.hoje.termino, ontem: c.ontem.termino, placeholder: '17:00', producao: true },
             ]}
               observacao={{ setor: 'caminhao', valor: c.hoje.observacao, ontem: c.ontem.observacao }}
               situacoes={[{ rotulo: 'Operação', observacao: 'Operação Rumo' }, { rotulo: 'Folga', observacao: 'Folga', semProducao: true }, { rotulo: 'Deslocamento', observacao: 'Deslocamento', semProducao: true }, { rotulo: 'Faixa negada', observacao: 'Faixa negada', semProducao: true }]}
@@ -498,7 +498,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
           ))}
         </div>
         <details className="card lan-semana-tabela">
-          <summary>Ver a semana (tabela)</summary>
+          <summary>Ver a semana em tabela</summary>
           <div className="space-y-3 pt-2">
           <CabecalhoSemana semana={est.semana} ajuda="Lance cada dia e salve tudo de uma vez." />
           <FormularioUsina acao={salvarCaminhoesSemanaAction} rotuloBotao="Salvar a semana">
@@ -515,8 +515,8 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                         <th className="py-2 text-right">Solda reprovada</th>
                         <th className="py-2">Local</th>
                         <th className="py-2">Sub</th>
-                        <th className="py-2">Início (macro 1)</th>
-                        <th className="py-2">Término (macro 9)</th>
+                        <th className="py-2">Início, macro 1</th>
+                        <th className="py-2">Término, macro 9</th>
                         <th className="py-2">Observação</th>
                       </tr>
                     </thead>
@@ -575,7 +575,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
         <GirosDoBo giros={girosTela} />
 
         <details className="card lan-semana-tabela">
-          <summary>Ver a semana (tabela)</summary>
+          <summary>Ver a semana em tabela</summary>
           <div className="space-y-3 pt-2">
           <CabecalhoSemana semana={est.semana} ajuda="Para cada trilheiro: a chegada na usina abre um giro novo; depois o B.O. e a partida. Em cada dia, lance só as barras descarregadas naquele dia: o sistema soma no giro." />
           <FormularioUsina acao={salvarTrilheirosSemanaAction} rotuloBotao="Salvar a semana">

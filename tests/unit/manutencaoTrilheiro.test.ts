@@ -54,7 +54,7 @@ describe('prazo do trilheiro na usina', () => {
     expect(fraseDoPrazo(4, 6)).toBe('Sai em 2 dias');
     expect(fraseDoPrazo(5, 6)).toBe('Sai em 1 dia');
     expect(fraseDoPrazo(6, 6)).toBe('Último dia na usina');
-    expect(fraseDoPrazo(7, 6)).toBe('Estourou o prazo · 1 dia a mais');
+    expect(fraseDoPrazo(7, 6)).toBe('Prazo vencido · 1 dia a mais');
     expect(fraseDoPrazo(1, 6)).toBe('Chegou hoje · sai em 5 dias');
   });
 });

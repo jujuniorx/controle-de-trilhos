@@ -161,7 +161,7 @@ export default async function VagoesPage({ searchParams }: { searchParams: Promi
                   </ul>
                   <p className="vg-estoque">
                     <span className={`badge ${m.movimentaEstoque ? 'badge-ok' : 'badge-muted'}`}>{m.movimentaEstoque ? 'Tira do estoque' : 'Não mexe no estoque'}</span>
-                    <span className="text-ink-muted">{m.movimentaEstoque ? 'Os TLS saem do estoque de trilhos.' : 'Fica registrado, mas o estoque não muda (já estava na planilha).'}</span>
+                    <span className="text-ink-muted">{m.movimentaEstoque ? 'Os TLS saem do estoque de trilhos.' : 'Fica registrado, mas o estoque não muda, porque já estava na planilha.'}</span>
                   </p>
                 </article>
               ))}
@@ -221,7 +221,7 @@ export default async function VagoesPage({ searchParams }: { searchParams: Promi
 
           {avulsos.length > 0 && (
             <section className="card space-y-3">
-              <h2 className="card-title">Lançados um a um (antes do checklist)</h2>
+              <h2 className="card-title">Lançados um a um, antes do checklist</h2>
               <div className="tbl-wrap tbl-cards tbl-acoes-fixas">
                 <table>
                   <thead>

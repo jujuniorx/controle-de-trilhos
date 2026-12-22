@@ -79,7 +79,7 @@ export function FormRemetidoVagao() {
     setProximoId(id);
     setTextoColado('');
     setColando(false);
-    setAvisoColar(naoLidas.length > 0 ? `${lidos.length} vagões adicionados. ${naoLidas.length} linha(s) não reconhecida(s): ${naoLidas.join(' | ')}` : '');
+    setAvisoColar(naoLidas.length > 0 ? `${lidos.length} vagões adicionados. Linhas não reconhecidas: ${naoLidas.length}. ${naoLidas.join(' | ')}` : '');
   }
 
   function validarNaTela(): string | null {
@@ -176,7 +176,7 @@ export function FormRemetidoVagao() {
             <span className="hint">Mais de uma: separe com barra.</span>
           </div>
           <div className="field">
-            <label htmlFor="rv-valor">Valor da NF (R$)</label>
+            <label htmlFor="rv-valor">Valor da NF em reais</label>
             <input id="rv-valor" className="h-11 font-mono" inputMode="decimal" placeholder="1.063.017,60" value={valorNf} onChange={(e) => setValorNf(e.target.value)} />
           </div>
         </div>
@@ -228,7 +228,7 @@ export function FormRemetidoVagao() {
                     ))}
                   </select>
                 ) : (
-                  <p className="flex h-11 items-center text-sm text-ink-muted">Sem fabricante (N/A)</p>
+                  <p className="flex h-11 items-center text-sm text-ink-muted">Sem fabricante</p>
                 )}
                 <input
                   aria-label={`Quantidade de TLS da linha ${i + 1}`}

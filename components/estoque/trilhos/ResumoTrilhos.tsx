@@ -167,8 +167,8 @@ export function ResumoTrilhos({ saldos, lancamentos }: { saldos: Saldo[]; lancam
                     {d.tls} TLS de reemprego {d.perfil}
                   </b>
                 </span>
-              ))}{' '}
-              (312 m cada).
+              ))}
+              . Cada TLS tem 312 m.
             </p>
           )}
         </section>

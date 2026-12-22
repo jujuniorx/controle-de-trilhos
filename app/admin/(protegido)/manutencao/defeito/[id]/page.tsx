@@ -23,8 +23,8 @@ export default async function FichaDefeitoAdmin({ params }: { params: Promise<{ 
     { quando: d.lancadoEm, texto: `Relatado por ${d.lancadoPorNome}`, detalhe: rotuloGravidade(d.gravidade as Gravidade) },
     {
       quando: d.assumidoEm,
-      texto: d.assumidoEm ? `${d.assumidoPorNome} pegou para arrumar` : 'Ninguém pegou ainda',
-      detalhe: d.assumidoEm ? `${formatarDuracao(d.assumidoEm.getTime() - d.lancadoEm.getTime())} depois do relato` : `esperando há ${formatarDuracao(agora - d.lancadoEm.getTime())}`,
+      texto: d.assumidoEm ? `${d.assumidoPorNome} assumiu o serviço` : 'Aguardando a manutenção',
+      detalhe: d.assumidoEm ? `${formatarDuracao(d.assumidoEm.getTime() - d.lancadoEm.getTime())} depois do relato` : `aguardando há ${formatarDuracao(agora - d.lancadoEm.getTime())}`,
     },
     ...servicos.map((s) => ({
       quando: s.feitoEm,
@@ -32,7 +32,7 @@ export default async function FichaDefeitoAdmin({ params }: { params: Promise<{ 
       detalhe: s.minutos ? `${formatarMinutos(s.minutos)} de serviço` : undefined,
     })),
   ];
-  if (concluido) passos.push({ quando: d.concluidoEm, texto: `Fechado por ${d.concluidoPorNome ?? d.feitoPor}`, detalhe: d.concluidoEm ? `${formatarDuracao(d.concluidoEm.getTime() - d.lancadoEm.getTime())} do relato até fechar` : undefined });
+  if (concluido) passos.push({ quando: d.concluidoEm, texto: `Concluído por ${d.concluidoPorNome ?? d.feitoPor}`, detalhe: d.concluidoEm ? `${formatarDuracao(d.concluidoEm.getTime() - d.lancadoEm.getTime())} do relato até a conclusão` : undefined });
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-5">
@@ -45,12 +45,12 @@ export default async function FichaDefeitoAdmin({ params }: { params: Promise<{ 
           <h1 className="font-condensed text-3xl font-bold uppercase tracking-wide text-ink">{nomeDoDefeito(d.parte, d.item)}</h1>
         </div>
         <span className={`badge ${concluido ? 'badge-ok' : d.status === 'AGUARDANDO_PECA' ? 'badge-info' : d.status === 'ASSUMIDO' ? 'badge-warn' : 'badge-err'}`}>
-          {concluido ? 'Arrumado' : d.status === 'AGUARDANDO_PECA' ? 'Esperando peça' : d.status === 'ASSUMIDO' ? 'Em serviço' : 'Ninguém pegou ainda'}
+          {concluido ? 'Concluído' : d.status === 'AGUARDANDO_PECA' ? 'Aguardando peça' : d.status === 'ASSUMIDO' ? 'Em andamento' : 'Aguardando a manutenção'}
         </span>
       </div>
 
       <section className="card space-y-3">
-        <h2 className="card-title">O que relataram</h2>
+        <h2 className="card-title">Relato</h2>
         <p className="text-lg text-ink">&ldquo;{d.descricao}&rdquo;</p>
         <p className="text-sm text-ink-muted">
           {d.lancadoPorNome} · {diaHora(d.lancadoEm)} · {rotuloGravidade(d.gravidade as Gravidade)}
@@ -69,7 +69,7 @@ export default async function FichaDefeitoAdmin({ params }: { params: Promise<{ 
       </section>
 
       <section className="card space-y-3">
-        <h2 className="card-title">Caminho até arrumar</h2>
+        <h2 className="card-title">Andamento</h2>
         <ol className="space-y-3">
           {passos.map((p, i) => (
             <li key={i} className="flex gap-3 text-sm">
@@ -85,7 +85,7 @@ export default async function FichaDefeitoAdmin({ params }: { params: Promise<{ 
 
       {servicos.length > 0 ? (
         <section className="space-y-3">
-          <h2 className="section-title">{servicos.length === 1 ? 'Serviço feito' : `Serviços feitos (${servicos.length})`}</h2>
+          <h2 className="section-title">{servicos.length === 1 ? 'Serviço feito' : `Serviços feitos: ${servicos.length}`}</h2>
           {servicos.map((s) => (
             <article key={s.id} className="card space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -98,7 +98,7 @@ export default async function FichaDefeitoAdmin({ params }: { params: Promise<{ 
               </div>
               <p className="text-ink">{s.servico}</p>
               {s.audios.map((a) => (
-                <audio key={a.id} controls preload="metadata" src={`/manutencao/audio/${a.id}`} className="w-full" aria-label={`Áudio de quem arrumou, ${a.segundos} segundos`} />
+                <audio key={a.id} controls preload="metadata" src={`/manutencao/audio/${a.id}`} className="w-full" aria-label={`Áudio de quem fez o serviço, ${a.segundos} segundos`} />
               ))}
               <dl className="grid gap-2 text-sm sm:grid-cols-3">
                 <div>
@@ -121,7 +121,7 @@ export default async function FichaDefeitoAdmin({ params }: { params: Promise<{ 
                       <tr>
                         <th className="p-2 text-left">Peça</th>
                         <th className="p-2 text-left">Quantidade</th>
-                        <th className="p-2 text-left">De onde veio</th>
+                        <th className="p-2 text-left">Origem</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -131,7 +131,7 @@ export default async function FichaDefeitoAdmin({ params }: { params: Promise<{ 
                           <td data-label="Quantidade" className="p-2 font-mono">
                             {formatarQuantidade(p.quantidade)} {p.unidade}
                           </td>
-                          <td data-label="De onde veio" className="p-2">{nomeDaOrigem(p.origem)}</td>
+                          <td data-label="Origem" className="p-2">{nomeDaOrigem(p.origem)}</td>
                         </tr>
                       ))}
                     </tbody>

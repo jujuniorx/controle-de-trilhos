@@ -62,7 +62,7 @@ export default function AcessoPatioPage() {
       </form>
 
       <Link href="/" className="btn btn-ghost mt-6 h-12 w-full">
-        Voltar ao início (trocar de setor)
+        Voltar ao início
       </Link>
       <Link href="/privacidade" className="mt-2 text-center text-xs text-ink-dim underline hover:text-ink">
         Privacidade e cookies

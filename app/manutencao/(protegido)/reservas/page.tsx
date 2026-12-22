@@ -10,7 +10,7 @@ import { formatarQuantidade } from '@/lib/domain/manutencaoTrilheiro';
 
 export const dynamic = 'force-dynamic';
 
-const MOTIVO: Record<string, string> = { ENTRADA: 'chegou', USO: 'usou', AJUSTE: 'contou' };
+const MOTIVO: Record<string, string> = { ENTRADA: 'deu entrada em', USO: 'usou', AJUSTE: 'ajustou' };
 const PESO: Record<string, number> = { ZERADA: 0, ABAIXO: 1, NO_MINIMO: 2, OK: 3 };
 
 /** Peças reserva da usina: a manutenção diz o que precisa ter e quanto tem. Serviço com peça "do estoque" dá baixa sozinho. */
@@ -47,11 +47,11 @@ export default async function PaginaReservas() {
         {lista.length > 0 && <span className={`mt-pill mt-pill--${abaixo ? 'PAROU' : 'OK'}`}>{abaixo ? `${abaixo} para repor` : 'Tudo em dia'}</span>}
       </div>
       <p className="mt-sub" style={{ margin: 0 }}>
-        O que precisa ter na usina para não parar. Quando um serviço usa peça &ldquo;do estoque da usina&rdquo; com o mesmo nome, ela baixa sozinha, e a manutenção recebe aviso quando fica abaixo do mínimo.
+        Peças que a usina precisa manter em estoque. A baixa é automática quando um serviço usa uma peça da lista, e a manutenção é avisada quando o saldo fica abaixo do mínimo.
       </p>
       <NovaReserva />
       {lista.length === 0 ? (
-        <p className="mt-vazio">Nenhuma peça na lista ainda. Comece pelas que mais faltam: pino da garra, mangueiras, filtros.</p>
+        <p className="mt-vazio">Nenhuma peça na lista. Comece pelas mais usadas: pino da garra, mangueiras, filtros.</p>
       ) : (
         lista.map((r) => <CartaoReserva key={r.id} r={r} />)
       )}

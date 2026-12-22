@@ -89,7 +89,7 @@ export async function confirmarSaidaAction(id: string): Promise<ResultadoPortari
   }
 }
 
-/** Carreta que chegou sem aviso do Pátio: a Portaria cria o envio já com a chegada registrada. */
+/** Carreta sem aviso prévio do Pátio: a Portaria cria o envio já com a chegada registrada. */
 export async function novoEnvioPortariaAction(entrada: unknown): Promise<ResultadoPortaria> {
   const ator = await requirePortaria();
   const parsed = novoEnvioPortariaSchema.safeParse(entrada);

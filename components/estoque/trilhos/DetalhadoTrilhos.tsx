@@ -71,7 +71,7 @@ function ChaveModo({ modo, href, ate }: { modo: ModoTabela; href: Props['href'];
   );
 }
 
-const NOME_TIPO: Record<string, string> = { TLS: 'TLS', LISA: 'Barras lisas', TALA: 'Talas (com furos)', CURTA12: 'Curtas 12 m', MENOR12: 'Menores de 12 m', BARRA: 'Barras' };
+const NOME_TIPO: Record<string, string> = { TLS: 'TLS', LISA: 'Barras lisas', TALA: 'Talas com furos', CURTA12: 'Curtas 12 m', MENOR12: 'Menores de 12 m', BARRA: 'Barras' };
 
 function rotuloLinha(s: Saldo): string {
   if (s.secao === 'NOVO') {

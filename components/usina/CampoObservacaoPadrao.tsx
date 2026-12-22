@@ -50,7 +50,7 @@ export function SeletorObservacao({
             ))
           ),
         )}
-        <option value={OUTRO}>Outro (escrever)</option>
+        <option value={OUTRO}>Outro</option>
       </select>
       {opcao && (
         <input
@@ -58,7 +58,7 @@ export function SeletorObservacao({
           onChange={(e) => mudar(opcao, e.target.value)}
           maxLength={400}
           className="h-11 w-full"
-          placeholder={livre ? 'Escreva a observação' : 'Complemento (opcional)'}
+          placeholder={livre ? 'Escreva a observação' : 'Complemento, se houver'}
           aria-label={`${livre ? 'Observação' : 'Complemento'}: ${rotulo}`}
         />
       )}

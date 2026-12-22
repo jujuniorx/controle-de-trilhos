@@ -11,7 +11,7 @@ import { guardarRelato, novoClienteId } from './filaOffline';
 const GRAVIDADES = [
   { id: 'PAROU', nome: 'Parou o trilheiro' },
   { id: 'RESTRICAO', nome: 'Funciona com restrição' },
-  { id: 'AVISO', nome: 'Só aviso' },
+  { id: 'AVISO', nome: 'Apenas aviso' },
 ] as const;
 
 export function FormDefeito({
@@ -55,7 +55,7 @@ export function FormDefeito({
     try {
       setFoto(await reduzirFoto(f));
     } catch {
-      setErroFoto('Não consegui abrir essa foto. Tente outra.');
+      setErroFoto('Não foi possível abrir a foto. Tente outra.');
     }
   }
 
@@ -64,11 +64,11 @@ export function FormDefeito({
     : !parte
       ? 'Escolha onde está o problema.'
       : lobster && !item
-        ? 'Escolha o que deu na Lobster.'
+        ? 'Escolha o problema da Lobster.'
         : !gravidade
           ? lobster
-            ? 'Diga como está a Lobster.'
-            : 'Diga como está o trilheiro.'
+            ? 'Informe como está a Lobster.'
+            : 'Informe como está o trilheiro.'
           : descricao.trim().length < 3 && !audio
             ? 'Escreva o que aconteceu ou grave um áudio.'
             : null;
@@ -100,7 +100,7 @@ export function FormDefeito({
         });
         setGuardado(true);
       } catch {
-        setErro('Sem sinal e não deu para guardar no celular. Tente de novo quando tiver sinal.');
+        setErro('Sem sinal, e não foi possível guardar no celular. Tente de novo quando houver sinal.');
       }
     };
     try {
@@ -139,7 +139,7 @@ export function FormDefeito({
       <div className="mt-card mt-form" role="status" style={{ alignItems: 'center', textAlign: 'center' }}>
         <b className="mt-h2">Guardado no celular</b>
         <p className="mt-sub" style={{ margin: 0 }}>
-          Está sem sinal agora. O relato fica guardado e é enviado sozinho quando o sinal voltar, é só abrir o sistema de novo.
+          Sem sinal no momento. O relato está guardado e será enviado quando o sinal voltar e o sistema for aberto.
         </p>
         <button type="button" className="mt-btn mt-btn--cheio" onClick={relatarOutro}>
           Relatar outro problema
@@ -177,7 +177,7 @@ export function FormDefeito({
 
       {lobster && (
         <div>
-          <p className="mt-passo">O que deu na Lobster?</p>
+          <p className="mt-passo">Qual é o problema na Lobster?</p>
           <div className="mt-opcoes">
             {itensLobster.map((i) => (
               <button key={i.id} type="button" className="mt-opcao" aria-pressed={item === i.id} onClick={() => setItem(i.id)}>
@@ -228,7 +228,7 @@ export function FormDefeito({
         </div>
       ) : (
         <button type="button" className="mt-foto-botao" onClick={() => arquivo.current?.click()}>
-          <IconeCamera size={18} /> Tirar foto (opcional)
+          <IconeCamera size={18} /> Adicionar foto, se quiser
         </button>
       )}
       {erroFoto && <p className="mt-erro">{erroFoto}</p>}

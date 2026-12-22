@@ -36,7 +36,7 @@ export function SituacoesEscala({ situacoes, emUso, acoes, onFechar }: { situaco
           setConfirmarApagar(null);
         } else setErro(r.erro ?? 'Não foi possível salvar.');
       } catch {
-        setErro('Não foi salvo: esta tela está desatualizada. Recarregue a página (F5).');
+        setErro('Não foi salvo: esta tela está desatualizada. Recarregue a página.');
       }
     });
   }

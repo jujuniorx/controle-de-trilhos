@@ -108,7 +108,7 @@ export default async function PatioHomePage() {
         <FundoTrilhos />
         <div className="patio-hero-texto">
           <p className="patio-hero-saudacao">{saudacaoCompleta()}!</p>
-          <h1 className="patio-hero-titulo">O que vamos registrar?</h1>
+          <h1 className="patio-hero-titulo">O que deseja registrar?</h1>
           <p className="patio-hero-sub">
             {[
               paraDescarregar > 0 ? `${paraDescarregar} para descarregar` : null,
@@ -151,7 +151,7 @@ export default async function PatioHomePage() {
 
       {carretas.length > 0 && (
         <section aria-label="Cargas na Portaria" className="space-y-2">
-          <h2 className="font-condensed text-xl font-bold uppercase tracking-wide text-warn">Cargas na Portaria (carregar)</h2>
+          <h2 className="font-condensed text-xl font-bold uppercase tracking-wide text-warn">Na Portaria, para carregar</h2>
           {carretas.map((c) => (
             <CarretaNaPortaria
               key={c.id}
@@ -203,7 +203,7 @@ export default async function PatioHomePage() {
 
       {liberadas.length > 0 && (
         <section aria-label="Caminhões na Portaria para descarregar" className="space-y-2">
-          <h2 className="font-condensed text-xl font-bold uppercase tracking-wide text-ok">Caminhões na Portaria (descarregar)</h2>
+          <h2 className="font-condensed text-xl font-bold uppercase tracking-wide text-ok">Na Portaria, para descarregar</h2>
           {liberadas.map((c) => (
             <div key={c.id} className={`card space-y-3 border-2 ${c.descarregadaEm ? 'border-warn' : 'border-ok'}`}>
               <Link href={`/patio/recebimentos/novo?chegada=${c.id}`} className="patio-card-link transition hover:brightness-110">

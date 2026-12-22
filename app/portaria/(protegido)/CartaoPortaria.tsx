@@ -155,12 +155,12 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
             <BuscaMotorista telefone={v.motoristaTelefone} excluirId={item.id} desabilitado={pendente || saiu} aoEscolher={(d) => setV((a) => ({ ...a, ...d }))} />
           </div>
           <Secao titulo="Motorista">
-            {campo('transportadora', 'Empresa (transportadora)')}
+            {campo('transportadora', 'Transportadora')}
             {campo('motoristaNome', 'Motorista')}
           </Secao>
           <Secao titulo="Caminhão">
             {campo('placaCarreta', 'Placa da carreta', { maxLength: 7, placeholder: 'ABC1D23 ou CMG1234', placa: true })}
-            {campo('placaCarreta2', 'Placa da 2ª carreta (opcional)', { maxLength: 7, placeholder: 'ABC1D23 ou CMG1234', placa: true })}
+            {campo('placaCarreta2', 'Placa da 2ª carreta, se houver', { maxLength: 7, placeholder: 'ABC1D23 ou CMG1234', placa: true })}
             {campo('placaCavalo', 'Placa do cavalo', { maxLength: 7, placeholder: 'ABC1D23 ou CMG1234', placa: true })}
           </Secao>
           <Secao titulo="Carga">
@@ -170,8 +170,8 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
             <CampoLocais id={`${item.id}-destino`} rotulo="Destino" locais={origens} value={v.destino} onChange={(x) => set('destino')({ target: { value: x } })} disabled={pendente || saiu} />
           </Secao>
           <div className="grid grid-cols-2 gap-2">
-            {campo('capacidadeCarga', 'Limite de carga (t)', { inputMode: 'decimal', maxLength: 6, placeholder: 'ex.: 48 (máx. 200)' })}
-            {campo('comprimentoCarreta', 'Comprimento da carreta (m)', { inputMode: 'decimal', maxLength: 6, placeholder: 'ex.: 15,5 (máx. 60)' })}
+            {campo('capacidadeCarga', 'Limite de carga em toneladas', { inputMode: 'decimal', maxLength: 6, placeholder: 'Ex.: 48' })}
+            {campo('comprimentoCarreta', 'Comprimento da carreta em metros', { inputMode: 'decimal', maxLength: 6, placeholder: 'Ex.: 15,5' })}
           </div>
           <CampoObservacao id={`${item.id}-observacao`} valor={v.observacao} aoMudar={(x) => setV((a) => ({ ...a, observacao: x }))} desabilitado={pendente || saiu} />
 
@@ -193,7 +193,7 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
 
           {saiu && (
             <button type="button" className="btn btn-ghost h-12 w-full" disabled={pendente} onClick={() => executar(() => desfazerSaidaAction(item.id))}>
-              {pendente ? 'Aguarde...' : 'Desfazer saída (voltar para a portaria)'}
+              {pendente ? 'Aguarde...' : 'Desfazer saída'}
             </button>
           )}
 

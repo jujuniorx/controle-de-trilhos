@@ -71,7 +71,7 @@ export function TrocaTopo({ perfis, fabricantes, perfilSalvo, fabricanteSalvo, h
   return (
     <div ref={formRef} className="contents">
       <div className="field">
-        <label htmlFor="perfil">Trilho (perfil)</label>
+        <label htmlFor="perfil">Trilho</label>
         <select
           id="perfil"
           name="perfil"
@@ -85,7 +85,7 @@ export function TrocaTopo({ perfis, fabricantes, perfilSalvo, fabricanteSalvo, h
         </select>
         <input type="hidden" name="hora_troca_perfil" value={horaPerfil} />
         {(perfil === 'UIC60' || perfil === 'GB60') && (
-          <p className="hint">Não soldar UIC 60 com GB 60 (orientação da engenharia).</p>
+          <p className="hint">Não soldar UIC 60 com GB 60, por orientação da engenharia.</p>
         )}
       </div>
       <div className="field">

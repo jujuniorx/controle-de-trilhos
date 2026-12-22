@@ -178,7 +178,7 @@ export async function avisarReservaBaixa(nomes: readonly string[]): Promise<void
   await enviarAvisoPush(
     {
       titulo: nomes.length === 1 ? 'Peça reserva abaixo do mínimo' : `${nomes.length} peças reserva abaixo do mínimo`,
-      corpo: `${nomes.join(', ')}. Hora de repor.`,
+      corpo: `${nomes.join(', ')}. É preciso repor.`,
       url: '/manutencao/reservas',
     },
     'MANUTENCAO',
@@ -258,7 +258,7 @@ export interface EnvioChecklist {
 }
 
 /**
- * Grava o checklist. Cada "Tem problema" com "avisar a manutenção" marcado vira um defeito na fila
+ * Grava o checklist. Cada "Com problema" com "avisar a manutenção" marcado vira um defeito na fila
  * (na parte que a pergunta indica). A manutenção e o Administrativo recebem um aviso só.
  */
 export async function enviarChecklist(e: EnvioChecklist, ator: Ator): Promise<{ ok: true; id: string; defeitos: number } | { ok: false; erro: string }> {

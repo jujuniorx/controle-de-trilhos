@@ -77,7 +77,7 @@ function dataBr(iso: string): string {
 function validar(r: Rascunho): string[] {
   const erros: string[] = [];
   if (!r.data) erros.push('Informe a data.');
-  if (!r.origem) erros.push('Escolha a origem (ZSO ou LSE).');
+  if (!r.origem) erros.push('Escolha a origem: ZSO ou LSE.');
   if (r.responsavel.trim().length < 3) erros.push('Informe quem está preenchendo.');
   const vistos = new Map<string, string>();
   r.cargas.forEach((c, ci) => {
@@ -85,7 +85,7 @@ function validar(r: Rascunho): string[] {
     c.vagoes.forEach((v, vi) => {
       const cod = codigo(v);
       if (!cod) erros.push(`${onde}: informe o código do vagão ${vi + 1}.`);
-      else if (!CODIGO_VAGAO_RE.test(cod)) erros.push(`${onde}: o código do vagão ${vi + 1} está incompleto (3 letras, 6 números e 1 dígito, ex.: PER-355358-2).`);
+      else if (!CODIGO_VAGAO_RE.test(cod)) erros.push(`${onde}: o código do vagão ${vi + 1} está incompleto. Ex.: PER-355358-2.`);
       else if (vistos.has(cod)) erros.push(`${onde}: o vagão ${cod} já foi lançado (${vistos.get(cod)}).`);
       else vistos.set(cod, onde);
     });
@@ -97,7 +97,7 @@ function validar(r: Rascunho): string[] {
       if (l.marca === 'OUTROS' && !l.fabricanteOutro.trim()) erros.push(`${ondeL}: informe o nome do fabricante.`);
       if (barrasLinha(l) < 1) erros.push(`${ondeL}: informe as barras lisas ou as talas.`);
       const cm = comprLinha(l);
-      if (!(cm >= 1 && cm <= 30)) erros.push(`${ondeL}: informe o comprimento da barra (entre 1 e 30 m).`);
+      if (!(cm >= 1 && cm <= 30)) erros.push(`${ondeL}: informe o comprimento da barra, entre 1 e 30 m.`);
     });
   });
   return erros;
@@ -360,7 +360,7 @@ export function ChecklistVagaoForm() {
           <input id="chk-resp" className="h-11" value={r.responsavel} onChange={(e) => mudarCabecalho({ responsavel: e.target.value })} autoComplete="name" />
         </div>
         <div className="field">
-          <label htmlFor="chk-nf">Nota fiscal (opcional)</label>
+          <label htmlFor="chk-nf">Nota fiscal, se houver</label>
           <input id="chk-nf" className="h-11" inputMode="numeric" value={r.nf} onChange={(e) => mudarCabecalho({ nf: e.target.value })} />
         </div>
       </section>
@@ -532,7 +532,7 @@ export function ChecklistVagaoForm() {
       </button>
 
       <div className="field">
-        <label htmlFor="chk-obs">Observação (opcional)</label>
+        <label htmlFor="chk-obs">Observação, se houver</label>
         <input id="chk-obs" className="h-11" maxLength={500} value={r.observacao} onChange={(e) => mudarCabecalho({ observacao: e.target.value })} />
       </div>
 

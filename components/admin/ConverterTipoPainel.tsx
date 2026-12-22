@@ -40,7 +40,7 @@ export function ConverterTipoPainel({ movimentacaoId, tipoAtual }: { movimentaca
     <section className="card space-y-3 p-4">
       <p className="text-sm font-semibold">Tipo da movimentação</p>
       <p className="text-xs text-ink-muted">
-        Use quando o lançamento saiu com o tipo errado (por exemplo, carregamento lançado como descarga). Medições, NF e grupos continuam os mesmos.
+        Use quando o lançamento saiu com o tipo errado, por exemplo, um remetido lançado como recebido. Medições, NF e grupos continuam os mesmos.
       </p>
       {!aberto ? (
         <button className="btn h-11" onClick={() => setAberto(true)}>

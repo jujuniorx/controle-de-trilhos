@@ -39,7 +39,7 @@ export async function ajustarSaldoTrilhoAction(_: ResultadoFormUsina | undefined
   let fabricante: Posicao['fabricante'] = null;
   if (secao === 'NOVO') {
     const t = String(formData.get('tipo') ?? '') as (typeof TIPOS_NOVO)[number];
-    if (!TIPOS_NOVO.includes(t)) return { ok: false, erro: 'Escolha o tipo (TLS, lisa, tala, curta).' };
+    if (!TIPOS_NOVO.includes(t)) return { ok: false, erro: 'Escolha o tipo.' };
     tipo = t;
     fabricante = normalizarFabricante(String(formData.get('fabricante') ?? ''));
     if (!fabricante) return { ok: false, erro: 'Escolha o fabricante.' };
@@ -52,7 +52,7 @@ export async function ajustarSaldoTrilhoAction(_: ResultadoFormUsina | undefined
   if (lida == null || !Number.isFinite(lida) || lida === 0) return { ok: false, erro: 'Informe a quantidade. Não pode ser zero.' };
   const valor = direcao === 'SAI' ? -lida : lida;
   const motivo = String(formData.get('motivo') ?? '').trim().replace(/\s+/g, ' ').slice(0, 300);
-  if (motivo.replace(/[^\p{L}]/gu, '').length < 10) return { ok: false, erro: 'Escreva o motivo do ajuste (ao menos 10 letras).' };
+  if (motivo.replace(/[^\p{L}]/gu, '').length < 10) return { ok: false, erro: 'Escreva o motivo do ajuste com ao menos 10 letras.' };
   const ehTls = tipo === 'TLS';
   if (ehTls && !Number.isInteger(valor)) return { ok: false, erro: 'TLS é em quantidade inteira.' };
   const metros = ehTls ? valor * 312 : Math.round(valor * 1000) / 1000;
@@ -71,7 +71,7 @@ export async function salvarSapAction(_: ResultadoFormUsina | undefined, formDat
     const bruto = String(formData.get(item) ?? '').trim();
     if (!bruto) continue;
     const n = lerNumero(bruto);
-    if (n == null || !Number.isFinite(n) || n < 0) return { ok: false, erro: 'Use só números (toneladas) nos campos do SAP.' };
+    if (n == null || !Number.isFinite(n) || n < 0) return { ok: false, erro: 'Use só números, em toneladas, nos campos do SAP.' };
     await salvarValorSap(item, Math.round(n * 1000) / 1000, ator.nome);
     mudou.push(`${item}=${n}`);
   }

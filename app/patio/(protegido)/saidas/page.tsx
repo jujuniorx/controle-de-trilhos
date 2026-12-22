@@ -81,7 +81,7 @@ export default async function SaidasCarretasPage({
 
       <p className="mt-3 text-sm text-ink-muted">
         {saidas.length === 0 ? 'Nenhum registro' : `${saidas.length} ${saidas.length === 1 ? 'registro' : 'registros'}`}
-        {saidas.length === 100 ? ' (mostrando os 100 mais recentes)' : ''}
+        {saidas.length === 100 ? ' · 100 mais recentes' : ''}
       </p>
 
       <div className="mt-2 space-y-2">

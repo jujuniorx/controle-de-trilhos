@@ -99,7 +99,7 @@ export const GRUPOS_CHECKLIST = [
 ] as const;
 
 export const TIPOS_PERGUNTA = [
-  { id: 'OK_PROBLEMA', nome: 'Tudo certo / Tem problema' },
+  { id: 'OK_PROBLEMA', nome: 'Tudo certo / Com problema' },
   { id: 'TEXTO', nome: 'Texto' },
   { id: 'NUMERO', nome: 'Número' },
 ] as const;

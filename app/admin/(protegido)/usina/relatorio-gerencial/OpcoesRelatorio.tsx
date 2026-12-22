@@ -40,7 +40,7 @@ export function OpcoesRelatorio({
 
       {modo === 'diario' && (
         <div className="space-y-1">
-          <label className="kv-label" htmlFor="desde">De (opcional)</label>
+          <label className="kv-label" htmlFor="desde">De, se quiser um período</label>
           <input id="desde" name="desde" type="date" defaultValue={varios ? desde : ''} max={data} onChange={aplicar} className="h-11" />
         </div>
       )}

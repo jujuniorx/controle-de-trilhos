@@ -131,7 +131,7 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
               ) : (
                 <>
                   <div className="kv-item"><div className="kv-label">Cavalo</div><div className="kv-val font-mono">{mov.placaCavalo ?? '—'}</div></div>
-                  <div className="kv-item"><div className="kv-label">Carreta(s)</div><div className="kv-val font-mono">{[mov.placaCarreta, mov.placaCarreta2].filter(Boolean).join(' / ') || '—'}</div></div>
+                  <div className="kv-item"><div className="kv-label">Carretas</div><div className="kv-val font-mono">{[mov.placaCarreta, mov.placaCarreta2].filter(Boolean).join(' / ') || '—'}</div></div>
                 </>
               )}
               {mov.tipoTransporte === 'OUTRO' && (
@@ -210,7 +210,7 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
                   </span>
                   <span className="grupo-meta">
                     {g.tipoMaterial === 'NOVO' && g.fabricante && <>Fabricante: {g.fabricante} · </>}
-                    {g.tipoMaterial === 'NOVO' && g.formaNovo && <>{g.formaNovo === 'TALA' ? 'Tala (com furos)' : 'Barra lisa'} · </>}
+                    {g.tipoMaterial === 'NOVO' && g.formaNovo && <>{g.formaNovo === 'TALA' ? 'Tala com furos' : 'Barra lisa'} · </>}
                     {g.tipoMaterial === 'REEMPREGO' && <>Classificação: {g.classificacao} · </>}
                     {pecasDoGrupo(g.medicoes)} {pecasDoGrupo(g.medicoes) === 1 ? 'barra' : 'barras'} · {fmtMetros(g.metrosTotal)} m
                   </span>
@@ -218,7 +218,7 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
                 {g.tipoMaterial === 'SUCATA' && g.pesoInformado == null ? (
                   <span className="whitespace-nowrap text-right font-mono">
                     <span className="font-semibold text-ink">{fmtPeso(Number(g.pesoInformado ?? g.pesoCalculado ?? 0))} t</span>{' '}
-                    <span className="text-xs text-warn">(estimado, a confirmar)</span>
+                    <span className="text-xs text-warn">· estimado</span>
                   </span>
                 ) : (
                   <span className="whitespace-nowrap font-mono font-semibold text-ink">{fmtPeso(Number(g.pesoInformado ?? g.pesoCalculado ?? 0))} t</span>
@@ -286,7 +286,7 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
             <p className="stat-value">{fmtPeso(resumo.pesoNovoReemprego)} <span className="text-base">t</span></p>
             <p className="stat-unit">NOVO + REEMPREGO</p>
             <div className="mt-2 rounded px-3 py-2 text-sm" style={{ background: 'var(--warn-bg)', color: 'var(--warn)' }}>
-              SUCATA — peso estimado <b>{fmtPeso(resumo.pesoSucataEstimado)} t</b> (a confirmar)
+              SUCATA — peso estimado <b>{fmtPeso(resumo.pesoSucataEstimado)} t</b> · a confirmar
             </div>
           </div>
         ) : (
@@ -317,11 +317,11 @@ export default async function RecebimentoDetalhePage({ params }: { params: Promi
             <p className="stat-value">{fmtMetros(mov.grupos.reduce((acc, g) => acc + Number(g.metrosTotal), 0))} m</p>
           </div>
           <div className="stat-tile">
-            <p className="stat-label">Peso{resumo.pendente ? ' (até agora)' : ' total'}</p>
+            <p className="stat-label">Peso{resumo.pendente ? ' até agora' : ' total'}</p>
             <p className="stat-value accent">
               {fmtPeso(resumo.pendente ? resumo.pesoNovoReemprego + resumo.pesoSucataEstimado : resumo.pesoTotal ?? 0)} t
             </p>
-            {resumo.pendente && <p className="stat-unit text-warn">(inclui estimativa de sucata, a confirmar)</p>}
+            {resumo.pendente && <p className="stat-unit text-warn">· inclui sucata estimada</p>}
           </div>
         </div>
       </section>

@@ -22,7 +22,7 @@ interface Resposta {
   avisar: boolean;
 }
 
-/** Checklist da descarga no celular: cada item "Tudo certo" ou "Tem problema" (e o que tem). */
+/** Checklist da descarga no celular: cada item "Tudo certo" ou "Com problema" (e o que tem). */
 export function FormChecklist({ perguntas, trilheiros, inicial }: { perguntas: PerguntaTela[]; trilheiros: { cod: string; sub: string }[]; inicial: string | null }) {
   const [clienteId] = useState(() => novoClienteId());
   const [trilheiro, setTrilheiro] = useState<string | null>(inicial);
@@ -81,7 +81,7 @@ export function FormChecklist({ perguntas, trilheiros, inicial }: { perguntas: P
         <p className="mt-sub" style={{ margin: 0 }}>
           {feito.problemas
             ? `${feito.problemas} ${feito.problemas === 1 ? 'item com problema' : 'itens com problema'}${feito.defeitos ? `: ${feito.defeitos} ${feito.defeitos === 1 ? 'foi' : 'foram'} para a fila da manutenção` : ''}.`
-            : 'Tudo certo em todos os itens.'}{' '}
+            : 'Todos os itens sem problema.'}{' '}
           O Administrativo já recebeu.
         </p>
         <Link href="/manutencao" className="mt-btn mt-btn--cheio">
@@ -111,7 +111,7 @@ export function FormChecklist({ perguntas, trilheiros, inicial }: { perguntas: P
           <input id="ck-camada" value={camada} onChange={(e) => setCamada(e.target.value)} maxLength={40} placeholder="Ex.: 4ª camada" />
         </div>
         <div className="mt-campo">
-          <label htmlFor="ck-lobster">Operador da Lobster (Portex)</label>
+          <label htmlFor="ck-lobster">Operador da Lobster</label>
           <input id="ck-lobster" value={opLobster} onChange={(e) => setOpLobster(e.target.value)} maxLength={60} />
         </div>
         <div className="mt-campo">
@@ -135,7 +135,7 @@ export function FormChecklist({ perguntas, trilheiros, inicial }: { perguntas: P
             <legend className="mt-ck-titulo">
               <span className={`mt-ck-grupo mt-ck-grupo--${p.grupo}`}>{p.grupo === 'LOBSTER' ? 'Lobster' : 'Trilheiro'}</span>
               <b>{p.texto}</b>
-              {!p.obrigatoria && <span className="mt-meta">(opcional)</span>}
+              {!p.obrigatoria && <span className="mt-meta">não obrigatório</span>}
             </legend>
             {p.tipo === 'OK_PROBLEMA' ? (
               <>
@@ -144,15 +144,15 @@ export function FormChecklist({ perguntas, trilheiros, inicial }: { perguntas: P
                     <IconeCheck size={18} strokeWidth={2.8} /> Tudo certo
                   </button>
                   <button type="button" className="mt-ck-resp mt-ck-resp--prob" aria-pressed={prob} onClick={() => mudar(p.id, { valor: 'PROBLEMA' }, p.avisaManutencao)}>
-                    <IconeAlerta size={18} strokeWidth={2.4} /> Tem problema
+                    <IconeAlerta size={18} strokeWidth={2.4} /> Com problema
                   </button>
                 </div>
                 {prob && (
                   <>
                     <textarea
                       className="mt-entrada mt-ck-detalhe"
-                      aria-label={`O que tem em ${p.texto}`}
-                      placeholder={p.dica ?? 'O que tem?'}
+                      aria-label={`Problema em ${p.texto}`}
+                      placeholder={p.dica ?? 'Qual é o problema?'}
                       maxLength={500}
                       rows={2}
                       value={r?.detalhe ?? ''}
@@ -161,7 +161,7 @@ export function FormChecklist({ perguntas, trilheiros, inicial }: { perguntas: P
                     {p.avisaManutencao && (
                       <label className="mt-marcar mt-ck-avisar">
                         <input type="checkbox" checked={r?.avisar ?? true} onChange={(e) => mudar(p.id, { avisar: e.target.checked }, p.avisaManutencao)} />
-                        Avisar a manutenção (vira um problema na fila)
+                        Avisar a manutenção
                       </label>
                     )}
                   </>
@@ -196,7 +196,7 @@ export function FormChecklist({ perguntas, trilheiros, inicial }: { perguntas: P
         {enviando ? 'Enviando...' : 'Enviar checklist'}
       </button>
       <p className="mt-meta" style={{ textAlign: 'center', margin: 0 }}>
-        {falta ?? 'Vai para o Administrativo e, o que tiver problema, para a fila da manutenção.'}
+        {falta ?? 'O checklist vai para o Administrativo. Os itens com problema vão também para a manutenção.'}
       </p>
     </form>
   );

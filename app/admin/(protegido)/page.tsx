@@ -62,9 +62,9 @@ const GRUPOS: { titulo: string; secoes: Secao[] }[] = [
 
 type Tarefa = { href: string; texto: string; botao: string; urgente?: boolean };
 
-/** "O que precisa de você agora": cada linha é uma tarefa com o botão que leva a ela. */
+/** "Requer atenção": cada linha é uma tarefa com o botão que leva a ela. */
 function Tarefas({ itens }: { itens: Tarefa[] }) {
-  if (itens.length === 0) return <p className="card text-ink">Tudo em dia. Nada esperando por você agora.</p>;
+  if (itens.length === 0) return <p className="card text-ink">Tudo em dia. Nenhuma pendência no momento.</p>;
   return (
     <ul className="tarefas">
       {itens.map((t) => (
@@ -169,13 +169,13 @@ export default async function AdminInicioPage() {
             {saudacaoRotativa()}, {primeiroNome}
           </p>
           <p className="saudacao-hero-sub">
-            {tarefas.length === 0 ? 'Tudo em dia por aqui.' : 'Veja abaixo o que precisa de você.'}
+            {tarefas.length === 0 ? 'Tudo em dia por aqui.' : 'Confira abaixo o que requer atenção.'}
           </p>
         </div>
       </section>
 
       <section className="space-y-3" aria-labelledby="inicio-agora">
-        <h2 id="inicio-agora" className="section-title">O que precisa de você agora</h2>
+        <h2 id="inicio-agora" className="section-title">Requer atenção</h2>
         <Tarefas itens={tarefas} />
       </section>
 
@@ -232,7 +232,7 @@ export default async function AdminInicioPage() {
                   href="/admin/manutencao"
                   rotulo={s.trilheiro}
                   valor={s.dia ? `${s.dia} de ${s.prazo}` : '—'}
-                  detalhe={s.naUsina ? `${s.frase} (dias úteis)` : s.frase}
+                  detalhe={s.naUsina ? `${s.frase} · dias úteis` : s.frase}
                   alerta={s.estado === 'ESTOUROU' || parou.length > 0}
                   itens={itens}
                 />

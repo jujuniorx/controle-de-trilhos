@@ -67,7 +67,7 @@ export function FormPergunta({ pergunta, onFechar }: { pergunta?: PerguntaEditav
         <>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="avisaManutencao" checked={avisa} onChange={(e) => setAvisa(e.target.checked)} className="h-5 w-5" />
-            Oferecer &ldquo;avisar a manutenção&rdquo; (o problema vira um defeito na fila)
+            Oferecer &ldquo;avisar a manutenção&rdquo;: o problema vira um defeito na fila
           </label>
           {avisa && (
             <div className="grid gap-3 sm:grid-cols-2">

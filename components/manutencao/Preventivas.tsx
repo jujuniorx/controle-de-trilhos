@@ -26,7 +26,7 @@ export function RegistrarFeita({ planoId, hoje, nome }: { planoId: string; hoje:
           <input id={`quem-${planoId}`} name="feitoPor" required maxLength={120} defaultValue={nome} />
         </div>
         <div className="mt-campo">
-          <label htmlFor={`obs-${planoId}`}>Observação (opcional)</label>
+          <label htmlFor={`obs-${planoId}`}>Observação, se houver</label>
           <input id={`obs-${planoId}`} name="observacao" maxLength={500} />
         </div>
         {estado?.erro && <p className="mt-erro">{estado.erro}</p>}
@@ -57,17 +57,17 @@ export function NovoPlano({ trilheiro }: { trilheiro: string }) {
         </div>
         <div className="mt-opcoes">
           <button type="button" className="mt-opcao" aria-pressed={modo === 'DIAS'} onClick={() => setModo('DIAS')}>
-            <b>De tantos em tantos dias</b>
+            <b>Por intervalo de dias</b>
             <span>Ex.: a cada 30 dias</span>
           </button>
           <button type="button" className="mt-opcao" aria-pressed={modo === 'PASSAGEM'} onClick={() => setModo('PASSAGEM')}>
             <b>A cada passagem</b>
-            <span>Toda vez que vem à usina</span>
+            <span>Sempre que o trilheiro vem à usina</span>
           </button>
         </div>
         {modo === 'DIAS' && (
           <div className="mt-campo">
-            <label htmlFor="dias-plano">A cada quantos dias</label>
+            <label htmlFor="dias-plano">Intervalo em dias</label>
             <input id="dias-plano" name="dias" type="number" inputMode="numeric" min={1} max={730} required placeholder="30" />
           </div>
         )}

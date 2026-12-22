@@ -23,7 +23,7 @@ const CAMPO_LABEL: Record<string, string> = {
   placaCavalo: 'Cavalo',
   placaCarreta: 'Carreta 1',
   placaCarreta2: 'Carreta 2',
-  responsavelPatio: 'Responsável (Pátio)',
+  responsavelPatio: 'Responsável no Pátio',
   observacao: 'Observação do Pátio',
 };
 
@@ -57,11 +57,11 @@ const ACAO_INFO: Record<string, { titulo: string; setor: Setor }> = {
   MEDICAO_REABERTA: { titulo: 'Pátio voltou a medir', setor: 'Pátio' },
   // Portaria
   PORTARIA_DADOS: { titulo: 'Dados do motorista/caminhão salvos', setor: 'Portaria' },
-  PORTARIA_CRIOU_ENVIO: { titulo: 'Remetido criado pela Portaria (carreta chegou sem aviso)', setor: 'Portaria' },
+  PORTARIA_CRIOU_ENVIO: { titulo: 'Remetido criado pela Portaria, sem aviso prévio', setor: 'Portaria' },
   CARRETA_CHEGOU: { titulo: 'Carreta chegou na Portaria', setor: 'Portaria' },
   CARRETA_LIBERADA: { titulo: 'Carreta liberada pelo Pátio', setor: 'Pátio' },
   LIBERACAO_DESFEITA: { titulo: 'Liberação desfeita pelo Pátio', setor: 'Pátio' },
-  CARRETA_SAIU: { titulo: 'Carreta saiu (Portaria)', setor: 'Portaria' },
+  CARRETA_SAIU: { titulo: 'Carreta saiu', setor: 'Portaria' },
   // Recebimento
   CRIACAO: { titulo: 'Recebido criado pelo Pátio', setor: 'Pátio' },
   PESO_INFORMADO: { titulo: 'Peso da sucata informado/corrigido', setor: 'Administrativo' },

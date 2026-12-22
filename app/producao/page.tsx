@@ -97,7 +97,7 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
         <Bloco className="card prod-dia" aberto={!dia}>
           <summary>
             <span>
-              <b>{dia ? `${dia.soldadores} · ${rotuloPerfil(dia.perfil)} · ${dia.fabricante}` : 'Comece por aqui: soldador e trilho do dia'}</b>
+              <b>{dia ? `${dia.soldadores} · ${rotuloPerfil(dia.perfil)} · ${dia.fabricante}` : 'Informe o soldador e o trilho do dia'}</b>
               <small>{dataTexto.split('-').reverse().join('/')}{dia ? ' · toque para corrigir ou trocar o trilho' : ''}</small>
             </span>
           </summary>
@@ -135,8 +135,8 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
                   {/* Sem campo próprio: o motivo do corte vai na descrição da parada. O texto já salvo continua guardado. */}
                   <input type="hidden" name={`justificativa_${hora}`} value={l?.justificativaCorte ?? ''} />
                   <Bloco className="prod-mais col-span-2" aberto={paradasDaLinha(l?.paradas).length > 0 || paradasEmAndamento(l?.paradas).length > 0}>
-                    <summary>Teve parada nesta hora?</summary>
-                    <p className="mb-2 text-sm text-ink-muted">Marque quando parou e quando voltou. O tempo é calculado sozinho. Depois escolha o motivo.</p>
+                    <summary>Paradas nesta hora</summary>
+                    <p className="mb-2 text-sm text-ink-muted">Informe o início e o fim. O tempo é calculado automaticamente. Depois, escolha o motivo.</p>
                     <ParadasDaHora data={dataTexto} hora={hora} salvas={paradasDaLinha(l?.paradas).length} maximo={MAX_PARADAS_HORA}>
                     <table className="tabela-paradas w-full text-sm">
                       <thead className="text-xs uppercase text-ink-muted">
@@ -162,12 +162,12 @@ export default async function ProducaoPage({ searchParams }: { searchParams: Pro
                     </ParadasDaHora>
                   </Bloco>
                   <Bloco className="prod-mais col-span-2" aberto={trocaPerfilHora.has(hora) || trocaFabricanteHora.has(hora)}>
-                    <summary>Trocou o trilho ou a marca?</summary>
+                    <summary>Troca de trilho ou marca</summary>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="field"><label htmlFor={`troca_perfil_${hora}`}>Trocou o trilho para</label>
+                      <div className="field"><label htmlFor={`troca_perfil_${hora}`}>Novo trilho</label>
                         <select id={`troca_perfil_${hora}`} name={`troca_perfil_${hora}`} defaultValue={trocaPerfilHora.get(hora) ?? ''} className="h-11"><option value="">Mantém</option>{opcoesPerfil.map((p) => <option key={p} value={p}>{rotuloPerfil(p)}</option>)}</select>
                       </div>
-                      <div className="field"><label htmlFor={`troca_fabricante_${hora}`}>Trocou a marca para</label>
+                      <div className="field"><label htmlFor={`troca_fabricante_${hora}`}>Nova marca</label>
                         <select id={`troca_fabricante_${hora}`} name={`troca_fabricante_${hora}`} defaultValue={trocaFabricanteHora.get(hora) ?? ''} className="h-11"><option value="">Mantém</option>{FABRICANTES_PRODUCAO.map((f) => <option key={f} value={f}>{f}</option>)}</select>
                       </div>
                     </div>

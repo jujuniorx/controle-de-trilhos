@@ -45,17 +45,17 @@ function FormAjuste() {
               </select>
             </div>
             <div className="field">
-              <label htmlFor="aj-tipo">Tipo (novo)</label>
+              <label htmlFor="aj-tipo">Tipo do trilho novo</label>
               <select id="aj-tipo" name="tipo" className="h-11" defaultValue="LISA">
                 <option value="TLS">TLS</option>
                 <option value="LISA">Barra lisa</option>
-                <option value="TALA">Tala (com furos)</option>
+                <option value="TALA">Tala com furos</option>
                 <option value="CURTA12">Curta 12 m</option>
                 <option value="MENOR12">Menor de 12 m</option>
               </select>
             </div>
             <div className="field">
-              <label htmlFor="aj-fab">Fabricante (novo)</label>
+              <label htmlFor="aj-fab">Fabricante do trilho novo</label>
               <select id="aj-fab" name="fabricante" className="h-11" defaultValue="PANGANG">
                 <option value="NIPPON">Nippon</option>
                 <option value="EVRAZ">Evraz</option>
@@ -95,7 +95,7 @@ function FormAjuste() {
               </select>
             </div>
             <div className="field">
-              <label htmlFor="aj-qtd">Quantidade (metros; TLS em unidades)</label>
+              <label htmlFor="aj-qtd">Quantidade em metros. TLS em unidades</label>
               <input id="aj-qtd" name="quantidade" inputMode="decimal" className="h-11" required />
             </div>
           </div>
@@ -129,7 +129,7 @@ export async function EstoqueTrilhos({ params }: { params: ParamsTrilhos }) {
           </p>
           <form action={carregarSaldoInicialAction}>
             <button type="submit" className="btn btn-primary h-11">
-              Carregar saldo da planilha (até 24/11/2026)
+              Carregar saldo da planilha até 24/11/2026
             </button>
           </form>
         </div>

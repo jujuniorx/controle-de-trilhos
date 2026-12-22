@@ -48,7 +48,7 @@ export function NovaReserva() {
             <input id="r-minimo" name="minimo" inputMode="decimal" required defaultValue="1" />
           </div>
           <div className="mt-campo">
-            <label htmlFor="r-saldo">Tem hoje</label>
+            <label htmlFor="r-saldo">Saldo atual</label>
             <input id="r-saldo" name="saldo" inputMode="decimal" required defaultValue="0" />
           </div>
         </div>
@@ -67,7 +67,7 @@ export function NovaReserva() {
 }
 
 type Modo = null | 'ENTRADA' | 'AJUSTE' | 'MINIMO';
-const ROTULO: Record<Exclude<Modo, null>, string> = { ENTRADA: 'Quanto chegou?', AJUSTE: 'Quanto tem agora?', MINIMO: 'Mínimo na usina' };
+const ROTULO: Record<Exclude<Modo, null>, string> = { ENTRADA: 'Quantidade recebida', AJUSTE: 'Quantidade contada', MINIMO: 'Mínimo na usina' };
 
 /** Uma peça reserva: saldo contra o mínimo, e entrada, ajuste, mínimo ou tirar da lista. */
 export function CartaoReserva({ r }: { r: ReservaTela }) {
@@ -111,24 +111,24 @@ export function CartaoReserva({ r }: { r: ReservaTela }) {
       ) : (
         <div className="mt-chips-botoes">
           <button type="button" className="mt-chip-btn" onClick={() => setModo('ENTRADA')}>
-            <IconeMais size={14} strokeWidth={2.6} /> Chegou peça
+            <IconeMais size={14} strokeWidth={2.6} /> Registrar entrada
           </button>
           <button type="button" className="mt-chip-btn" onClick={() => setModo('AJUSTE')}>
-            Contei de novo
+            Ajustar saldo
           </button>
           <button type="button" className="mt-chip-btn" onClick={() => setModo('MINIMO')}>
-            Mudar mínimo
+            Alterar mínimo
           </button>
           <form
             action={acao}
             onSubmit={(e) => {
-              if (!window.confirm(`Tirar ${r.nome} da lista de reserva?`)) e.preventDefault();
+              if (!window.confirm(`Remover ${r.nome} da lista de peças reserva?`)) e.preventDefault();
             }}
           >
             <input type="hidden" name="id" value={r.id} />
             <input type="hidden" name="tipo" value="TIRAR" />
             <button type="submit" className="mt-chip-btn">
-              Tirar da lista
+              Remover da lista
             </button>
           </form>
         </div>

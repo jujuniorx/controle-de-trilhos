@@ -54,7 +54,7 @@ export function BaixarImagemSerra({ svgId, nomeArquivo }: { svgId: string; nomeA
   return (
     <div className="flex flex-col items-start gap-1">
       <button type="button" className="btn btn-primary" onClick={baixar} disabled={gerando}>
-        {gerando ? 'Gerando…' : 'Baixar imagem (PNG)'}
+        {gerando ? 'Gerando…' : 'Baixar imagem'}
       </button>
       {erro && <span className="text-sm text-red-500" role="alert">{erro}</span>}
     </div>

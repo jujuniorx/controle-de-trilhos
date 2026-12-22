@@ -57,7 +57,7 @@ export interface SituacaoTrilheiro {
   dia: number | null;
   prazo: number;
   estado: EstadoPrazo | null;
-  /** "Sai em 2 dias", "Estourou o prazo · 1 dia a mais" ou a fase do giro quando não está na usina. */
+  /** "Sai em 2 dias", "Prazo vencido · 1 dia a mais" ou a fase do giro quando não está na usina. */
   frase: string;
   saidaPrevista: string | null;
   local: string | null;
@@ -227,7 +227,7 @@ export async function assumirDefeito(id: string, ator: Ator): Promise<ResultadoA
   const d = await prisma.manutDefeito.findUnique({ where: { id }, select: { trilheiro: true, parte: true, item: true } });
   if (d) {
     await enviarAvisoPush(
-      { titulo: `${d.trilheiro} · defeito assumido`, corpo: `${nomeDoDefeito(d.parte, d.item)}: ${ator.nome} está cuidando.`, url: `/manutencao/defeito/${id}` },
+      { titulo: `${d.trilheiro} · defeito assumido`, corpo: `${nomeDoDefeito(d.parte, d.item)}: ${ator.nome} assumiu o serviço.`, url: `/manutencao/defeito/${id}` },
       'TRILHEIRO',
     );
   }
@@ -243,12 +243,12 @@ export async function devolverDefeito(id: string, ator: Ator & { podeTudo: boole
     where: { id, status: 'ASSUMIDO', servicos: { none: {} }, ...(ator.podeTudo ? {} : { assumidoPorId: ator.userId }) },
     data: { status: 'ABERTO', assumidoPorId: null, assumidoPorNome: null, assumidoEm: null },
   });
-  if (r.count === 0) return { ok: false, erro: 'Só quem pegou pode devolver, e antes de registrar algum serviço.' };
+  if (r.count === 0) return { ok: false, erro: 'Só quem assumiu pode devolver, antes de registrar algum serviço.' };
   const d = await prisma.manutDefeito.findUnique({ where: { id }, select: { trilheiro: true, parte: true, item: true } });
   if (d) {
     // Quem relatou foi avisado de que alguém estava cuidando: avisa também que voltou para a fila.
     await enviarAvisoPush(
-      { titulo: `${d.trilheiro} · defeito voltou para a fila`, corpo: `${nomeDoDefeito(d.parte, d.item)}: ainda esperando alguém da manutenção.`, url: `/manutencao/defeito/${id}` },
+      { titulo: `${d.trilheiro} · defeito voltou para a fila`, corpo: `${nomeDoDefeito(d.parte, d.item)}: aguardando a manutenção assumir.`, url: `/manutencao/defeito/${id}` },
       'TRILHEIRO',
     );
   }
@@ -265,7 +265,7 @@ export interface RegistroServico {
   pessoas: string[];
   pecas: PecaUsada[];
   foto: { mime: string; dados: string } | null;
-  /** Áudio de quem arrumou, contando o que fez. */
+  /** Áudio de quem fez o serviço, contando o que fez. */
   audio?: { mime: string; dados: string; segundos: number } | null;
   /** "Fazer isso a cada X dias": vira preventiva do trilheiro. */
   preventiva: { nome: string; intervaloDias: number } | null;
@@ -404,7 +404,7 @@ export async function apagarDefeito(id: string, ator: Ator & { podeTudo: boolean
       ? { id }
       : { id, status: 'ABERTO', ...(ator.podeTudo ? {} : { lancadoPorId: ator.userId }) },
   });
-  if (r.count === 0) return { ok: false, erro: 'Só dá para apagar enquanto ninguém assumiu, e só quem lançou.' };
+  if (r.count === 0) return { ok: false, erro: 'Só quem relatou pode excluir, e antes de alguém assumir.' };
   return { ok: true };
 }
 

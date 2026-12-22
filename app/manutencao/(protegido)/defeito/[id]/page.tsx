@@ -45,12 +45,12 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
             <h1 className="mt-titulo">{nomeDoDefeito(d.parte, d.item)}</h1>
           </div>
         </div>
-        <span className={`mt-pill mt-pill--${concluido ? 'CONCLUIDO' : aguardando ? 'AVISO' : d.gravidade}`}>{concluido ? 'Arrumado' : aguardando ? 'Esperando peça' : rotuloGravidade(d.gravidade as Gravidade)}</span>
+        <span className={`mt-pill mt-pill--${concluido ? 'CONCLUIDO' : aguardando ? 'AVISO' : d.gravidade}`}>{concluido ? 'Concluído' : aguardando ? 'Aguardando peça' : rotuloGravidade(d.gravidade as Gravidade)}</span>
       </div>
 
       {novo && (
         <div className="mt-aviso mt-aviso--OK" role="status">
-          <IconeCheck size={20} strokeWidth={2.6} /> Enviado para a manutenção. Você recebe aviso quando alguém assumir e quando resolver.
+          <IconeCheck size={20} strokeWidth={2.6} /> Enviado para a manutenção. Você recebe aviso quando o serviço for assumido e concluído.
         </div>
       )}
 
@@ -76,7 +76,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
       {servicos.length > 0 && (
         <section className="mt-form" style={{ gap: 10 }} aria-labelledby="servicos">
           <span id="servicos" className="mt-secao-rotulo">
-            {servicos.length === 1 ? 'Serviço feito' : `Serviços feitos (${servicos.length})`}
+            {servicos.length === 1 ? 'Serviço feito' : `Serviços feitos: ${servicos.length}`}
           </span>
           {servicos.map((sv) => (
             <article key={sv.id} className="mt-servico">
@@ -93,7 +93,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
               <p className="mt-citacao" style={{ margin: 0 }}>{sv.servico}</p>
               {sv.audios.map((a) => (
                 <div key={a.id} className="mt-audio">
-                  <audio controls preload="metadata" src={`/manutencao/audio/${a.id}`} aria-label={`Áudio de quem arrumou, ${a.segundos} segundos`} />
+                  <audio controls preload="metadata" src={`/manutencao/audio/${a.id}`} aria-label={`Áudio de quem fez o serviço, ${a.segundos} segundos`} />
                 </div>
               ))}
               <span className="mt-meta">
@@ -106,7 +106,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
                     <tr>
                       <th>Peça</th>
                       <th>Qtd.</th>
-                      <th>De onde</th>
+                      <th>Origem</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -168,10 +168,10 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
         <form action={assumirDefeitoAction} className="mt-proximo">
           <input type="hidden" name="id" value={d.id} />
           <button type="submit" className="mt-btn mt-btn--cheio">
-            Vou arrumar
+            Assumir serviço
           </button>
           <span className="mt-meta" style={{ textAlign: 'center' }}>
-            Quem relatou recebe o aviso de que você está cuidando.
+            Quem relatou é avisado de que você assumiu.
           </span>
         </form>
       )}
@@ -180,10 +180,10 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
         <form action={pecaChegouAction} className="mt-proximo">
           <input type="hidden" name="id" value={d.id} />
           <button type="submit" className="mt-btn mt-btn--cheio">
-            Chegou a peça
+            Peça recebida
           </button>
           <span className="mt-meta" style={{ textAlign: 'center' }}>
-            O defeito volta para em serviço, e você registra o que fez quando terminar.
+            O serviço volta para “Em andamento”.
           </span>
         </form>
       )}
@@ -205,10 +205,10 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
         <form action={devolverDefeitoAction} className="mt-form" style={{ gap: 6 }}>
           <input type="hidden" name="id" value={d.id} />
           <button type="submit" className="mt-btn mt-btn--sec mt-btn--cheio">
-            {d.assumidoPorId === sessao.userId ? 'Peguei sem querer' : `Tirar de ${d.assumidoPorNome}`}
+            {d.assumidoPorId === sessao.userId ? 'Devolver para a fila' : `Retirar de ${d.assumidoPorNome}`}
           </button>
           <span className="mt-meta" style={{ textAlign: 'center' }}>
-            O defeito volta para &ldquo;Para fazer&rdquo; e outra pessoa pode pegar.
+            Use se assumiu por engano. O defeito volta para &ldquo;Pendentes&rdquo;.
           </span>
         </form>
       )}
@@ -217,7 +217,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
         <form action={apagarDefeitoAction}>
           <input type="hidden" name="id" value={d.id} />
           <button type="submit" className="mt-btn mt-btn--perigo mt-btn--pequeno">
-            Apagar (lancei errado)
+            Excluir relato
           </button>
         </form>
       )}
@@ -235,12 +235,12 @@ function LinhaDoTempo({ d, servicos }: { d: DefeitoTela; servicos: Servicos }) {
   const passos: { titulo: React.ReactNode; quando?: string; estado: 'feito' | 'agora' | 'depois' }[] = [
     { titulo: <>Relatado por <b>{d.lancadoPorNome}</b></>, quando: quandoFoi(d.lancadoEm), estado: 'feito' },
     d.assumidoEm
-      ? { titulo: <><b>{d.assumidoPorNome}</b> pegou para arrumar</>, quando: quandoFoi(d.assumidoEm), estado: 'feito' }
-      : { titulo: 'Esperando alguém da manutenção pegar', estado: 'agora' },
+      ? { titulo: <><b>{d.assumidoPorNome}</b> assumiu o serviço</>, quando: quandoFoi(d.assumidoEm), estado: 'feito' }
+      : { titulo: 'Aguardando a manutenção assumir', estado: 'agora' },
   ];
-  if (d.status === 'AGUARDANDO_PECA') passos.push({ titulo: 'Esperando peça', quando: esperando ? `desde ${quandoFoi(esperando.feitoEm)}` : undefined, estado: 'agora' });
-  else if (d.status === 'ASSUMIDO') passos.push({ titulo: 'Em serviço', quando: servicos.length ? `${servicos.length} ${servicos.length === 1 ? 'registro' : 'registros'} até agora` : undefined, estado: 'agora' });
-  passos.push(concluido ? { titulo: <>Arrumado por <b>{d.feitoPor ?? d.concluidoPorNome}</b></>, quando: quandoFoi(d.concluidoEm), estado: 'feito' } : { titulo: 'Arrumado', estado: 'depois' });
+  if (d.status === 'AGUARDANDO_PECA') passos.push({ titulo: 'Aguardando peça', quando: esperando ? `desde ${quandoFoi(esperando.feitoEm)}` : undefined, estado: 'agora' });
+  else if (d.status === 'ASSUMIDO') passos.push({ titulo: 'Em andamento', quando: servicos.length ? `${servicos.length} ${servicos.length === 1 ? 'registro' : 'registros'} até agora` : undefined, estado: 'agora' });
+  passos.push(concluido ? { titulo: <>Concluído por <b>{d.feitoPor ?? d.concluidoPorNome}</b></>, quando: quandoFoi(d.concluidoEm), estado: 'feito' } : { titulo: 'Concluído', estado: 'depois' });
   return (
     <div className="mt-linha-tempo">
       {passos.map((p, i) => (

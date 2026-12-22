@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 function resumo(p: { tipo: string; avisaManutencao: boolean; parte: string | null; item: string | null; obrigatoria: boolean }): string {
   const tipo = TIPOS_PERGUNTA.find((t) => t.id === p.tipo)?.nome ?? p.tipo;
-  return [tipo, p.avisaManutencao && p.parte ? `avisa a manutenção (${nomeDoDefeito(p.parte, p.item)})` : null, p.obrigatoria ? 'obrigatória' : 'opcional'].filter(Boolean).join(' · ');
+  return [tipo, p.avisaManutencao && p.parte ? `avisa a manutenção em ${nomeDoDefeito(p.parte, p.item)}` : null, p.obrigatoria ? 'obrigatória' : 'opcional'].filter(Boolean).join(' · ');
 }
 
 /** Perguntas do checklist da descarga: o Administrativo edita, ordena, tira e põe de volta. */
@@ -32,7 +32,7 @@ export default async function PerguntasChecklist() {
 
       <section className="card overflow-hidden" aria-labelledby="ativas">
         <h2 id="ativas" className="p-3 font-condensed text-sm font-bold uppercase tracking-wide text-ink-muted">
-          No checklist ({ativas.length})
+          No checklist · {ativas.length}
         </h2>
         <ol className="divide-y divide-line">
           {ativas.map((p, i) => (
@@ -73,7 +73,7 @@ export default async function PerguntasChecklist() {
       {fora.length > 0 && (
         <section className="card overflow-hidden" aria-labelledby="fora">
           <h2 id="fora" className="p-3 font-condensed text-sm font-bold uppercase tracking-wide text-ink-muted">
-            Fora do checklist ({fora.length})
+            Fora do checklist · {fora.length}
           </h2>
           <ul className="divide-y divide-line">
             {fora.map((p) => (
@@ -86,7 +86,7 @@ export default async function PerguntasChecklist() {
                   <input type="hidden" name="id" value={p.id} />
                   <input type="hidden" name="ativa" value="1" />
                   <button type="submit" className="btn h-10">
-                    Pôr de volta
+                    Incluir de novo
                   </button>
                 </form>
               </li>

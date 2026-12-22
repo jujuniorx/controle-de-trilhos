@@ -28,9 +28,9 @@ export function DescarregadoBotao({ id, cargaDescarga = false }: { id: string; c
           })
         }
       >
-        {pendente ? 'Aguarde...' : 'Já descarreguei'}
+        {pendente ? 'Aguarde...' : 'Confirmar descarga'}
       </button>
-      <p className="text-sm text-ink-muted">{cargaDescarga ? 'Depois ele fica esperando o carregamento.' : 'A Portaria é avisada que ele pode sair. Você mede depois.'}</p>
+      <p className="text-sm text-ink-muted">{cargaDescarga ? 'Em seguida, o caminhão aguarda o carregamento.' : 'A Portaria é avisada de que o caminhão pode sair. A medição fica para depois.'}</p>
       {erro && <p role="alert" className="text-sm text-bad">{erro}</p>}
     </div>
   );

@@ -33,7 +33,7 @@ export function EstoquePainel({ id, movimenta }: { id: string; movimenta: boolea
         </button>
       </div>
       <p className="text-sm text-ink-muted">
-        {movimenta ? 'Os TLS deste B.O. saem do estoque de trilhos na data do remetido.' : 'Fica só registrado: o saldo de TLS não muda (o estoque já estava certo).'}
+        {movimenta ? 'Os TLS deste B.O. saem do estoque de trilhos na data do remetido.' : 'Fica só registrado: o saldo de TLS não muda, porque o estoque já estava certo.'}
       </p>
       {erro && (
         <p role="alert" className="text-sm text-bad">

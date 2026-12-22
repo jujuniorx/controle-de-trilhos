@@ -50,7 +50,7 @@ export const ehLobster = (d: { parte: string }) => d.parte === 'LOBSTER';
 export const GRAVIDADES = [
   { id: 'PAROU', nome: 'Parou o trilheiro', curto: 'Parou' },
   { id: 'RESTRICAO', nome: 'Funciona com restrição', curto: 'Restrição' },
-  { id: 'AVISO', nome: 'Só aviso', curto: 'Aviso' },
+  { id: 'AVISO', nome: 'Apenas aviso', curto: 'Aviso' },
 ] as const;
 export type Gravidade = (typeof GRAVIDADES)[number]['id'];
 export type StatusDefeito = 'ABERTO' | 'ASSUMIDO' | 'AGUARDANDO_PECA' | 'CONCLUIDO';
@@ -59,9 +59,9 @@ export type StatusDefeito = 'ABERTO' | 'ASSUMIDO' | 'AGUARDANDO_PECA' | 'CONCLUI
 
 /** Como ficou depois do serviço. Só "Resolvido" fecha o defeito. */
 export const RESULTADOS = [
-  { id: 'RESOLVIDO', nome: 'Arrumado', sub: 'Fecha o defeito' },
-  { id: 'PARCIAL', nome: 'Falta terminar', sub: 'Continua aberto com o que falta' },
-  { id: 'AGUARDANDO_PECA', nome: 'Esperando peça', sub: 'Fica marcado até a peça chegar' },
+  { id: 'RESOLVIDO', nome: 'Concluído', sub: 'Encerra o defeito' },
+  { id: 'PARCIAL', nome: 'Concluído em parte', sub: 'Continua aberto com o que falta' },
+  { id: 'AGUARDANDO_PECA', nome: 'Aguardando peça', sub: 'Fica pausado até a peça chegar' },
 ] as const;
 export type ResultadoServico = (typeof RESULTADOS)[number]['id'];
 
@@ -72,7 +72,7 @@ export const CAUSAS = [
   { id: 'VANDALISMO', nome: 'Vandalismo' },
   { id: 'OPERACAO', nome: 'Operação' },
   { id: 'FALTA_PREVENTIVA', nome: 'Falta de preventiva' },
-  { id: 'NAO_SEI', nome: 'Não sei' },
+  { id: 'NAO_SEI', nome: 'Não identificada' },
 ] as const;
 export type Causa = (typeof CAUSAS)[number]['id'];
 export const nomeDaCausa = (id: string | null | undefined) => (id ? (CAUSAS.find((c) => c.id === id)?.nome ?? id) : null);
@@ -224,7 +224,7 @@ export function estadoDoPrazo(dia: number, prazo: number): EstadoPrazo {
 export function fraseDoPrazo(dia: number, prazo: number): string {
   if (dia > prazo) {
     const a = dia - prazo;
-    return `Estourou o prazo · ${a} ${a === 1 ? 'dia' : 'dias'} a mais`;
+    return `Prazo vencido · ${a} ${a === 1 ? 'dia' : 'dias'} a mais`;
   }
   const faltam = prazo - dia;
   if (faltam === 0) return 'Último dia na usina';
@@ -367,10 +367,10 @@ export function avisoPreventivasVencidas(itens: { trilheiro: string; nome: strin
 export type Aba = 'FAZER' | 'SERVICO' | 'PECA' | 'FEITOS';
 
 export const ABAS: { id: Aba; nome: string; vazio: string }[] = [
-  { id: 'FAZER', nome: 'Para fazer', vazio: 'Nada esperando. Quando a equipe do trilheiro relatar um defeito, ele aparece aqui.' },
-  { id: 'SERVICO', nome: 'Em serviço', vazio: 'Ninguém está com defeito em mãos agora.' },
-  { id: 'PECA', nome: 'Esperando peça', vazio: 'Nenhum defeito esperando peça.' },
-  { id: 'FEITOS', nome: 'Feitos', vazio: 'Nenhum defeito fechado nos últimos dias.' },
+  { id: 'FAZER', nome: 'Pendentes', vazio: 'Nenhum defeito pendente. Os relatos da equipe do trilheiro aparecem aqui.' },
+  { id: 'SERVICO', nome: 'Em andamento', vazio: 'Nenhum serviço em andamento.' },
+  { id: 'PECA', nome: 'Aguardando peça', vazio: 'Nenhum defeito aguardando peça.' },
+  { id: 'FEITOS', nome: 'Concluídos', vazio: 'Nenhum defeito concluído nos últimos dias.' },
 ];
 
 /** Em qual aba da fila o defeito aparece. */

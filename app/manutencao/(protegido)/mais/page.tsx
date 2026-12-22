@@ -38,7 +38,7 @@ export default async function MaisManutencao() {
           <IconeMais size={22} />
           <span>
             <b>Relatar um defeito</b>
-            <span>Quando a própria manutenção acha um problema</span>
+            <span>Quando o problema é encontrado pela manutenção</span>
           </span>
         </Link>
         <Link href="/manutencao/relatar?p=LOBSTER" className="mt-atalho">

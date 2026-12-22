@@ -14,7 +14,7 @@ export function NovoUsuarioForm() {
           <input id="nome" name="nome" required className="h-12" autoComplete="off" />
         </div>
         <div className="field">
-          <label htmlFor="username">Usuário (para entrar) *</label>
+          <label htmlFor="username">Usuário de acesso *</label>
           <input id="username" name="username" required className="h-12" autoCapitalize="none" autoComplete="off" />
         </div>
         <div className="field">
@@ -28,9 +28,9 @@ export function NovoUsuarioForm() {
               Escolha o setor da pessoa
             </option>
             <option value="ADMIN">Administrativo</option>
-            <option value="PORTARIA">Portaria (só libera carretas)</option>
-            <option value="TRILHEIRO">Equipe do trilheiro (relata defeitos)</option>
-            <option value="MANUTENCAO">Manutenção (atende os trilheiros)</option>
+            <option value="PORTARIA">Portaria</option>
+            <option value="TRILHEIRO">Equipe do trilheiro</option>
+            <option value="MANUTENCAO">Manutenção</option>
           </select>
         </div>
       </div>

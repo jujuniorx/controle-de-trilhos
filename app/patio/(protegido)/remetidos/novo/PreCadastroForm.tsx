@@ -67,7 +67,7 @@ export function PreCadastroForm({ locais = [] }: { locais?: string[] }) {
       </p>
 
       <div className="field">
-        <label htmlFor="tipoRemetido">Tipo de carga (opcional — o Administrativo completa depois)</label>
+        <label htmlFor="tipoRemetido">Tipo de carga</label>
         <select id="tipoRemetido" name="tipoRemetido" className="h-12" defaultValue="">
           <option value="">Não sei / completar depois</option>
           {TIPOS_REMETIDO.map((t) => (
@@ -81,7 +81,7 @@ export function PreCadastroForm({ locais = [] }: { locais?: string[] }) {
       <CampoLocais id="destino" name="destino" rotulo="Destino" required locais={locais} />
 
       <div className="field">
-        <label htmlFor="numeroDocumento">Nota fiscal (se já souber)</label>
+        <label htmlFor="numeroDocumento">Nota fiscal, se já souber</label>
         <input
           id="numeroDocumento"
           name="numeroDocumento"

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { IconeLista, IconeMenu, IconeVagao } from '@/components/icones/Icones';
 
 const ITENS = [
-  { id: 'trabalho', href: '/manutencao', nome: 'Trabalho', Icone: IconeLista },
+  { id: 'trabalho', href: '/manutencao', nome: 'Serviços', Icone: IconeLista },
   { id: 'trilheiros', href: '/manutencao/trilheiros', nome: 'Trilheiros', Icone: IconeVagao },
   { id: 'mais', href: '/manutencao/mais', nome: 'Mais', Icone: IconeMenu },
 ] as const;

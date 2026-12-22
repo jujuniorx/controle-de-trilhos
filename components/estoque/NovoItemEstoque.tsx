@@ -57,7 +57,7 @@ export function NovoItemEstoque({
     try {
       return await criarMaterialEstoqueAction(anterior, fd);
     } catch {
-      return { ok: false, erro: 'Não foi salvo: a tela está desatualizada. Recarregue a página (F5) e tente de novo.' };
+      return { ok: false, erro: 'Não foi salvo: a tela está desatualizada. Recarregue a página e tente de novo.' };
     }
   };
   const [estado, acao, pendente] = useActionState(acaoSegura, undefined);
@@ -144,7 +144,7 @@ export function NovoItemEstoque({
               ))}
             </div>
             <p className="mt-2 text-sm text-ink-muted">
-              Peso do {perfil}: <b className="est-num text-ink">{fator ? `${fmt(fator, 3)} t por metro` : 'sem fator cadastrado'}</b> (tabela de fatores do sistema).
+              Peso do {perfil}: <b className="est-num text-ink">{fator ? `${fmt(fator, 3)} t por metro` : 'sem fator cadastrado'}</b>, conforme a tabela de fatores.
             </p>
             {categoria === 'TALA' && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -157,7 +157,7 @@ export function NovoItemEstoque({
             )}
             {categoria === 'LISA' && (
               <div className="field mt-3 max-w-[220px]">
-                <label htmlFor="comp-barra">Comprimento da barra (m)</label>
+                <label htmlFor="comp-barra">Comprimento da barra em metros</label>
                 <input id="comp-barra" name="comprimentoBarra" inputMode="decimal" className="h-12 est-num" value={comprimento} onChange={(e) => setComprimento(e.target.value)} autoComplete="off" />
               </div>
             )}
@@ -308,7 +308,7 @@ export function NovoItemEstoque({
       </fieldset>
 
       <div className="field">
-        <label htmlFor="documento">Documento da entrada (opcional)</label>
+        <label htmlFor="documento">Documento da entrada, se houver</label>
         <input id="documento" name="documento" className="h-12" placeholder="NF ou contagem, ex.: NF 349788" maxLength={40} autoComplete="off" />
       </div>
 
