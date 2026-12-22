@@ -56,7 +56,60 @@ export default async function PendenciasPage({ searchParams }: { searchParams: P
       {lista.length === 0 ? (
         <EstadoVazio titulo="Tudo conferido!" texto="Nenhuma movimentação pendente de conferência aqui." />
       ) : (
-        <div className="grade-cartoes">
+        <>
+        <div className="card hidden lg:block">
+          <div className="tbl-wrap tbl-acoes-fixas">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tipo</th>
+                  <th>Data</th>
+                  <th>NF</th>
+                  <th>Origem ou destino</th>
+                  <th>Placas</th>
+                  <th>Lançado por</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {lista.map((m) => {
+                  const recebido = m.tipo === 'RECEBIMENTO';
+                  const rotulo = m.numeroDocumento ? rotuloNfs(m) : (m.destino ?? m.origem ?? 'Movimentação em aberto');
+                  const extras = m.numerosDocumentoExtras?.length ?? 0;
+                  const placas = [m.placaCarreta, m.placaCarreta2, m.placaCavalo].filter(Boolean);
+                  return (
+                    <tr key={m.id} data-mov-id={m.id} data-mov-rotulo={rotulo}>
+                      <td><span className={`badge ${recebido ? 'badge-info' : 'badge-ok'}`}>{recebido ? 'Recebido' : 'Remetido'}</span></td>
+                      <td>
+                        <span className="data-hora">
+                          {fmtData(m.dataMovimentacao, m.createdAt)}
+                          <small>{fmtHora(m.createdAt)}</small>
+                        </span>
+                      </td>
+                      <td className="font-mono" title={nfsEmTexto(m) || undefined}>
+                        {m.numeroDocumento ? m.numeroDocumento : <span className="badge badge-muted">Sem NF</span>}
+                        {extras > 0 && <span className="badge badge-muted ml-1.5 !normal-case">+{extras}</span>}
+                      </td>
+                      <td className="celula-nome">
+                        {normalizarLocal(recebido ? m.origem : m.destino) || '—'}
+                        {semEquipe(m) && <span className="badge badge-warn ml-2">Sem equipe</span>}
+                      </td>
+                      <td>{placas.length ? <span className="placas">{placas.map((p) => <span key={p}>{p}</span>)}</span> : '—'}</td>
+                      <td className="celula-nome">{m.responsavelPatio || '—'}</td>
+                      <td className="text-right">
+                        <div className="acoes-linha">
+                          <Link href={recebido ? `/admin/recebimentos/${m.id}` : `/admin/remetidos/${m.id}`} className="btn btn-primary btn-sm">Conferir</Link>
+                          <MaisAcoes><BotaoExcluirMovimentacao id={m.id} rotulo={rotulo} /></MaisAcoes>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div className="lg:hidden"><div className="grade-cartoes">
           {lista.map((m) => {
             const recebido = m.tipo === 'RECEBIMENTO';
             const rotulo = m.numeroDocumento ? rotuloNfs(m) : (m.destino ?? m.origem ?? 'Movimentação em aberto');
@@ -82,7 +135,8 @@ export default async function PendenciasPage({ searchParams }: { searchParams: P
               </article>
             );
           })}
-        </div>
+        </div></div>
+        </>
       )}
 
       <AtivarAvisos chavePublica={chavePublicaPush()} titulo="Avisos de carreta liberada" descricao="Receba um aviso neste aparelho quando o Pátio liberar uma carreta, para liberar a nota." />
@@ -92,7 +146,45 @@ export default async function PendenciasPage({ searchParams }: { searchParams: P
         {aguardandoChegada.length === 0 ? (
           <p className="vazio-tracejado">Nenhum remetido aguardando chegada.</p>
         ) : (
-          <div className="grade-cartoes">
+          <>
+          <div className="card hidden lg:block">
+            <div className="tbl-wrap tbl-acoes-fixas">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Destino</th>
+                    <th>NF</th>
+                    <th>Enviado em</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {aguardandoChegada.map((r) => {
+                    const rotulo = r.destino ?? r.reservaPedido ?? 'Remetido aguardando chegada';
+                    return (
+                      <tr key={r.id} data-mov-id={r.id} data-mov-rotulo={rotulo}>
+                        <td className="celula-nome">{normalizarLocal(r.destino) || '—'}</td>
+                        <td className="font-mono">{r.numeroDocumento ?? <span className="badge badge-muted">Sem NF</span>}</td>
+                        <td>
+                          <span className="data-hora">
+                            {fmtData(null, r.createdAt)}
+                            <small>{fmtHora(r.createdAt)}</small>
+                          </span>
+                        </td>
+                        <td className="text-right">
+                          <div className="acoes-linha">
+                            <Link href={`/admin/remetidos/${r.id}`} className="btn btn-ghost btn-sm">Ver detalhes</Link>
+                            <MaisAcoes><BotaoExcluirMovimentacao id={r.id} rotulo={rotulo} /></MaisAcoes>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div className="lg:hidden"><div className="grade-cartoes">
             {aguardandoChegada.map((r) => {
               const rotulo = r.destino ?? r.reservaPedido ?? 'Remetido aguardando chegada';
               return (
@@ -106,7 +198,8 @@ export default async function PendenciasPage({ searchParams }: { searchParams: P
                 </article>
               );
             })}
-          </div>
+          </div></div>
+          </>
         )}
       </section>
     </main>
