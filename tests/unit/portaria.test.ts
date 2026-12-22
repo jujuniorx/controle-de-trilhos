@@ -89,10 +89,12 @@ describe('Portaria confirma a saída', () => {
   });
 });
 
+const SENHA_TESTE = 'Trilho-Teste-2026';
+
 describe('novoUsuarioSchema perfil', () => {
   it('aceita Portaria e recusa DONO', () => {
-    expect(novoUsuarioSchema.parse({ nome: 'Rui', username: 'rui', senha: 'abcdefg1', perfil: 'PORTARIA' }).perfil).toBe('PORTARIA');
-    expect(novoUsuarioSchema.safeParse({ nome: 'Rui', username: 'rui', senha: 'abcdefg1', perfil: 'DONO' }).success).toBe(false);
+    expect(novoUsuarioSchema.parse({ nome: 'Rui', username: 'rui', senha: SENHA_TESTE, perfil: 'PORTARIA' }).perfil).toBe('PORTARIA');
+    expect(novoUsuarioSchema.safeParse({ nome: 'Rui', username: 'rui', senha: SENHA_TESTE, perfil: 'DONO' }).success).toBe(false);
   });
 });
 
@@ -132,7 +134,7 @@ describe('chegada de caminhão (Recebimento)', () => {
 describe('observação do Pátio e chegadaId no recebimento', () => {
   const base = {
     clientId: '11111111-1111-4111-8111-111111111111',
-    dados: { data: '2026-10-15', origem: 'X', placaCavalo: 'ABC1D23', responsavelPatio: 'Eduardo', observacao: '  Dormente quebrado  ' },
+    dados: { data: '2026-10-15', dataCarregamento: '2026-10-14', numeroDocumento: '123456', origem: 'X', placaCavalo: 'ABC1D23', responsavelPatio: 'Eduardo', observacao: '  Dormente quebrado  ' },
     grupos: [
       {
         clientId: '22222222-2222-4222-8222-222222222222',

@@ -10,15 +10,16 @@ vi.mock('next/navigation', () => ({
 describe('AdminShell', () => {
   afterEach(cleanup);
 
-  it('renderiza só os dois destinos reais do menu (Pendências e Relatórios)', () => {
+  it('as seções aparecem na barra de baixo, com o destino certo', () => {
     render(<AdminShell nome="Fulano de Tal">conteúdo</AdminShell>);
-    expect(screen.getAllByRole('link', { name: 'Pendências' })[0]).toHaveAttribute('href', '/admin');
+    expect(screen.getAllByRole('link', { name: 'Conferir' })[0]).toHaveAttribute('href', '/admin/pendencias');
+    expect(screen.getAllByRole('link', { name: 'Configurações' })[0]).toHaveAttribute('href', '/admin/configuracoes');
+    expect(screen.getByRole('link', { name: 'Relatório gerencial' })).toHaveAttribute('href', '/admin/usina/relatorio-gerencial');
     expect(screen.getAllByRole('link', { name: 'Relatórios' })[0]).toHaveAttribute('href', '/admin/relatorios');
     expect(screen.getAllByRole('link', { name: 'Informativo' })[0]).toHaveAttribute('href', '/admin/informativo');
     // Itens do protótipo sem página real — nunca devem aparecer como link.
     expect(screen.queryByRole('link', { name: 'Conferência' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Histórico' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Configurações' })).toBeNull();
   });
 
   it('mostra o nome do admin logado, o link de trocar senha e renderiza os filhos', () => {

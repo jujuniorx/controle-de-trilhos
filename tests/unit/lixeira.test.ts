@@ -42,9 +42,9 @@ describe('lixeira — rotuloDaMovimentacao', () => {
     ).toBe('NF 347212-1 · CRUZEIRO · 08/10/2026');
   });
 
-  it('sem nada reconhecível cai para o id', () => {
+  it('sem nada reconhecível diz o que falta, em vez de mostrar um código', () => {
     expect(
       rotuloDaMovimentacao({ id: 'abc', numeroDocumento: null, origem: null, destino: null, dataMovimentacao: null }),
-    ).toBe('abc');
+    ).toBe('Movimentação sem NF, local ou data');
   });
 });

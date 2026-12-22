@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('next/headers', () => ({
   cookies: vi.fn().mockResolvedValue({ get: () => ({ name: 'acesso_patio', value: 'token-de-teste' }) }),
+  headers: vi.fn().mockResolvedValue(new Headers()),
 }));
 
 vi.mock('@/lib/services/patioAcesso', () => ({
@@ -30,8 +31,10 @@ const uuid = () => crypto.randomUUID();
 function payloadValido() {
   return {
     clientId: uuid(),
+    chegadaId: 'chegada-de-teste',
     dados: {
       data: '2026-09-20',
+      dataCarregamento: '2026-09-19',
       numeroDocumento: '123456',
       origem: 'Rondonópolis',
       placaCavalo: 'ABC1D23',

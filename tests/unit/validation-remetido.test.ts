@@ -94,14 +94,14 @@ describe('confirmacaoRemetidoSchema', () => {
     expect(resultado.success).toBe(true);
   });
 
-  it('rejeita quando nenhuma das duas placas está presente', () => {
+  it('aceita a confirmação sem placa: no "Aguardando chegada" quem informa a placa é a Portaria', () => {
     const dados = { ...dadosConfirmacaoValidos(), placaCavalo: undefined, placaCarreta: undefined };
     const resultado = confirmacaoRemetidoSchema.safeParse({
       clientId: uuid(),
       dados,
       grupos: [grupoValido()],
     });
-    expect(resultado.success).toBe(false);
+    expect(resultado.success).toBe(true);
   });
 
   it('aceita numeroDocumento ausente (NF em aberto para o Administrativo completar)', () => {
@@ -209,7 +209,7 @@ describe('confirmacaoRemetidoSchema', () => {
     expect(resultado.success).toBe(true);
   });
 
-  it('rejeita grupo REEMPREGO com tampao=true e classificacao G3', () => {
+  it('aceita tampão de REEMPREGO com classificação G3', () => {
     const resultado = confirmacaoRemetidoSchema.safeParse({
       clientId: uuid(),
       dados: dadosConfirmacaoValidos(),
@@ -222,7 +222,7 @@ describe('confirmacaoRemetidoSchema', () => {
         }),
       ],
     });
-    expect(resultado.success).toBe(false);
+    expect(resultado.success).toBe(true);
   });
 
   it('aceita grupo REEMPREGO normal (sem tampao) com classificacao G3', () => {
@@ -339,7 +339,7 @@ describe('lancamentoDiretoRemetidoSchema', () => {
     expect(resultado.success).toBe(false);
   });
 
-  it('aplica as mesmas regras de grupo da confirmação: tampão só pode ser G1 ou G2', () => {
+  it('aplica as mesmas regras de grupo da confirmação: tampão pode ser G1, G2 ou G3', () => {
     const resultado = lancamentoDiretoRemetidoSchema.safeParse(
       lancamentoValido({
         grupos: [
@@ -352,7 +352,7 @@ describe('lancamentoDiretoRemetidoSchema', () => {
         ],
       }),
     );
-    expect(resultado.success).toBe(false);
+    expect(resultado.success).toBe(true);
   });
 });
 

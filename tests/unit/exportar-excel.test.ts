@@ -50,12 +50,21 @@ function movimentacao(tipo: 'RECEBIMENTO' | 'REMETIDO', nf: string, grupos: Grup
   } as unknown as MovimentacaoRelatorio;
 }
 
+/** Valor da célula; quando ela tem fórmula, o resultado que ela mostra. */
+function valor(linha: ExcelJS.Row, coluna: number): unknown {
+  const v = linha.getCell(coluna).value as unknown;
+  return v !== null && typeof v === 'object' && 'result' in v ? (v as { result: unknown }).result : v;
+}
+
 async function lerAba(movs: MovimentacaoRelatorio[], aba: 'Recebidos' | 'Remetidos') {
   const buffer = await gerarRelatorioExcel(movs);
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer as Parameters<typeof workbook.xlsx.load>[0]);
   const sheet = workbook.getWorksheet(aba)!;
-  const linhas = sheet.getRows(2, Math.max(sheet.rowCount - 1, 0)) ?? [];
+  // a planilha tem faixas coloridas e títulos antes dos dados: começa depois da linha que tem "Perfil"
+  const todas = sheet.getRows(1, sheet.rowCount) ?? [];
+  const titulo = todas.findIndex((l) => (l.values as unknown[]).some((v) => v === 'Perfil' || v === 'Descrição do perfil'));
+  const linhas = todas.slice(titulo + 1, -1); // a última é a linha de totais
   return { sheet, linhas };
 }
 
@@ -82,23 +91,22 @@ describe('Excel — aba Recebidos: uma linha por trilho dentro de cada nota', ()
 
     // TR-55 vem antes de TR-60 (ordem crescente de perfil)
     const [tr55, tr60] = linhas;
-    expect(tr55.getCell(10).value).toBe('TRILHOS TR-55');
-    expect(tr55.getCell(11).value).toBe('-'); // sem material NOVO → "-"
-    expect(tr55.getCell(12).value).toBe(45); // peças: 1 + 40 + 3 + 1
-    expect(tr55.getCell(13).value).toBe(0.66); // peso: só o que não é sucata
-    expect(tr55.getCell(14).value).toBe(12); // G1
-    expect(tr55.getCell(17).value).toBe(12); // Total reemprego
-    expect(tr55.getCell(18).value).toBe(454.7); // SC-1
-    expect(tr55.getCell(19).value).toBe(33.9); // SC-2 - L
-    expect(tr55.getCell(20).value).toBe(5.6); // SC-3
-    expect(tr55.getCell(22).value).toBe(494.2); // Total sucata
-    expect(tr55.getCell(23).value).toBeNull(); // Novo
-    expect(tr55.getCell(24).value).toBe(506.2); // soma de metros do veículo
+    expect(valor(tr55, 10)).toBe('TRILHOS TR-55');
+    expect(valor(tr55, 11)).toBe('-'); // sem material NOVO → "-"
+    expect(valor(tr55, 12)).toBe(45); // peças: 1 + 40 + 3 + 1
+    expect(valor(tr55, 13)).toBe(0.66); // peso: só o que não é sucata
+    expect(valor(tr55, 14)).toBe(12); // G1
+    expect(valor(tr55, 17)).toBe(12); // Total reemprego
+    expect(valor(tr55, 18)).toBe(454.7); // SC-1
+    expect(valor(tr55, 19)).toBe(33.9); // SC-2 - L
+    expect(valor(tr55, 20)).toBe(5.6); // SC-3
+    expect(valor(tr55, 22)).toBe(494.2); // Total sucata
+    expect(valor(tr55, 23)).toBe(0); // Novo
+    expect(valor(tr55, 24)).toBe(506.2); // soma de metros do veículo
 
-    expect(tr60.getCell(10).value).toBe('TRILHOS TR-60');
-    expect(tr60.getCell(11).value).toBe('PANGANG');
-    expect(tr60.getCell(24).value).toBe(100);
-    expect(tr60.getCell(25).value).toBe(100);
+    expect(valor(tr60, 10)).toBe('TRILHOS TR-60');
+    expect(valor(tr60, 11)).toBe('PANGANG');
+    expect(valor(tr60, 24)).toBe(100);
   });
 
   it('dois grupos de reemprego do mesmo perfil (G1 e G2) viram uma linha só, cada um na sua coluna', async () => {
@@ -109,24 +117,23 @@ describe('Excel — aba Recebidos: uma linha por trilho dentro de cada nota', ()
 
     const { linhas } = await lerAba([mov], 'Recebidos');
     expect(linhas).toHaveLength(1);
-    expect(linhas[0].getCell(14).value).toBe(12); // G1
-    expect(linhas[0].getCell(15).value).toBe(24); // G2
-    expect(linhas[0].getCell(16).value).toBeNull(); // G3
-    expect(linhas[0].getCell(17).value).toBe(36); // Total reemprego
-    expect(linhas[0].getCell(25).value).toBe(36);
+    expect(valor(linhas[0], 14)).toBe(12); // G1
+    expect(valor(linhas[0], 15)).toBe(24); // G2
+    expect(valor(linhas[0], 16)).toBe(0); // G3
+    expect(valor(linhas[0], 17)).toBe(36); // Total reemprego
   });
 
   it('formato como na planilha: placa única, vagões "-", dia/mês com zero à esquerda', async () => {
     const mov = movimentacao('RECEBIMENTO', '343209-1', [{ perfil: 'TR57', tipoMaterial: 'REEMPREGO', classificacao: 'G1', metros: 10 }]);
     const { linhas } = await lerAba([mov], 'Recebidos');
 
-    expect(linhas[0].getCell(7).value).toBe('JDO7C06'); // só a carreta, sem "(cavalo)"
-    expect(linhas[0].getCell(8).value).toBe('-'); // Qtd. de vagões
-    expect(linhas[0].getCell(9).value).toBe('SÃO CARLOS');
+    expect(valor(linhas[0], 7)).toBe('JDO7C06'); // só a carreta, sem "(cavalo)"
+    expect(valor(linhas[0], 8)).toBe('-'); // Qtd. de vagões
+    expect(valor(linhas[0], 9)).toBe('SÃO CARLOS');
     expect(linhas[0].getCell(1).numFmt).toBe('00'); // Dia: 01
     expect(linhas[0].getCell(2).numFmt).toBe('00'); // Mês: 09
-    expect(linhas[0].getCell(1).value).toBe(1);
-    expect(linhas[0].getCell(2).value).toBe(9);
+    expect(valor(linhas[0], 1)).toBe(1);
+    expect(valor(linhas[0], 2)).toBe(9);
   });
 });
 
@@ -139,19 +146,19 @@ describe('Excel — aba Remetidos: uma linha por trilho e tipo de material', () 
     const { linhas } = await lerAba([mov], 'Remetidos');
     expect(linhas).toHaveLength(1);
     const l = linhas[0];
-    expect(l.getCell(6).value).toBe('2100282834'); // Reserva/Pedido
-    expect(l.getCell(8).value).toBe('JDO7C06'); // Placa
-    expect(l.getCell(9).value).toBe('RUMO - PRAIA GRANDE'); // Destino
-    expect(l.getCell(10).value).toBe('TRILHOS TR-57'); // Perfil
-    expect(l.getCell(11).value).toBe('TAMPÃO'); // Tipo de material
-    expect(l.getCell(12).value).toBe('N/A'); // Marca
-    expect(l.getCell(13).value).toBe('TRANS'); // Tipo de remetido
-    expect(l.getCell(14).value).toBe(48); // Peças
-    expect(l.getCell(15).value).toBe(551.34); // Metros
-    expect(l.getCell(16).value).toBe(31.426); // Toneladas
-    expect(l.getCell(17).value).toBe(''); // Baixa — Reserva (manual)
-    expect(l.getCell(18).value).toBe(''); // Depósito destino (manual)
-    expect(l.getCell(19).value).toBe(''); // Considerar real meta (manual)
+    expect(valor(l, 6)).toBe('2100282834'); // Reserva/Pedido
+    expect(valor(l, 8)).toBe('JDO7C06'); // Placa
+    expect(valor(l, 9)).toBe('RUMO - PRAIA GRANDE'); // Destino
+    expect(valor(l, 10)).toBe('TRILHOS TR-57'); // Perfil
+    expect(valor(l, 11)).toBe('REEMPREGO G1'); // Tipo de material: a classificação, como na planilha da Paula
+    expect(valor(l, 12)).toBe('N/A'); // Marca
+    expect(valor(l, 13)).toBe('TRANS'); // Tipo de remetido
+    expect(valor(l, 14)).toBe(48); // Peças
+    expect(valor(l, 15)).toBe(551.34); // Metros
+    expect(valor(l, 16)).toBe(31.426); // Toneladas
+    expect(valor(l, 17)).toBe(''); // Baixa — Reserva (manual)
+    expect(valor(l, 18)).toBe(''); // Depósito destino (manual)
+    expect(valor(l, 19)).toBe(''); // Considerar real meta (manual)
   });
 
   it('mesmo trilho com materiais diferentes fica em linhas separadas; grupos iguais do mesmo trilho viram uma linha só', async () => {
@@ -166,27 +173,27 @@ describe('Excel — aba Remetidos: uma linha por trilho e tipo de material', () 
     expect(linhas).toHaveLength(3);
 
     const [novo60, reemprego60, sucata68] = linhas;
-    expect(novo60.getCell(11).value).toBe('NOVO');
-    expect(novo60.getCell(12).value).toBe('PANGANG');
-    expect(novo60.getCell(16).value).toBe(1.8); // peso da NF quando informado
+    expect(valor(novo60, 11)).toBe('NOVO');
+    expect(valor(novo60, 12)).toBe('PANGANG');
+    expect(valor(novo60, 16)).toBe(1.8); // peso da NF quando informado
 
-    expect(reemprego60.getCell(10).value).toBe('TRILHOS TR-60');
-    expect(reemprego60.getCell(11).value).toBe('REEMPREGO G1');
-    expect(reemprego60.getCell(14).value).toBe(15); // 10 + 5
-    expect(reemprego60.getCell(15).value).toBe(150); // 100 + 50
-    expect(reemprego60.getCell(16).value).toBe(9); // 6 + 3
+    expect(valor(reemprego60, 10)).toBe('TRILHOS TR-60');
+    expect(valor(reemprego60, 11)).toBe('REEMPREGO G1');
+    expect(valor(reemprego60, 14)).toBe(15); // 10 + 5
+    expect(valor(reemprego60, 15)).toBe(150); // 100 + 50
+    expect(valor(reemprego60, 16)).toBe(9); // 6 + 3
 
-    expect(sucata68.getCell(10).value).toBe('TRILHOS TR-68');
-    expect(sucata68.getCell(11).value).toBe('SUCATA');
+    expect(valor(sucata68, 10)).toBe('TRILHOS TR-68');
+    expect(valor(sucata68, 11)).toBe('SUCATA');
   });
 
   it('pré-cadastro aguardando chegada (sem grupos) gera uma linha com os campos de material em branco', async () => {
     const mov = movimentacao('REMETIDO', '484-1', [], { dataMovimentacao: null });
     const { linhas } = await lerAba([mov], 'Remetidos');
     expect(linhas).toHaveLength(1);
-    expect(linhas[0].getCell(10).value).toBe(''); // Perfil
-    expect(linhas[0].getCell(13).value).toBe('TRANS'); // Tipo de remetido, já conhecido
-    expect(linhas[0].getCell(15).value).toBeNull(); // Metros
+    expect(valor(linhas[0], 10)).toBe(''); // Perfil
+    expect(valor(linhas[0], 13)).toBe('TRANS'); // Tipo de remetido, já conhecido
+    expect(valor(linhas[0], 15)).toBeNull(); // Metros
   });
 
   it('Diversos (TOCO): perfil "TOCO", sucata, Peças e Metros com "-"; Toneladas "-" até o Administrativo pesar', async () => {
@@ -196,13 +203,13 @@ describe('Excel — aba Remetidos: uma linha por trilho e tipo de material', () 
     const { linhas } = await lerAba([mov], 'Remetidos');
     expect(linhas).toHaveLength(1);
     const l = linhas[0];
-    expect(l.getCell(10).value).toBe('TOCO'); // Perfil
-    expect(l.getCell(11).value).toBe('SUCATA'); // Tipo de material
-    expect(l.getCell(12).value).toBe('N/A'); // Marca
-    expect(l.getCell(13).value).toBe('TRANS'); // Tipo de remetido
-    expect(l.getCell(14).value).toBe('-'); // Peças
-    expect(l.getCell(15).value).toBe('-'); // Metros
-    expect(l.getCell(16).value).toBe('-'); // Toneladas (ainda sem pesagem)
+    expect(valor(l, 10)).toBe('TOCO'); // Perfil
+    expect(valor(l, 11)).toBe('SUCATA'); // Tipo de material
+    expect(valor(l, 12)).toBe('N/A'); // Marca
+    expect(valor(l, 13)).toBe('TRANS'); // Tipo de remetido
+    expect(valor(l, 14)).toBe('-'); // Peças
+    expect(valor(l, 15)).toBe('-'); // Metros
+    expect(valor(l, 16)).toBe('-'); // Toneladas (ainda sem pesagem)
   });
 
   it('Diversos (TOCO) com o peso da pesagem informado mostra as toneladas e continua com "-" em Peças e Metros', async () => {
@@ -210,9 +217,9 @@ describe('Excel — aba Remetidos: uma linha por trilho e tipo de material', () 
       { perfil: 'TOCO', tipoMaterial: 'SUCATA', metros: 0, medicoes: [], pesoInformado: 28.7 },
     ]);
     const { linhas } = await lerAba([mov], 'Remetidos');
-    expect(linhas[0].getCell(14).value).toBe('-');
-    expect(linhas[0].getCell(15).value).toBe('-');
-    expect(linhas[0].getCell(16).value).toBe(28.7);
+    expect(valor(linhas[0], 14)).toBe('-');
+    expect(valor(linhas[0], 15)).toBe('-');
+    expect(valor(linhas[0], 16)).toBe(28.7);
   });
 
   it('Diversos (TOCO) fica depois dos perfis TR na mesma nota', async () => {
@@ -221,6 +228,6 @@ describe('Excel — aba Remetidos: uma linha por trilho e tipo de material', () 
       { perfil: 'TR68', tipoMaterial: 'SUCATA', metros: 20, pecas: 2, pesoCalculado: 1.36 },
     ]);
     const { linhas } = await lerAba([mov], 'Remetidos');
-    expect(linhas.map((l) => l.getCell(10).value)).toEqual(['TRILHOS TR-68', 'TOCO']);
+    expect(linhas.map((l) => valor(l, 10))).toEqual(['TRILHOS TR-68', 'TOCO']);
   });
 });

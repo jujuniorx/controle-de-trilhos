@@ -19,18 +19,25 @@ describe('AlternarTema', () => {
   });
   afterEach(cleanup);
 
-  it('no padrão claro oferece o tema escuro e, ao clicar, grava cookie e data-tema', () => {
+  // o jsdom não tem matchMedia; aqui vale como "reduzir movimento" ligado (troca direta)
+  window.matchMedia = ((q: string) => ({ matches: true, media: q })) as unknown as typeof window.matchMedia;
+  const abrir = () => fireEvent.click(screen.getByRole('button', { expanded: false }));
+
+  it('abre o menu com os dois temas e, ao escolher, grava cookie e data-tema', () => {
     render(<AlternarTema padrao="claro" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Mudar para o tema escuro' }));
+    abrir();
+    expect(screen.getAllByRole('menuitemradio').map((o) => o.textContent)).toEqual(['Escuro', 'Claro']);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Escuro' }));
     expect(document.documentElement.dataset.tema).toBe('escuro');
     expect(document.cookie).toContain(`${TEMA_COOKIE}=escuro`);
-    expect(screen.getByRole('button', { name: 'Mudar para o tema claro' })).toBeInTheDocument();
   });
 
-  it('volta ao claro no segundo clique', () => {
+  it('volta ao claro', () => {
     render(<AlternarTema padrao="claro" />);
-    fireEvent.click(screen.getByRole('button'));
-    fireEvent.click(screen.getByRole('button'));
+    for (const nome of ['Escuro', 'Claro']) {
+      abrir();
+      fireEvent.click(screen.getByRole('menuitemradio', { name: nome }));
+    }
     expect(document.documentElement.dataset.tema).toBe('claro');
     expect(document.cookie).toContain(`${TEMA_COOKIE}=claro`);
   });
@@ -38,6 +45,7 @@ describe('AlternarTema', () => {
   it('respeita o tema já escolhido (data-tema do servidor) acima do padrão da área', () => {
     document.documentElement.dataset.tema = 'claro';
     render(<AlternarTema padrao="escuro" />);
-    expect(screen.getByRole('button', { name: 'Mudar para o tema escuro' })).toBeInTheDocument();
+    abrir();
+    expect(screen.getByRole('menuitemradio', { name: 'Claro' })).toHaveAttribute('aria-checked', 'true');
   });
 });

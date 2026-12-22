@@ -105,7 +105,7 @@ const comprimentoSchema = z
 const medicaoSchema = z.object({
   clientId: z.string().uuid(),
   modo: z.enum(['INDIVIDUAL', 'QTD_COMPRIMENTO'] as const),
-  quantidade: z.number().int().min(1).max(99),
+  quantidade: z.number().int('Barras: use um número inteiro.').min(1, 'Barras: informe pelo menos 1.').max(99, 'Barras: no máximo 99 por medida.'),
   comprimento: comprimentoSchema,
   classificacaoSC: z.enum(['SC1', 'SC2', 'SC3', 'DIVERSOS', 'JACARE'] as const).optional(),
 });

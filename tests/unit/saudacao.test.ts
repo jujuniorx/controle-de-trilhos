@@ -35,6 +35,6 @@ describe('saudacaoRotativa (revezamento)', () => {
   });
   it('manhã sorteia entre as frases de manhã', () => {
     expect(saudacaoRotativa(em('2026-10-15T09:00:00'), () => 0)).toBe('Bom dia');
-    expect(saudacaoRotativa(em('2026-10-15T09:00:00'), () => 0.99)).toBe('Boa manhã de trabalho');
+    expect(saudacaoRotativa(em('2026-10-15T09:00:00'), () => 0.99)).toBe('Bom dia, bom trabalho');
   });
 });
