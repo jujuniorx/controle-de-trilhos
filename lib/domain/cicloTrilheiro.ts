@@ -18,6 +18,52 @@ export function ajustarCiclo(c: Ciclo): Ciclo {
   };
 }
 
+const igual = (a: Ciclo, b: Ciclo) => a.chegada === b.chegada && a.bo === b.bo && a.partida === b.partida;
+
+/**
+ * O ciclo lançado num dia vale para os dias seguintes que já estavam gravados. Recebe o ciclo novo do dia, o que valia
+ * antes nele (`antes`) e os dias seguintes, em ordem; devolve só os que mudam. Para no primeiro dia que já é de outro
+ * giro, mais novo, ou que tem barras descarregadas que não combinam com o ciclo novo.
+ */
+export function levarCicloAdiante<T extends Ciclo & { temBarras: boolean }>(novo: Ciclo, antes: Ciclo, seguintes: T[]): { dia: T; ciclo: Ciclo }[] {
+  const mudam: { dia: T; ciclo: Ciclo }[] = [];
+  for (const dia of seguintes) {
+    // O dia só repetia o que valia antes, ficou com B.O. de antes da chegada nova, ou estava sem ciclo nenhum.
+    const copia = igual(dia, antes);
+    const vencido = !!novo.chegada && !!dia.bo && dia.bo < novo.chegada && (!dia.chegada || dia.chegada <= novo.chegada);
+    const vazio = !dia.chegada && !dia.bo && !dia.partida;
+    const mesmoGiro = (!!dia.bo && dia.bo === novo.bo) || (!!dia.chegada && dia.chegada === novo.chegada);
+    let ciclo: Ciclo;
+    if (copia || vencido || vazio) {
+      if (dia.temBarras && !novo.bo) break;
+      ciclo = novo;
+    } else if (mesmoGiro) {
+      // Mesmo giro, com lançamento próprio: só completa o que falta.
+      ciclo = { chegada: dia.chegada ?? novo.chegada, bo: dia.bo ?? novo.bo, partida: dia.partida ?? novo.partida };
+    } else break;
+    if (!igual(ciclo, dia)) mudam.push({ dia, ciclo });
+  }
+  return mudam;
+}
+
+/** Local em branco ou só um traço quer dizer "não informado". */
+export const semLocal = (l: string | null | undefined) => !l || /^[-–—\s]*$/.test(l);
+
+/**
+ * O local lançado num dia continua nos seguintes: preenche os que estão sem local ou só repetiam o de antes, e para no
+ * primeiro dia em que alguém lançou outro local.
+ */
+export function levarLocalAdiante<T extends { local: string | null }>(novo: string | null, antes: string | null, seguintes: T[]): T[] {
+  if (semLocal(novo)) return [];
+  const mudam: T[] = [];
+  for (const dia of seguintes) {
+    if (dia.local === novo) continue;
+    if (!semLocal(dia.local) && dia.local !== antes) break;
+    mudam.push(dia);
+  }
+  return mudam;
+}
+
 export type ResultadoAcumulo = { ok: true; acumulados: (number | null)[]; total: number } | { ok: false; dia: number; faltavam: number };
 
 /**

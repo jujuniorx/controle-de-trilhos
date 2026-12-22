@@ -1,5 +1,5 @@
 // Relatório da usina — leitura e gravação dos lançamentos. Datas sempre como 'AAAA-MM-DD'.
-import { acumularDescargas, ajustarCiclo, descargasDoDia, situacaoTrilheiro, type Situacao } from '@/lib/domain/cicloTrilheiro';
+import { acumularDescargas, ajustarCiclo, descargasDoDia, levarCicloAdiante, levarLocalAdiante, semLocal, situacaoTrilheiro, type Situacao } from '@/lib/domain/cicloTrilheiro';
 import { metasDoAno, parametros } from '@/lib/services/configuracao';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
@@ -506,7 +506,8 @@ export async function trilheirosDaSemana(semana: string) {
     ),
   ]);
   // Estado que corre dia a dia: o último lançamento até o dia e as últimas barras descarregadas (com o B.O. do giro delas).
-  const ultimo = Object.fromEntries(TRILHEIROS.map((t, i) => [t, anteriores[i] ?? null]));
+  const locais = await Promise.all(TRILHEIROS.map((t) => ultimoLocal(t, semana)));
+  const ultimo = Object.fromEntries(TRILHEIROS.map((t, i) => [t, anteriores[i] ? { ...anteriores[i], local: locais[i] } : null]));
   const ultimasBarras = Object.fromEntries(
     TRILHEIROS.map((t, i) => {
       const r = anterioresComBarras[i];
@@ -520,7 +521,9 @@ export async function trilheirosDaSemana(semana: string) {
         const r = linhas.find((x) => iso(x.data) === d && x.trilheiro === t);
         // Dia sem lançamento: mostra o que valia no último dia lançado, para só preencher o que mudou.
         const base = r ?? ultimo[t];
-        if (r) ultimo[t] = r;
+        // Dia sem local continua com o último lançado.
+        const local = semLocal(r?.local) ? (ultimo[t]?.local ?? null) : (r?.local ?? null);
+        if (r) ultimo[t] = { ...r, local };
         // Barras descarregadas são o acumulado do giro: o dia sem número próprio abre com o último número do mesmo giro
         // (mesmo B.O.). Giro novo (B.O. diferente) abre vazio.
         let descarregadas: number | null = null;
@@ -542,10 +545,12 @@ export async function trilheirosDaSemana(semana: string) {
         return [
           t,
           {
+            /** O dia já tem linha no banco (false = só mostra o que vinha do último lançamento). */
+            gravado: !!r,
             chegadaUsinaEm: iso(base?.chegadaUsinaEm),
             boEm: iso(base?.boEm),
             partidaEm: iso(base?.partidaEm),
-            local: base?.local ?? null,
+            local,
             descarregadas,
             noDia,
             /** true quando o número veio de um dia anterior (o dia não tem lançamento próprio de barras). */
@@ -560,6 +565,16 @@ export async function trilheirosDaSemana(semana: string) {
     );
     return { data: d, trilheiros };
   });
+}
+
+/** Último local de verdade lançado antes do dia (ou até ele, com `inclusive`). */
+async function ultimoLocal(trilheiro: (typeof TRILHEIROS)[number], data: string, inclusive = false): Promise<string | null> {
+  const r = await prisma.trilheiroDia.findFirst({
+    where: { trilheiro, data: inclusive ? { lte: dataBanco(data) } : { lt: dataBanco(data) }, local: { not: null, notIn: ['', '-', '–', '—'] } },
+    orderBy: { data: 'desc' },
+    select: { local: true },
+  });
+  return r?.local ?? null;
 }
 
 /** Datas do lançamento do trilheiro no formato do banco (a chegada só é gravada quando veio no lançamento). */
@@ -633,7 +648,7 @@ export async function painelTrilheiros(data: string): Promise<PainelTrilheiro[]>
       return {
         trilheiro: t,
         ...c,
-        local: atual?.local ?? null,
+        local: semLocal(atual?.local) ? await ultimoLocal(t, data, true) : (atual?.local ?? null),
         carregado,
         descarregadas,
         diasComDescarga,
@@ -690,7 +705,7 @@ export async function salvarTrilheiroDoDia(
 ): Promise<{ ok: true; chegouAgora: boolean } | { ok: false; erro: string }> {
   const ciclo = ajustarCiclo({ chegada: v.chegada, bo: v.bo, partida: v.partida });
   // Chegada nova na usina (não a mesma de antes, sem partida depois dela, lançada até 3 dias depois): vira aviso de preventivas.
-  const anterior = await prisma.trilheiroDia.findFirst({ where: { trilheiro, data: { lte: dataBanco(data) } }, orderBy: { data: 'desc' }, select: { chegadaUsinaEm: true } });
+  const anterior = await prisma.trilheiroDia.findFirst({ where: { trilheiro, data: { lte: dataBanco(data) } }, orderBy: { data: 'desc' }, select: { chegadaUsinaEm: true, boEm: true, partidaEm: true, local: true } });
   const diasDesdeChegada = ciclo.chegada ? (Date.parse(data) - Date.parse(ciclo.chegada)) / 86_400_000 : -1;
   const chegouAgora =
     !!ciclo.chegada &&
@@ -698,6 +713,8 @@ export async function salvarTrilheiroDoDia(
     (!ciclo.partida || ciclo.partida < ciclo.chegada) &&
     diasDesdeChegada >= 0 &&
     diasDesdeChegada <= 3;
+  // Sem local no dia: continua o último lançado.
+  const local = semLocal(v.local) ? await ultimoLocal(trilheiro, data) : v.local;
   const carregado = v.carregado ?? (await parametros()).barrasPorTrilheiro;
   const temBarras = Object.values(v.descargas).some((n) => n !== null);
   if (temBarras && !ciclo.bo) return { ok: false, erro: `${trilheiro}: lance o B.O. antes das barras descarregadas.` };
@@ -726,7 +743,7 @@ export async function salvarTrilheiroDoDia(
         chegadaUsinaEm: ciclo.chegada ? dataBanco(ciclo.chegada) : null,
         boEm: ciclo.bo ? dataBanco(ciclo.bo) : null,
         partidaEm: ciclo.partida ? dataBanco(ciclo.partida) : null,
-        local: v.local,
+        local,
         total: carregado,
         observacao: v.observacao,
         descarregadas: acumuladoEm.get(data) ?? null,
@@ -737,7 +754,7 @@ export async function salvarTrilheiroDoDia(
         chegadaUsinaEm: ciclo.chegada ? dataBanco(ciclo.chegada) : null,
         boEm: ciclo.bo ? dataBanco(ciclo.bo) : null,
         partidaEm: ciclo.partida ? dataBanco(ciclo.partida) : null,
-        local: v.local,
+        local,
         total: carregado,
         observacao: v.observacao,
         descarregadas: acumuladoEm.get(data) ?? null,
@@ -753,6 +770,21 @@ export async function salvarTrilheiroDoDia(
         }),
       ),
   ];
+  // Os dias seguintes que já estavam gravados (a semana é salva de uma vez) acompanham o ciclo novo: sem isto o relatório de
+  // domingo continuaria mostrando a viagem anterior de um trilheiro que chegou na sexta.
+  const seguintes = await prisma.trilheiroDia.findMany({
+    where: { trilheiro, data: { gt: dataBanco(data) } },
+    orderBy: { data: 'asc' },
+    select: { id: true, chegadaUsinaEm: true, boEm: true, partidaEm: true, local: true, descarregadas: true },
+  });
+  const antes = { chegada: iso(anterior?.chegadaUsinaEm), bo: iso(anterior?.boEm), partida: iso(anterior?.partidaEm) };
+  const dias = seguintes.map((x) => ({ id: x.id, local: x.local, chegada: iso(x.chegadaUsinaEm), bo: iso(x.boEm), partida: iso(x.partidaEm), temBarras: x.descarregadas !== null }));
+  const mudancas = new Map<string, Prisma.TrilheiroDiaUpdateInput>();
+  for (const { dia, ciclo: c } of levarCicloAdiante(ciclo, antes, dias)) {
+    mudancas.set(dia.id, { chegadaUsinaEm: c.chegada ? dataBanco(c.chegada) : null, boEm: c.bo ? dataBanco(c.bo) : null, partidaEm: c.partida ? dataBanco(c.partida) : null });
+  }
+  for (const dia of levarLocalAdiante(local, anterior?.local ?? null, dias)) mudancas.set(dia.id, { ...mudancas.get(dia.id), local });
+  for (const [id, dados] of mudancas) ops.push(prisma.trilheiroDia.update({ where: { id }, data: dados }));
   // Motivo do dia, na tabela própria: vazio apaga o que havia.
   if (v.motivo) {
     const chave = { data_trilheiro: { data: dataBanco(data), trilheiro } };

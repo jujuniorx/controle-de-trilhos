@@ -15,6 +15,7 @@ import { PERFIS } from '@/lib/validation/recebimento';
 import { ehIsoValido } from '@/lib/usina/periodo';
 import { salvarObservacaoSetor } from '@/lib/services/observacaoSetor';
 import { somarDias } from '@/lib/usina/diasUteis';
+import { hojeSaoPaulo } from '@/lib/domain/curvaAno';
 
 export interface ResultadoUsina {
   ok: boolean;
@@ -300,6 +301,7 @@ export async function salvarTrilheirosSemanaAction(_: ResultadoUsina | undefined
   const semana = dataDoForm(formData.get('semana'));
   if (!semana) return { ok: false, erro: 'Semana inválida.' };
   const [dias, antes] = await Promise.all([trilheirosDaSemana(semana), descargasAntesDaSemana(semana)]);
+  const hoje = hojeSaoPaulo();
   // Ciclo da semana por trilheiro: chegada na usina, B.O., partida, local e quantas barras foram carregadas.
   // A observação e as barras descarregadas são de cada dia.
   const porTrilheiro = {} as Record<(typeof TRILHEIROS)[number], { chegada: string | null; bo: string | null; partida: string | null; local: string | null; carregado: number | null }>;
@@ -349,6 +351,9 @@ export async function salvarTrilheirosSemanaAction(_: ResultadoUsina | undefined
         acumulado = r.total;
         descarregadas = r.total;
       }
+      const observacao = texto(formData.get(`obs_${t}_${d.data}`), 500);
+      // Dia que ainda não chegou e não tem nada próprio não é gravado: ele segue o último lançamento sozinho.
+      if (d.data > hoje && !salvo.gravado && lida === null && !observacao) continue;
       lancamentos.push({
         data: d.data,
         trilheiro: t,
@@ -361,7 +366,7 @@ export async function salvarTrilheirosSemanaAction(_: ResultadoUsina | undefined
           total: ciclo.total,
           // A programação do dia não é mais lançada aqui: mantém o que já estava salvo.
           programacao: salvo.programacao,
-          observacao: texto(formData.get(`obs_${t}_${d.data}`), 500),
+          observacao,
         },
       });
     }

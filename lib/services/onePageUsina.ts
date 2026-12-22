@@ -564,7 +564,8 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
       });
       // Local: o último dia com local preenchido até a data (independe de ter barras lançadas no dia).
       const comLocal = await prisma.trilheiroDia.findFirst({
-        where: { trilheiro: t, data: { lte: dataRel }, local: { not: null } },
+        // Só um traço no campo quer dizer "não informado": vale o último local de verdade.
+        where: { trilheiro: t, data: { lte: dataRel }, local: { not: null, notIn: ['', '-', '–', '—'] } },
         orderBy: { data: 'desc' },
       });
       // A observação é a do próprio dia do relatório (não a do último dia com barras).

@@ -89,7 +89,11 @@ export function desenharTrilheiros(p: PaginaPdf, t: TrilheirosRelatorio, x: numb
     if (i % 2 === 1) p.retangulo(x + 4, meioLinha - (altLinha - 2) / 2, w - 8, altLinha - 2, ZEBRA);
     p.texto(e.trilheiro, x + col.trilheiro, y, 10, 'negrito', TINTA);
     if (e.bo) centro(brDaIso(e.bo), cen.bo, y, 9, 'normal', TINTA);
-    else vazio(cen.bo, y);
+    else if (e.chegada) {
+      // Chegou e ainda não tem B.O.: diz desde quando está na usina, em vez de deixar a linha vazia.
+      centro('Na usina', cen.bo, meioLinha + 1.2, 8, 'negrito', TINTA);
+      centro(`desde ${brDaIso(e.chegada).slice(0, 5)}`, cen.bo, meioLinha - 7.6, 7, 'normal', CINZA);
+    } else vazio(cen.bo, y);
     if (e.giroDias != null) centro(String(e.giroDias), cen.diasBo, y, 10, 'negrito', TINTA);
     else vazio(cen.diasBo, y);
     if (e.partida) centro(brDaIso(e.partida), cen.partida, y, 9, 'normal', TINTA);
