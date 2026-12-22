@@ -68,18 +68,20 @@ function reduzirMovimento() {
 
 
 /**
- * Peso da cena conforme o aparelho. Começa completa; se os quadros demoram, desce um nível e fica nele até fechar o
- * app: menos pontos na tela, menos quadros por segundo e, no último, a cena parada.
+ * Peso da cena conforme o aparelho. As duas cenas ficam em 60 quadros por segundo: se o aparelho aperta, primeiro perdem
+ * nitidez; só quando nem assim dá é que perdem quadros e, no último nível, a cena fica parada.
  */
-const NIVEIS = [
+type Nivel = { dpr: number; intervalo: number };
+const NIVEIS: Nivel[] = [
   { dpr: 9, intervalo: 0 },
-  { dpr: 1.25, intervalo: 32 },
-  { dpr: 1, intervalo: 48 },
-  { dpr: 0.8, intervalo: 80 },
+  { dpr: 1.25, intervalo: 0 },
+  { dpr: 1, intervalo: 0 },
+  { dpr: 0.8, intervalo: 0 },
+  { dpr: 0.8, intervalo: 32 },
   { dpr: 1, intervalo: Infinity },
 ];
-/** Saudação: o trem corre de lado e poucos quadros aparecem como tranco. Primeiro perde nitidez, só depois quadros. */
-const NIVEIS_SAUDACAO: typeof NIVEIS = [
+/** Saudação: o trem corre de lado e poucos quadros aparecem como tranco. */
+const NIVEIS_SAUDACAO: Nivel[] = [
   { dpr: 9, intervalo: 0 },
   { dpr: 1.25, intervalo: 0 },
   { dpr: 1, intervalo: 0 },
@@ -87,7 +89,7 @@ const NIVEIS_SAUDACAO: typeof NIVEIS = [
   { dpr: 1, intervalo: Infinity },
 ];
 // Cada cena guarda o próprio nível: a entrada é muito mais pesada e não pode rebaixar a saudação.
-const CHAVE_NIVEL = 'ct_cena_nivel';
+const CHAVE_NIVEL = 'ct_cena_nivel_2';
 const CHAVE_NIVEL_SAUDACAO = 'ct_saudacao_nivel';
 function nivelInicial(chave: string, total: number): number {
   try {
@@ -104,7 +106,7 @@ function laco(
   dprMax: number,
   aoMudarTema: () => void,
   quadro: (ctx: CanvasRenderingContext2D, W: number, H: number, t: number, dt: number) => void,
-  niveis = NIVEIS,
+  niveis: Nivel[] = NIVEIS,
   chave = CHAVE_NIVEL,
 ) {
   const ctx = cv.getContext('2d');
@@ -119,7 +121,7 @@ function laco(
   let tParado = 0;
   let nivel = parado ? 0 : nivelInicial(chave, niveis.length);
   let desenhado = 0; // horário do último quadro desenhado
-  let somaQuadros = 0, nQuadros = 0, lentas = 0, ignorar = 25; // os primeiros quadros são a página ainda carregando
+  let somaQuadros = 0, nQuadros = 0, lentas = 0, ignorar = 25, mediaAntes = 0, semGanho = false; // os primeiros quadros são a página ainda carregando
   const marcarNivel = () => { if (chave === CHAVE_NIVEL && nivel >= 2) document.documentElement.setAttribute('data-leve', ''); };
   marcarNivel();
 
@@ -132,10 +134,17 @@ function laco(
     const media = somaQuadros / nQuadros;
     somaQuadros = 0; nQuadros = 0;
     // para parar a cena de vez (último nível), só se nem no mais leve a tela responde
-    if (media <= (nivel === niveis.length - 2 ? 50 : 30) || nivel >= niveis.length - 1) { lentas = 0; return; }
+    // Enquanto o próximo nível só tira nitidez, a meta é 60 quadros (até 21 ms por quadro). Se a última redução não ajudou,
+    // o limite não é o desenho (economia de bateria do iPhone trava em 30): daí para baixo vale a regra dos 30 ms.
+    const soNitidez = niveis[nivel + 1]?.intervalo === 0;
+    if (mediaAntes > 0 && media > mediaAntes * 0.92) semGanho = true;
+    mediaAntes = 0;
+    const limite = nivel === niveis.length - 2 ? 50 : soNitidez && !semGanho ? 21 : semGanho ? 36 : 30;
+    if (media <= limite || nivel >= niveis.length - 1) { lentas = 0; return; }
     // uma lentidão passageira (outra aba, a página carregando) não rebaixa: precisa de duas medições ruins seguidas
     if (++lentas < 2) return;
     lentas = 0;
+    mediaAntes = media;
     nivel++;
     ignorar = 6;
     try { sessionStorage.setItem(chave, String(nivel)); } catch { /* idem */ }
@@ -742,7 +751,8 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         if (tour.p >= p0 && tour.p <= p1) { camX = mix(c0, c1, suave(p0, p1, tour.p)); break; }
       }
     }
-    const vx0 = camX, vx1 = camX + Wv;
+    // Na abertura a câmera está perto: só o pedaço que aparece é desenhado.
+    const vx0 = camera ? Math.max(0, camera.fx - camera.ax / camera.Z - 2) : camX, vx1 = camera ? Math.min(W, camera.fx + (W - camera.ax) / camera.Z + 2) : camX + Wv;
 
     // base: a cor do tema por baixo de tudo (o fundo de verdade é desenhado no mundo, logo abaixo)
     ctx.fillStyle = cor(pal.ceuTopo);
@@ -1384,7 +1394,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         }
         ctx.save();
         ctx.beginPath(); ctx.rect(gx0, yTopo, gx1 - gx0, piso - yTopo); ctx.clip();
-        for (let c = c0; c <= c1; c++) ctx.drawImage(fc.galpao, xm + c * vao, yTileG, vao, piso - yTileG);
+        for (let c = c0; c <= c1; c++) if (xm + c * vao < gx1 && xm + (c + 1) * vao > gx0) ctx.drawImage(fc.galpao, xm + c * vao, yTileG, vao, piso - yTileG);
         ctx.restore();
         const liga = parado ? 1 : suave(0.15, 0.6, t * (completa ? 1 : 3));
         const yLuz = yParede - 1.3 * M + 0.32 * M;
