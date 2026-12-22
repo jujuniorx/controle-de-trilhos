@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { festaDe, noiteDoVapor } from '@/components/ui/cenaSaudacao';
+import { festaDe, noiteDeFesta } from '@/components/ui/cenaSaudacao';
 
 describe('enfeites da saudação', () => {
   it('duram a semana em volta da data, não só o feriado', () => {
@@ -10,9 +10,11 @@ describe('enfeites da saudação', () => {
     ];
     for (const [dia, festa] of casos) expect(festaDe(dia), dia).toBe(festa);
   });
-  it('a maria-fumaça só escurece a cena no Natal, enquanto passa', () => {
-    expect(noiteDoVapor(3, '2026-12-22')).toBe(true);
-    expect(noiteDoVapor(15, '2026-12-22')).toBe(false);
-    expect(noiteDoVapor(3, '2026-12-28')).toBe(false);
+  it('a cena só anoitece na abertura: na maria-fumaça do Natal e nos fogos do Ano-Novo', () => {
+    expect(noiteDeFesta(3, '2026-12-22')).toBe(true);
+    expect(noiteDeFesta(15, '2026-12-22')).toBe(false);
+    expect(noiteDeFesta(3, '2026-12-28')).toBe(true);
+    expect(noiteDeFesta(11, '2026-12-28')).toBe(false);
+    expect(noiteDeFesta(3, '2027-01-20')).toBe(false);
   });
 });

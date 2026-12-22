@@ -81,12 +81,16 @@ export function choveEm(data = ''): boolean {
  * depois a hora volta ao normal e a AC44i entra. Tempos em segundos desde que a tela abriu.
  */
 export const VAPOR = { passa: 11.5, amanhece: 10.6, dia: 12.6 };
-export const noiteDoVapor = (t: number, data = '') => festaDe(data) === 'natal' && t < VAPOR.dia - 0.9;
+/** Ano-Novo: de dia a cena também anoitece na abertura, para todo mundo ver os fogos; depois a hora volta ao normal. */
+const FOGOS = { amanhece: 8.4, dia: 10.6 };
+const apagar = (festa: ReturnType<typeof festaDe>) => (festa === 'natal' ? VAPOR : festa === 'ano-novo' ? FOGOS : null);
+/** A cena está de noite por causa da festa? (a cor do texto acompanha) */
+export function noiteDeFesta(t: number, data = ''): boolean { const q = apagar(festaDe(data)); return q !== null && t < q.dia - 0.9; }
 
 export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, o: OpcoesSaudacao) {
   const { hora, claro } = o;
   const p = daHora(claro ? CLARO : ESCURO, hora), festa = festaDe(o.data), chuva = choveEm(o.data);
-  const vapor = festa === 'natal', anoitece = vapor ? 1 - suave(VAPOR.amanhece, VAPOR.dia, t) : 0;
+  const vapor = festa === 'natal', escurece = apagar(festa), anoitece = escurece ? 1 - suave(escurece.amanhece, escurece.dia, t) : 0;
   if (anoitece > 0) { const n = daHora(claro ? CLARO : ESCURO, 22); for (const k of ['topo', 'meio', 'base', 'luz', 'nevoa'] as const) p[k] = misturar(p[k], claro ? misturar(n[k], [16, 26, 58], 0.45) : n[k], anoitece); }
   if (chuva) { // céu fechado: tudo puxa para o cinza e a luz cai um pouco
     const cinza = (c: RGB): RGB => { const v = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15; return misturar(c, [v * 0.94, v * 0.99, v * 1.06], 0.72); };
@@ -142,17 +146,31 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
     for (const [dx, dy, k] of [[-0.35, -0.2, 0.26], [0.3, 0.25, 0.2], [0.1, -0.5, 0.14], [-0.15, 0.45, 0.16]]) { ctx.beginPath(); ctx.arc(x + dx * r, y + dy * r, k * r, 0, 6.283); ctx.fill(); }
   }
 
-  // virada do ano: fogos no céu, longe do texto
-  if (festa === 'ano-novo' && noite > 0.4) {
+  // virada do ano: o rojão sobe riscando, estoura, clareia o céu e as pontas caem se apagando; tudo longe do texto
+  if (festa === 'ano-novo' && noite > 0.3) {
+    const CORES: RGB[] = [[255, 206, 96], [110, 196, 255], [255, 112, 112], [140, 255, 176], [232, 150, 255], [255, 244, 214]];
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    for (let i = 0; i < 4; i++) {
-      const per = 2.6 + i * 0.5, n = Math.floor(t / per + i * 0.37), k = (t / per + i * 0.37) % 1;
-      if (k > 0.62) continue;
-      const q = k / 0.62, x = W * ((W < 560 ? 0.7 : 0.5) + acaso(n * 5 + i) * (W < 560 ? 0.27 : 0.46)), y = (16 + acaso(n * 7 + i) * 34) * u, r = (7 + 15 * (1 - (1 - q) ** 3)) * u;
-      const c = ([[255, 210, 110], [120, 200, 255], [255, 130, 130], [150, 255, 180]] as RGB[])[(n + i) % 4]!;
-      ctx.strokeStyle = cor(c, (1 - q) * noite); ctx.lineWidth = 0.9 * u; ctx.beginPath();
-      for (let j = 0; j < 16; j++) { const a = (j / 16) * 6.283 + n; ctx.moveTo(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62 + q * q * 5 * u); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r + q * q * 6 * u); }
-      ctx.stroke();
+    for (let i = 0; i < (W < 560 ? 5 : 8); i++) {
+      const per = 2.5 + i * 0.31, q = t / per + i * 0.29, n = Math.floor(q), k = (q - n) * per; // segundos deste rojão
+      const x = W * ((W < 560 ? 0.62 : 0.46) + acaso(n * 5 + i) * (W < 560 ? 0.35 : 0.52)), y = (15 + acaso(n * 7 + i * 3) * 38) * u;
+      const c = CORES[(n * 2 + i) % CORES.length]!, c2 = CORES[(n * 2 + i + 2) % CORES.length]!;
+      if (k < 0.5) { // subida
+        const s = k / 0.5, yy = mix(chao - 12 * u, y, 1 - (1 - s) ** 2);
+        ctx.strokeStyle = cor([255, 220, 160], 0.75 * noite * (1 - s * 0.5)); ctx.lineWidth = 0.9 * u; ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + Math.sin(s * 9 + i) * 0.7 * u, yy + 8 * u * (1 - s)); ctx.stroke();
+        continue;
+      }
+      const e = (k - 0.5) / 1.7; if (e > 1) continue;
+      const R = (17 + acaso(n + i * 11) * 9) * u, abre = 1 - (1 - e) ** 3.4, some = (1 - e) ** 1.4 * noite, cai = e * e * 9 * u;
+      if (e < 0.5) { const f = (1 - e / 0.5) ** 2 * noite, g = ctx.createRadialGradient(x, y, 0, x, y, R * 2.3); g.addColorStop(0, cor(misturar(c, [255, 255, 255], 0.5), 0.6 * f)); g.addColorStop(0.3, cor(c, 0.2 * f)); g.addColorStop(1, cor(c, 0)); ctx.fillStyle = g; ctx.fillRect(x - R * 2.3, y - R * 2.3, R * 4.6, R * 4.6); }
+      for (const [parte, tinta, raios] of [[1, c, 22], [0.58, c2, 14]] as const) {
+        const de = Math.max(0, abre - 0.3 * (1 - e * 0.6)) * R * parte, ate = abre * R * parte;
+        ctx.strokeStyle = cor(tinta, some); ctx.lineWidth = 1.05 * u; ctx.beginPath();
+        for (let j = 0; j < raios; j++) { const a = (j / raios) * 6.283 + n * parte, v = 0.86 + acaso(j + n) * 0.2; ctx.moveTo(x + Math.cos(a) * de * v, y + Math.sin(a) * de * v + cai * 0.6); ctx.lineTo(x + Math.cos(a) * ate * v, y + Math.sin(a) * ate * v + cai); }
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255,255,255,${some * (0.55 + 0.45 * Math.sin(t * 31 + i))})`; ctx.beginPath();
+        for (let j = 0; j < raios; j++) { const a = (j / raios) * 6.283 + n * parte, v = 0.86 + acaso(j + n) * 0.2, px = x + Math.cos(a) * ate * v, py = y + Math.sin(a) * ate * v + cai; ctx.moveTo(px + 0.6 * u, py); ctx.arc(px, py, 0.6 * u, 0, 6.283); }
+        ctx.fill();
+      }
     }
     ctx.restore();
   }

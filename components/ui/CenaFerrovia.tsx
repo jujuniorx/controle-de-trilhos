@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { ESTACOES_LINHA } from '@/lib/linhaProducao';
 import { acompanharPasso, clarearComSolda, desenharPerfil, jeitoDe, luzSolda } from './operarioPerfil';
 import { desenharMarcaRumo } from './logoRumo';
-import { desenharSaudacao, noiteDoVapor, VAPOR } from '@/components/ui/cenaSaudacao';
+import { desenharSaudacao, noiteDeFesta, VAPOR } from '@/components/ui/cenaSaudacao';
 
 /**
  * Cena da ferrovia em canvas, usada no fundo das telas.
@@ -350,8 +350,8 @@ function iniciarSaudacao(cv: HTMLCanvasElement) {
       hora = horaDeBrasilia(); data = diaDeBrasilia();
     }
     const tc = parada ? t + VAPOR.passa + 6 : t;
-    // a cor do texto acompanha o céu, que no Natal anoitece enquanto a maria-fumaça passa
-    const agora = noiteDoVapor(tc, data) || hora < 6 || hora >= 18 ? 'noite' : 'dia';
+    // a cor do texto acompanha o céu, que no Natal e no Ano-Novo anoitece na abertura
+    const agora = noiteDeFesta(tc, data) || hora < 6 || hora >= 18 ? 'noite' : 'dia';
     if (faixa && agora !== periodo) faixa.dataset.periodo = periodo = agora;
     desenharSaudacao(ctx, W, H, tc, { hora, claro, data, fonte: fonte('--font-barlow', 'Arial, sans-serif') });
   }, NIVEIS_SAUDACAO, CHAVE_NIVEL_SAUDACAO);
