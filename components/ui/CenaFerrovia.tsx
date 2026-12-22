@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { ESTACOES_LINHA } from '@/lib/linhaProducao';
+import { desenharMarcaRumo } from './logoRumo';
 import { desenharSaudacao } from '@/components/ui/cenaSaudacao';
 
 /**
@@ -776,28 +777,17 @@ function cotovelo(ax: number, ay: number, bx: number, by: number, l1: number, l2
 }
 
 /**
- * Logo da Rumo como vai nas costas do uniforme: "rum" e o "o" com a seta, em branco, e a frase embaixo.
+ * Logo da Rumo como vai nas costas do uniforme: o logotipo oficial em branco e a frase embaixo.
  * (cx, base) é o meio da linha de base; larg é a largura do "rumo"; sy achata quando o corpo se curva.
  */
 function desenharLogoRumo(ctx: CanvasRenderingContext2D, cx: number, base: number, larg: number, sy: number, tinta: string) {
   const tam = larg * 0.4;
+  desenharMarcaRumo(ctx, cx, base, larg, tinta, sy);
   ctx.save();
   ctx.translate(cx, base);
   ctx.scale(1, sy);
-  ctx.fillStyle = tinta; ctx.strokeStyle = tinta;
-  ctx.font = `600 ${tam}px ${fonte('--font-barlow', 'Arial, Helvetica, sans-serif')}`;
-  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  const wRum = ctx.measureText('rum').width;
-  const r = tam * 0.27;
-  const x0 = -(wRum + tam * 0.05 + r * 2) / 2;
-  ctx.fillText('rum', x0, 0);
-  // o "o" da marca: um anel aberto em cima à direita, com a seta curva saindo de dentro
-  const ox = x0 + wRum + tam * 0.05 + r, oy = -r;
-  ctx.lineWidth = tam * 0.105; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(ox, oy, r - tam * 0.05, -0.15, Math.PI * 1.72); ctx.stroke();
-  ctx.lineWidth = tam * 0.085;
-  ctx.beginPath(); ctx.moveTo(ox - r * 0.35, oy + r * 0.3); ctx.quadraticCurveTo(ox + r * 0.25, oy + r * 0.05, ox + r * 0.72, oy - r * 0.62); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(ox + r * 0.3, oy - r * 0.62); ctx.lineTo(ox + r * 0.78, oy - r * 0.7); ctx.lineTo(ox + r * 0.74, oy - r * 0.2); ctx.stroke();
+  ctx.fillStyle = tinta;
+  ctx.textBaseline = 'alphabetic';
   // "Somos o Brasil em movimento": só escreve quando dá para ler; menor que isso vira um fio
   const tf = tam * 0.21;
   if (tf >= 4.5) {
@@ -814,15 +804,17 @@ function desenharLogoRumo(ctx: CanvasRenderingContext2D, cx: number, base: numbe
 
 /**
  * Operário da Rumo visto de costas (como nas fotos do estaleiro): capacete com abafador 3M creme dos dois lados,
- * uniforme azul-marinho de manga comprida com a logo "rumo" e a frase nas costas, faixa refletiva na cintura e nos
- * antebraços, duas faixas em cada canela, luvas e botinas pretas. Cada mão pode ir até um alvo; o tronco curva para
+ * camisa azul-marinho de manga curta e calça com uma faixa refletiva no joelho, luvas e botinas pretas. Nas costas, a
+ * logo grande com a frase e a faixa atravessada logo abaixo; na frente, uma faixa só, descendo do ombro direito dele
+ * até a barra, e "rumo" pequeno no bolso do outro lado. Braços de fora e óculos 3M Solus 1000. Cada mão pode ir até um alvo; o tronco curva para
  * a frente (para dentro da tela), os joelhos dobram e os ombros pendem para o lado do alvo.
  */
 function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
   const { sx, piso, Hs, t, mq } = p;
-  const azul = cor(mq([30, 40, 80])), azulLuz = cor(mq([50, 64, 116])), azulSombra = cor(mq([18, 25, 54]));
+  const azul = cor(mq([36, 46, 102])), azulLuz = cor(mq([56, 70, 138])), azulSombra = cor(mq([23, 30, 70]));
+  const calca = cor(mq([42, 48, 84])), calcaLuz = cor(mq([62, 70, 112])), calcaSombra = cor(mq([28, 33, 62]));
   const contorno = cor(mq([10, 13, 28]));
-  const faixa = cor(mq([206, 236, 74])), prata = cor(mq([210, 216, 222]));
+  const faixa = cor(mq([188, 238, 62])), prata = cor(mq([210, 216, 222]));
   const pele = cor(mq([176, 126, 94])), peleSombra = cor(mq([134, 92, 66])), cabelo = cor(mq([36, 28, 24]));
   const capL = misturar(p.capacete, [255, 255, 255], 0.3), capS = misturar(p.capacete, [0, 0, 0], 0.32);
   const concha = cor(mq([222, 208, 160])), conchaS = cor(mq([160, 146, 104])), conchaArco = cor(mq([60, 62, 68]));
@@ -857,14 +849,14 @@ function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
       ctx.restore();
     }
   };
-  const faixaEm = (a: [number, number], b: [number, number], f: number, largura: number, alt = Hs * 0.022) => {
+  const faixaEm = (a: [number, number], b: [number, number], f: number, largura: number, alt = Hs * 0.032) => {
     const x = mix(a[0], b[0], f), y = mix(a[1], b[1], f);
     const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2;
     const dx = Math.cos(ang) * largura * 0.47, dy = Math.sin(ang) * largura * 0.47;
     ctx.lineCap = 'butt';
     ctx.strokeStyle = faixa; ctx.lineWidth = alt;
     ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); ctx.stroke();
-    ctx.strokeStyle = prata; ctx.lineWidth = Math.max(1, alt * 0.3);
+    ctx.strokeStyle = prata; ctx.lineWidth = Math.max(1, alt * 0.42);
     ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); ctx.stroke();
     ctx.lineCap = 'round';
   };
@@ -881,15 +873,14 @@ function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
     ctx.quadraticCurveTo(qx, yJ + Hs * 0.025, qx - la * 1.45, yJ); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = cor(mq([80, 54, 30])); ctx.lineWidth = Math.max(1, Hs * 0.006); ctx.stroke();
   }
-  // pernas: calça azul-marinho com duas faixas na canela e botina preta (vista pelo calcanhar)
+  // pernas: calça azul-marinho com uma faixa no joelho e botina preta (vista pelo calcanhar)
   const perna = Hs * 0.226;
   for (const [lado, pe] of [[-1, peE], [1, peD]] as [number, [number, number]][]) {
     const q: [number, number] = [qx + lado * Hs * 0.05, qy];
     const tor: [number, number] = [pe[0], pe[1] - Hs * 0.055];
     const jo = cotovelo(q[0], q[1], tor[0], tor[1], perna, perna, lado < 0 ? 1 : -1);
-    membro([q, jo, tor], Hs * 0.088, lado < 0 ? azul : azulSombra, lado < 0 ? azulLuz : undefined);
-    faixaEm(jo, tor, 0.42, Hs * 0.088);
-    faixaEm(jo, tor, 0.66, Hs * 0.088);
+    membro([q, jo, tor], Hs * 0.088, lado < 0 ? calca : calcaSombra, lado < 0 ? calcaLuz : undefined);
+    faixaEm(jo, tor, 0.08, Hs * 0.088);
     ctx.fillStyle = preto;
     ctx.beginPath(); ctx.roundRect(pe[0] - Hs * 0.04, pe[1] - Hs * 0.075, Hs * 0.08, Hs * 0.075, [Hs * 0.03, Hs * 0.03, Hs * 0.012, Hs * 0.012]); ctx.fill();
     ctx.fillStyle = pretoLuz;
@@ -908,8 +899,14 @@ function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
     const c1 = cotovelo(om[0], om[1], mao[0], mao[1], L1, L2, 1), c2 = cotovelo(om[0], om[1], mao[0], mao[1], L1, L2, -1);
     const nota = (c: [number, number]) => c[1] + lado * (c[0] - om[0]) * 0.25;
     const cot = nota(c1) >= nota(c2) ? c1 : c2;
-    membro([om, cot, mao], Hs * 0.062, lado < 0 ? azul : azulSombra, lado < 0 ? azulLuz : undefined);
-    faixaEm(cot, mao, 0.22, Hs * 0.062);
+    // antebraço de fora; por cima, a manga curta e larga com a faixa perto da barra
+    membro([om, cot, mao], Hs * 0.05, lado < 0 ? pele : peleSombra);
+    const barraManga: [number, number] = [mix(om[0], cot[0], 0.8), mix(om[1], cot[1], 0.8)];
+    ctx.lineCap = 'round';
+    membro([om, [mix(om[0], cot[0], 0.62), mix(om[1], cot[1], 0.62)]], Hs * 0.07, lado < 0 ? azul : azulSombra);
+    ctx.lineCap = 'butt'; ctx.strokeStyle = lado < 0 ? azul : azulSombra; ctx.lineWidth = Hs * 0.074;
+    ctx.beginPath(); ctx.moveTo(mix(om[0], cot[0], 0.4), mix(om[1], cot[1], 0.4)); ctx.lineTo(barraManga[0], barraManga[1]); ctx.stroke();
+    faixaEm(om, cot, 0.58, Hs * 0.078);
     // luva preta com punho
     const ang = Math.atan2(mao[1] - cot[1], mao[0] - cot[0]);
     ctx.save(); ctx.translate(mao[0], mao[1]); ctx.rotate(ang);
@@ -923,8 +920,8 @@ function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
   // mão direita no peito (espátula): o braço passa por trás das costas, então vem antes do tronco
   if (p.dPeito > 0.5) braco(1, p.maoD, p.alcD);
 
-  // tronco: jaqueta vista de costas, mais larga nos ombros, com pala, faixa refletiva na cintura e a logo
-  const lo = Hs * 0.125, lq = Hs * 0.1, barra = qy + Hs * 0.065;
+  // tronco: camisa solta por cima da calça, mais larga nos ombros
+  const lo = Hs * 0.125, lq = Hs * 0.1, barra = qy + Hs * 0.085;
   const corpo = new Path2D();
   corpo.moveTo(ox - lo * 0.62, oy - Hs * 0.014);
   corpo.quadraticCurveTo(ox - lo * 1.02, oy - Hs * 0.012, ox - lo, oy + Hs * 0.045);
@@ -942,23 +939,29 @@ function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
   ctx.strokeStyle = azulSombra; ctx.lineWidth = Math.max(1, Hs * 0.004);
   ctx.beginPath(); ctx.moveTo(ox - lo, yTronco(0.14)); ctx.quadraticCurveTo(ox, yTronco(0.17), ox + lo, yTronco(0.14)); ctx.stroke(); // pala
   ctx.beginPath(); ctx.moveTo(qx - lq * 0.5, yTronco(0.62)); ctx.lineTo(qx - lq * 0.5, barra); ctx.moveTo(qx + lq * 0.5, yTronco(0.62)); ctx.lineTo(qx + lq * 0.5, barra); ctx.stroke(); // pences
-  const yf = yTronco(0.8), hf = Hs * 0.026 * (1 - 0.3 * p.curva);
-  ctx.fillStyle = faixa; ctx.fillRect(ox - lo * 1.2, yf, lo * 2.4, hf);
-  ctx.fillStyle = prata; ctx.fillRect(ox - lo * 1.2, yf + hf * 0.36, lo * 2.4, Math.max(1, hf * 0.28));
-  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(qx - lq * 1.2, barra - Hs * 0.012, lq * 2.4, Hs * 0.012); // barra da jaqueta
+  const hf = Hs * 0.034 * (1 - 0.3 * p.curva);
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(qx - lq * 1.2, barra - Hs * 0.012, lq * 2.4, Hs * 0.012); // barra da camisa
   if (p.frente) {
-    // de frente: zíper no meio e as duas faixas refletivas descendo dos ombros até a cintura
+    // de frente: abertura curta com botões, uma faixa só do lado direito dele e o bolso com a logo do outro
     ctx.strokeStyle = azulSombra; ctx.lineWidth = Math.max(1, Hs * 0.005);
-    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(qx, barra); ctx.stroke();
-    for (const lado of [-1, 1]) {
-      const x0 = ox + lado * lo * 0.55, x1 = qx + lado * lq * 0.55;
-      ctx.strokeStyle = faixa; ctx.lineWidth = Hs * 0.024;
-      ctx.beginPath(); ctx.moveTo(x0, oy); ctx.lineTo(x1, yf); ctx.stroke();
-      ctx.strokeStyle = prata; ctx.lineWidth = Math.max(1, Hs * 0.007);
-      ctx.beginPath(); ctx.moveTo(x0, oy); ctx.lineTo(x1, yf); ctx.stroke();
-    }
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(mix(ox, qx, 0.3), yTronco(0.3)); ctx.stroke();
+    const x0 = ox - lo * 0.56, x1 = qx - lq * 0.56;
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = faixa; ctx.lineWidth = Hs * 0.036;
+    ctx.beginPath(); ctx.moveTo(x0, oy - Hs * 0.02); ctx.lineTo(x1, barra + Hs * 0.01); ctx.stroke();
+    ctx.strokeStyle = prata; ctx.lineWidth = Math.max(1, Hs * 0.015);
+    ctx.beginPath(); ctx.moveTo(x0, oy - Hs * 0.02); ctx.lineTo(x1, barra + Hs * 0.01); ctx.stroke();
+    ctx.lineCap = 'round';
+    const bx = mix(ox, qx, 0.3) + lo * 0.5, by = yTronco(0.27), bl = lo * 0.66;
+    ctx.strokeStyle = azulSombra; ctx.lineWidth = Math.max(0.8, Hs * 0.004);
+    ctx.beginPath(); ctx.roundRect(bx - bl / 2, by, bl, Hs * 0.075 * (1 - 0.45 * p.curva), Hs * 0.006); ctx.stroke();
+    desenharMarcaRumo(ctx, bx, by + Hs * 0.042 * (1 - 0.45 * p.curva), bl * 0.76, branco, 1 - 0.45 * p.curva);
   } else {
-    desenharLogoRumo(ctx, (ox + qx) / 2 + (ox - qx) * 0.35, yTronco(0.37), lo * 1.25, 1 - 0.45 * p.curva, branco);
+    // de costas: a logo grande, a frase e a faixa atravessada logo abaixo
+    desenharLogoRumo(ctx, (ox + qx) / 2 + (ox - qx) * 0.35, yTronco(0.32), lo * 1.26, 1 - 0.45 * p.curva, branco);
+    const yf = yTronco(0.47);
+    ctx.fillStyle = faixa; ctx.fillRect(ox - lo * 1.2, yf, lo * 2.4, hf);
+    ctx.fillStyle = prata; ctx.fillRect(ox - lo * 1.2, yf + hf * 0.29, lo * 2.4, Math.max(1, hf * 0.42));
   }
   if (p.quente) {
     // avental de raspa (couro): de frente cobre do peito aos joelhos; de costas aparecem as tiras cruzadas
@@ -973,9 +976,18 @@ function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
     }
   }
   ctx.restore();
-  // gola
+  // gola: virada para baixo; de frente abre em "V"
   ctx.fillStyle = azulSombra;
   ctx.beginPath(); ctx.ellipse(ox, oy - Hs * 0.008, Hs * 0.05, Hs * 0.017, 0, 0, 6.283); ctx.fill();
+  if (p.frente) {
+    ctx.fillStyle = peleSombra;
+    ctx.beginPath(); ctx.moveTo(ox - Hs * 0.03, oy - Hs * 0.012); ctx.lineTo(ox + Hs * 0.03, oy - Hs * 0.012); ctx.lineTo(ox, oy + Hs * 0.034); ctx.fill();
+    ctx.fillStyle = azulLuz;
+    for (const lado of [-1, 1]) { ctx.beginPath(); ctx.moveTo(ox + lado * Hs * 0.05, oy - Hs * 0.014); ctx.lineTo(ox + lado * Hs * 0.026, oy - Hs * 0.018); ctx.lineTo(ox + lado * Hs * 0.004, oy + Hs * 0.034); ctx.lineTo(ox + lado * Hs * 0.034, oy + Hs * 0.026); ctx.fill(); }
+  } else {
+    ctx.fillStyle = azul;
+    ctx.beginPath(); ctx.roundRect(ox - Hs * 0.044, oy - Hs * 0.022, Hs * 0.088, Hs * 0.026, Hs * 0.01); ctx.fill();
+  }
 
   // cabeça vista de trás: nuca, cabelo curto, abafador creme dos dois lados e o capacete com aba
   const cx = cab[0], cy = cab[1];
@@ -1003,12 +1015,28 @@ function desenharOperario(ctx: CanvasRenderingContext2D, p: PoseOperario) {
     // rosto de frente: pele, sobrancelhas, óculos de proteção e a boca
     ctx.fillStyle = pele;
     ctx.beginPath(); ctx.ellipse(cx, cy + Hs * 0.014, Hs * 0.046, Hs * 0.05, 0, 0, 6.283); ctx.fill();
-    ctx.fillStyle = 'rgba(190,225,240,.6)';
-    ctx.beginPath(); ctx.roundRect(cx - Hs * 0.038, cy - Hs * 0.004, Hs * 0.076, Hs * 0.022, Hs * 0.008); ctx.fill();
-    ctx.strokeStyle = 'rgb(24,24,28)'; ctx.lineWidth = Math.max(1, Hs * 0.005);
-    ctx.beginPath(); ctx.roundRect(cx - Hs * 0.038, cy - Hs * 0.004, Hs * 0.076, Hs * 0.022, Hs * 0.008); ctx.stroke();
+    // óculos 3M Solus 1000: duas lentes incolores curvas numa ponte só, vedação preta em volta e haste preta e azul
+    const yO = cy + Hs * 0.02;
+    for (const lado of [-1, 1]) {
+      ctx.fillStyle = cor(mq([40, 34, 32])); // olho e sobrancelha
+      ctx.beginPath(); ctx.ellipse(cx + lado * Hs * 0.019, yO + Hs * 0.001, Hs * 0.006, Hs * 0.0045, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = cor(mq([30, 98, 196])); // ponta azul da haste, abraçando o lado do rosto
+      ctx.beginPath(); ctx.moveTo(cx + lado * Hs * 0.038, yO - Hs * 0.013); ctx.lineTo(cx + lado * Hs * 0.05, yO - Hs * 0.009); ctx.lineTo(cx + lado * Hs * 0.05, yO - Hs * 0.001); ctx.lineTo(cx + lado * Hs * 0.039, yO + Hs * 0.004); ctx.fill();
+      const lente = new Path2D();
+      lente.moveTo(cx + lado * Hs * 0.004, yO - Hs * 0.01);
+      lente.quadraticCurveTo(cx + lado * Hs * 0.022, yO - Hs * 0.017, cx + lado * Hs * 0.041, yO - Hs * 0.012);
+      lente.quadraticCurveTo(cx + lado * Hs * 0.047, yO + Hs * 0.001, cx + lado * Hs * 0.036, yO + Hs * 0.008);
+      lente.quadraticCurveTo(cx + lado * Hs * 0.017, yO + Hs * 0.014, cx + lado * Hs * 0.005, yO + Hs * 0.001);
+      lente.closePath();
+      ctx.fillStyle = 'rgba(206,232,244,.42)'; ctx.fill(lente);
+      ctx.strokeStyle = cor(mq([24, 26, 32])); ctx.lineWidth = Math.max(0.8, Hs * 0.004); ctx.lineJoin = 'round'; ctx.stroke(lente);
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = Math.max(0.5, Hs * 0.003); // reflexo na lente
+      ctx.beginPath(); ctx.moveTo(cx + lado * Hs * 0.024 - Hs * 0.006, yO + Hs * 0.005); ctx.lineTo(cx + lado * Hs * 0.024 + Hs * 0.003, yO - Hs * 0.008); ctx.stroke();
+    }
+    ctx.strokeStyle = cor(mq([24, 26, 32])); ctx.lineWidth = Math.max(0.9, Hs * 0.006);
+    ctx.beginPath(); ctx.moveTo(cx - Hs * 0.006, yO - Hs * 0.01); ctx.quadraticCurveTo(cx, yO - Hs * 0.013, cx + Hs * 0.006, yO - Hs * 0.01); ctx.stroke(); // ponte
     ctx.fillStyle = peleSombra;
-    ctx.fillRect(cx - Hs * 0.012, cy + Hs * 0.038, Hs * 0.024, Math.max(1, Hs * 0.004));
+    ctx.fillRect(cx - Hs * 0.012, cy + Hs * 0.044, Hs * 0.024, Math.max(1, Hs * 0.004));
   }
   const casco = ctx.createLinearGradient(cx - Hs * 0.07, cy - Hs * 0.1, cx + Hs * 0.07, cy - Hs * 0.01);
   casco.addColorStop(0, cor(mq(capL))); casco.addColorStop(0.55, cor(mq(p.capacete))); casco.addColorStop(1, cor(mq(capS)));
@@ -1888,7 +1916,8 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
           ctx.fillStyle = cor(tomF([245, 245, 245]));
           ctx.font = `700 ${0.36 * M * esc}px ${fonte('--font-barlow', 'Arial, Helvetica, sans-serif')}`;
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(texto, x0 + w / 2, yT + h * 0.35);
+          if (texto === 'rumo') desenharMarcaRumo(ctx, x0 + w / 2, yT + h * 0.5, w * 0.3, cor(tomF([245, 245, 245])));
+          else ctx.fillText(texto, x0 + w / 2, yT + h * 0.35);
           ctx.textAlign = 'left';
         };
         // o da Rumo fica lá atrás, um pouco na frente do capim alto

@@ -7,6 +7,8 @@
  * Tudo é desenhado com as cores do dia e passa por `luz`, que escurece e tinge conforme a hora; o que tem luz
  * própria (farol, janelas, postes, solda) entra por cima, no fim.
  */
+import { COMPRIMENTO, ENTRE_EIXOS, FAROL, JANELAS, JANELA_Y, RAIO_RODA, TRUQUES, desenharLocomotiva } from './locomotivaAC44';
+
 type RGB = [number, number, number];
 type Hora = { h: number; topo: RGB; meio: RGB; base: RGB; luz: RGB; nevoa: RGB };
 
@@ -54,7 +56,7 @@ function daHora(lista: Hora[], hora: number): Hora {
 /** Sorteio fixo por número: a paisagem é a mesma sempre que o mesmo trecho passa. */
 const acaso = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
-const PRATA: RGB = [214, 220, 228], AZUL: RGB = [24, 66, 152], ESTRADO: RGB = [18, 42, 100], FERRO: RGB = [52, 57, 66], AMARELO: RGB = [244, 198, 46];
+const AZUL: RGB = [24, 66, 152], FERRO: RGB = [52, 57, 66], AMARELO: RGB = [244, 198, 46];
 
 export type OpcoesSaudacao = { hora: number; claro: boolean; fonte: string };
 
@@ -236,12 +238,11 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
   // ---------- trem ----------
   // a composição fica mais perto e pega a luz da lua: à noite clareia um pouco em relação ao fundo
   p.luz = misturar(p.luz, [176, 192, 236], noite * 0.42);
-  const A = 35 * u, LL = A * 4.7, balanco = Math.sin(t * 7.3) * 0.25 * u;
+  const m = 8.1 * u, LL = COMPRIMENTO * m, balanco = Math.sin(t * 7.3) * 0.25 * u;
   const chega = 1 - suave(0, 2.6, t); // entra vindo de trás na abertura da tela
   const frente = W * (W < 560 ? 0.955 : 0.9) + Math.sin(t * 0.21) * 9 * u - chega * W * 0.9;
   const lx = frente - LL, tr = chao - 0.4 * u;
-  const X = (f: number) => lx + (1 - f) * LL, Y = (f: number) => tr - f * A + balanco; // f = 0 é a frente, à direita
-  const R = (f: number, y: number, larg: number, alt: number) => ctx.fillRect(X(f + larg), Y(y), larg * LL, alt * A);
+  const LX = (x: number) => frente - x * m, LY = (y: number) => tr - y * m + balanco; // em metros da locomotiva
   // Rodeiros: roda maciça (sem raios), com o friso encostado no trilho, disco na sombra e pista polida.
   const roda = (x: number, r: number) => {
     const y = tr - r;
@@ -349,53 +350,11 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
     ctx.fillStyle = l([214, 158, 26]); for (let i = 1; i < 5; i++) ctx.fillRect(x + 1.6 * u, alto + i * 4 * u, 2 * u, 0.9 * u);
   }
 
-  // locomotiva AC44i da Rumo, de frente para a direita
-  const corpo = () => {
-    ctx.beginPath(); ctx.moveTo(X(0.012), Y(0.33)); ctx.lineTo(X(0.012), Y(0.6)); ctx.quadraticCurveTo(X(0.014), Y(0.67), X(0.035), Y(0.68)); ctx.lineTo(X(0.078), Y(0.69));
-    ctx.lineTo(X(0.09), Y(0.95)); ctx.quadraticCurveTo(X(0.094), Y(1.01), X(0.112), Y(1.015)); ctx.lineTo(X(0.206), Y(1.015)); ctx.quadraticCurveTo(X(0.216), Y(1.01), X(0.216), Y(0.96));
-    ctx.lineTo(X(0.216), Y(0.88)); ctx.lineTo(X(0.8), Y(0.88)); ctx.lineTo(X(0.825), Y(0.97)); ctx.lineTo(X(0.988), Y(0.97)); ctx.lineTo(X(0.988), Y(0.33)); ctx.closePath();
-  };
-  const g1 = ctx.createLinearGradient(0, Y(1), 0, Y(0.33));
-  g1.addColorStop(0, l([250, 252, 255])); g1.addColorStop(0.35, l(PRATA)); g1.addColorStop(1, l([160, 170, 184]));
-  ctx.fillStyle = g1; corpo(); ctx.fill();
-  ctx.save(); corpo(); ctx.clip();
-  const g2 = ctx.createLinearGradient(0, Y(0.62), 0, Y(0.33)); g2.addColorStop(0, l([38, 92, 196])); g2.addColorStop(1, l([16, 48, 120]));
-  ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(X(0), Y(0.62)); ctx.lineTo(X(0.2), Y(0.62)); ctx.lineTo(X(0.27), Y(0.74)); ctx.lineTo(X(0.36), Y(0.74)); ctx.lineTo(X(0.42), Y(0.62)); ctx.lineTo(X(1), Y(0.62)); ctx.lineTo(X(1), Y(0.33)); ctx.lineTo(X(0), Y(0.33)); ctx.fill();
-  ctx.fillStyle = l([255, 255, 255], 0.75); ctx.fillRect(X(1), Y(0.635), LL * 0.58, 0.7 * u);
-  ctx.fillStyle = l([60, 70, 86], 0.34); for (let f = 0.44; f < 0.8; f += 0.045) ctx.fillRect(X(f), Y(0.86), 0.7 * u, A * 0.21);
-  ctx.fillStyle = l([92, 102, 118]); R(0.84, 0.93, 0.13, 0.2); ctx.fillStyle = l([44, 50, 60]); for (let i = 0; i < 6; i++) R(0.845, 0.915 - i * 0.031, 0.12, 0.013);
-  ctx.fillStyle = l([255, 255, 255], 0.65); R(0, 1.02, 1, 0.022);
-  ctx.restore();
-  // nome, ventilador, chaminé, buzina e corrimão
-  ctx.fillStyle = l([255, 255, 255]); ctx.font = `800 ${A * 0.25}px ${o.fonte}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('rumo', X(0.57), Y(0.475));
-  ctx.font = `700 ${A * 0.105}px ${o.fonte}`; ctx.fillText('9042', X(0.155), Y(0.475));
-  ctx.fillStyle = l([132, 142, 156]); R(0.4, 0.93, 0.13, 0.05); R(0.68, 0.92, 0.07, 0.04); ctx.fillStyle = l(FERRO); R(0.6, 0.955, 0.03, 0.075);
-  ctx.strokeStyle = l([244, 246, 250]); ctx.lineWidth = 0.75 * u; ctx.beginPath(); ctx.moveTo(X(0.23), Y(0.47)); ctx.lineTo(X(0.98), Y(0.47));
-  ctx.globalAlpha = 0.45; ctx.stroke(); ctx.globalAlpha = 1;
-  // janelas da cabine
-  const vidro = l([72, 118, 152]);
-  ctx.fillStyle = vidro; ctx.beginPath(); ctx.moveTo(X(0.084), Y(0.74)); ctx.lineTo(X(0.094), Y(0.94)); ctx.lineTo(X(0.108), Y(0.94)); ctx.lineTo(X(0.104), Y(0.74)); ctx.fill();
-  ctx.beginPath(); ctx.roundRect(X(0.158), Y(0.93), LL * 0.036, A * 0.18, 0.8 * u); ctx.roundRect(X(0.202), Y(0.93), LL * 0.034, A * 0.18, 0.8 * u); ctx.fill();
-  ctx.fillStyle = `rgba(255,255,255,${0.5 * (1 - noite)})`; ctx.fillRect(X(0.152), Y(0.92), LL * 0.008, A * 0.15); ctx.fillRect(X(0.196), Y(0.92), LL * 0.008, A * 0.15);
-  // estrado, tanque, truques, limpa-trilhos
-  ctx.fillStyle = l(ESTRADO); R(0.004, 0.335, 0.99, 0.085); ctx.fillStyle = l(AMARELO); R(0.004, 0.262, 0.99, 0.022);
-  const g3 = ctx.createLinearGradient(0, Y(0.25), 0, Y(0.09)); g3.addColorStop(0, l([116, 126, 140])); g3.addColorStop(1, l([48, 54, 64]));
-  ctx.fillStyle = g3; ctx.beginPath(); ctx.roundRect(X(0.63), Y(0.25), LL * 0.26, A * 0.15, 1.6 * u); ctx.fill();
-  // truques de três eixos: rodas maiores, lateral longa, molas entre os eixos e cilindro de freio
-  for (const meio of [0.195, 0.805]) {
-    const cx = X(meio), r = 4.7 * u, e = 0.095 * LL, eixo = tr - r;
-    for (const q of [-1, 0, 1]) roda(cx + q * e, r);
-    const g = ctx.createLinearGradient(0, eixo - 3.6 * u, 0, eixo + 1.6 * u); g.addColorStop(0, l([116, 126, 140])); g.addColorStop(1, l([58, 64, 75]));
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(cx - e - 5.6 * u, eixo - 3.6 * u); ctx.lineTo(cx + e + 5.6 * u, eixo - 3.6 * u); ctx.lineTo(cx + e + 4.6 * u, eixo - 0.7 * u);
-    for (const q of [1, 0, -1]) { ctx.lineTo(cx + q * e + 2.5 * u, eixo - 0.7 * u); ctx.lineTo(cx + q * e + 2.2 * u, eixo + 1.7 * u); ctx.lineTo(cx + q * e - 2.2 * u, eixo + 1.7 * u); ctx.lineTo(cx + q * e - 2.5 * u, eixo - 0.7 * u); }
-    ctx.lineTo(cx - e - 4.6 * u, eixo - 0.7 * u); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = l([150, 160, 174]); ctx.fillRect(cx - e - 5.6 * u, eixo - 3.6 * u, 2 * e + 11.2 * u, 0.6 * u);
-    for (const q of [-0.5, 0.5]) { mola(cx + q * e - 1.5 * u, eixo - 2.8 * u, 1.7 * u, 3.6 * u); mola(cx + q * e + 1.5 * u, eixo - 2.8 * u, 1.7 * u, 3.6 * u); }
-    ctx.fillStyle = l(AMARELO); ctx.fillRect(cx + e + 3.4 * u, eixo - 2.4 * u, 2.2 * u, 1.1 * u);
-    for (const q of [-1, 0, 1]) rolamento(cx + q * e, eixo + 0.2 * u, 1.9 * u, r);
-  }
-  ctx.fillStyle = l([36, 40, 48]); ctx.beginPath(); ctx.moveTo(X(0.03), Y(0.26)); ctx.lineTo(X(-0.012), Y(0.2)); ctx.lineTo(X(-0.02), tr - 1.4 * u); ctx.lineTo(X(0.03), tr - 1.4 * u); ctx.fill();
-  ctx.fillStyle = l(AMARELO); for (let i = 0; i < 3; i++) ctx.fillRect(X(0.024 - i * 0.014), Y(0.17), 1.3 * u, A * 0.09);
+  // locomotiva AC44i da Rumo, de frente para a direita (desenho em locomotivaAC44.ts); só as rodas são refeitas a cada quadro
+  ctx.fillStyle = l([20, 23, 29]); ctx.fillRect(LX(21.4), LY(1.6), 20 * m, 0.75 * m);
+  for (const meio of TRUQUES) for (const q of [-1, 0, 1]) roda(LX(meio + q * ENTRE_EIXOS), RAIO_RODA * m);
+  desenharLocomotiva(ctx, frente, tr + balanco, m, l, o.fonte);
+  for (const meio of TRUQUES) for (const q of [-1, 0, 1]) rolamento(LX(meio + q * ENTRE_EIXOS), tr - RAIO_RODA * m, 0.23 * m, RAIO_RODA * m);
 
   // trilho da frente
   ctx.fillStyle = l([92, 82, 80]); ctx.fillRect(0, chao + 1.2 * u, W, 2 * u);
@@ -403,14 +362,15 @@ export function desenharSaudacao(ctx: CanvasRenderingContext2D, W: number, H: nu
 
   // ---------- o que tem luz própria ----------
   if (noite > 0.03) {
-    ctx.fillStyle = `rgba(255,214,140,${0.95 * noite})`; ctx.beginPath(); ctx.roundRect(X(0.158), Y(0.93), LL * 0.036, A * 0.18, 0.8 * u); ctx.roundRect(X(0.202), Y(0.93), LL * 0.034, A * 0.18, 0.8 * u); ctx.fill();
-    brilho(X(0.16), Y(0.84), 15 * u, [255, 206, 130], 0.4 * noite);
-    const fx = X(0.02), fy = Y(0.6);
+    ctx.fillStyle = `rgba(255,214,140,${0.95 * noite})`;
+    for (const [x, larg] of JANELAS) ctx.fillRect(LX(x + larg - 0.06), LY(JANELA_Y[1] - 0.06), (larg - 0.12) * m, (JANELA_Y[1] - JANELA_Y[0] - 0.12) * m);
+    brilho(LX(4.2), LY(3.85), 13 * u, [255, 206, 130], 0.35 * noite);
+    const fx = LX(FAROL.x - 0.1), fy = LY(FAROL.y);
     const feixe = ctx.createLinearGradient(fx, 0, fx + 150 * u, 0); feixe.addColorStop(0, `rgba(255,240,200,${0.6 * noite})`); feixe.addColorStop(1, 'rgba(255,240,200,0)');
     ctx.fillStyle = feixe; ctx.beginPath(); ctx.moveTo(fx, fy - 1.2 * u); ctx.lineTo(fx + 150 * u, fy - 12 * u); ctx.lineTo(fx + 150 * u, chao + 6 * u); ctx.lineTo(fx, fy + 1.6 * u); ctx.fill();
   }
-  brilho(X(0.016), Y(0.6), (6 + 17 * noite) * u, [255, 244, 214], 0.55 + 0.45 * noite);
-  ctx.fillStyle = '#fffdf4'; ctx.beginPath(); ctx.arc(X(0.02), Y(0.6), 1.35 * u, 0, 6.283); ctx.fill();
+  brilho(LX(FAROL.x - 0.1), LY(FAROL.y), (6 + 17 * noite) * u, [255, 244, 214], 0.55 + 0.45 * noite);
+  ctx.fillStyle = '#fffdf4'; ctx.beginPath(); ctx.arc(LX(FAROL.x - 0.08), LY(FAROL.y), 1.05 * u, 0, 6.283); ctx.fill();
 
   // mato bem perto da câmera, borrado pela velocidade
   const VF = 1.75, passoF = 64 * u, df = andou * VF;
