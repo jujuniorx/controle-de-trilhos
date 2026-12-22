@@ -35,7 +35,9 @@ function quebrar(texto: string, fonte: number, largura: number): string[] {
       if (tentativa.length <= max) atual = tentativa;
       else {
         if (atual) linhas.push(atual);
-        atual = palavra.length > max ? palavra.slice(0, max) : palavra;
+        // Palavra maior que a linha continua na linha de baixo, sem perder letra.
+        atual = palavra;
+        while (atual.length > max) { linhas.push(atual.slice(0, max)); atual = atual.slice(max); }
       }
     }
     if (atual) linhas.push(atual);
@@ -121,20 +123,24 @@ export function gerarFichaPortariaSvg(f: FichaPortaria, emitidoEm: Date = new Da
   const preenchidos = campos.filter(([, v]) => v && v.trim() !== '') as Array<[string, string]>;
   if (preenchidos.length > 0) {
     const alturaLinha = 62;
-    const altura = preenchidos.length * alturaLinha + 24;
+    // Valor comprido ocupa mais de uma linha, em vez de ser cortado.
+    const valores = preenchidos.map(([, valor]) => quebrar(valor, 28, AREA - 370 - 28));
+    const alturas = valores.map((l) => alturaLinha + (l.length - 1) * 34);
+    const altura = alturas.reduce((a, b) => a + b, 0) + 24;
+    let yl = y + 12;
     partes.push(`<rect x="${M}" y="${y}" width="${AREA}" height="${altura}" rx="16" fill="${CARTAO}"/>`);
-    preenchidos.forEach(([rotulo, valor], i) => {
-      const yl = y + 12 + i * alturaLinha;
+    preenchidos.forEach(([rotulo], i) => {
       if (i > 0) partes.push(`<line x1="${M + 28}" x2="${M + AREA - 28}" y1="${yl}" y2="${yl}" stroke="${LINHA}" stroke-width="2"/>`);
       texto(M + 28, yl + 42, `${rotulo}:`, 28, TEXTO, 700);
-      texto(M + 370, yl + 42, valor.length > 32 ? `${valor.slice(0, 31)}…` : valor, 28, SUAVE);
+      valores[i]!.forEach((l, n) => texto(M + 370, yl + 42 + n * 34, l, 28, SUAVE));
+      yl += alturas[i]!;
     });
     y += altura + 28;
   }
 
   // Observação em destaque, quando houver.
   if (f.observacao && f.observacao.trim() !== '') {
-    const linhas = quebrar(f.observacao.trim(), 28, AREA - 56).slice(0, 10);
+    const linhas = quebrar(f.observacao.trim(), 28, AREA - 56);
     const altura = 70 + linhas.length * 38 + 10;
     partes.push(`<rect x="${M}" y="${y}" width="${AREA}" height="${altura}" rx="16" fill="#fbf0dc" stroke="#e8c27a" stroke-width="2"/>`);
     texto(M + 28, y + 44, 'OBSERVAÇÃO', 20, '#8a5a06', 700);

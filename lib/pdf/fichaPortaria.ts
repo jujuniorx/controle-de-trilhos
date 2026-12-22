@@ -109,9 +109,14 @@ export function gerarFichaPortariaPdf(f: FichaPortaria, emitidoEm: Date = new Da
 
   if (f.observacao) {
     p.texto('OBSERVAÇÃO', m, y - 14, 8, 'normal', CINZA);
-    quebrarLinhas(f.observacao, 12, largura, 'normal').slice(0, 14).forEach((linha, n) =>
-      p.texto(linha, m, y - 32 - n * 16, 12, 'normal'),
-    );
+    // Sai inteira: se não couber até o rodapé, a letra diminui.
+    let tam = 12;
+    let linhas = quebrarLinhas(f.observacao, tam, largura, 'normal');
+    while (tam > 5 && y - 32 - (linhas.length - 1) * tam * 1.34 < 52) {
+      tam -= 0.5;
+      linhas = quebrarLinhas(f.observacao, tam, largura, 'normal');
+    }
+    linhas.forEach((linha, n) => p.texto(linha, m, y - 32 - n * tam * 1.34, tam, 'normal'));
   }
 
   p.texto(`Documento emitido em ${dataHora(emitidoEm)}`, m, 34, 9, 'normal', CINZA);

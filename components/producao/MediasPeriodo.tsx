@@ -135,7 +135,7 @@ export function MediasPeriodo({ m }: { m: Medias }) {
           <ul className="space-y-2">
             {m.motivos.map((x) => (
               <li key={x.motivo} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(0,14rem)_1fr_auto]">
-                <span className="truncate sm:text-right" title={x.motivo}>{x.motivo}</span>
+                <span className="min-w-0 break-words sm:text-right">{x.motivo}</span>
                 <span className="order-3 col-span-2 h-3 rounded sm:order-none sm:col-span-1 sm:h-4" style={{ width: `${Math.max(2, (x.minutos / maxMotivo) * 100)}%`, background: 'var(--primary)' }} />
                 <span className="font-semibold tabular-nums">{hm(x.minutos)}</span>
               </li>

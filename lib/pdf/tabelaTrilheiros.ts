@@ -16,6 +16,33 @@ const SOMBRA: Cor = [0.9, 0.92, 0.945];
 
 const COR_TRILHEIROS = hex('#0891b2');
 
+// Colunas (deslocamento a partir da borda esquerda do cartão). A observação começa em 640: antes ela encostava no
+// título "BARRAS DESC. / TOTAL".
+const X_OBS = 640;
+
+/**
+ * Observação inteira, sempre: a linha do trilheiro cresce com o texto. Se nem assim couber na folha (`maximo`), a letra
+ * diminui um pouco; o texto nunca é cortado.
+ */
+function medirTrilheiros(t: TrilheirosRelatorio, w: number, compacto: boolean, maximo = Infinity) {
+  const minima = compacto ? 30 : 40;
+  const cabecalho = compacto ? 39.4 : 40.4;
+  const medir = (tam: number) => {
+    const espaco = tam * (compacto ? 1.214 : 1.115);
+    const linhas = t.equipes.map((e) => (e.observacao ? quebrarLinhas(e.observacao, tam, w - X_OBS - 16) : []));
+    const alturas = linhas.map((l) => Math.max(minima, l.length * espaco + 9));
+    return { tam, espaco, linhas, alturas, total: cabecalho + (alturas.length ? alturas.reduce((a, b) => a + b, 0) : minima) + (compacto ? 7 : 10) };
+  };
+  let m = medir(7);
+  for (let tam = 6.5; m.total > maximo && tam >= 4; tam -= 0.5) m = medir(tam);
+  return m;
+}
+
+/** Altura do cartão dos trilheiros com todas as observações inteiras. */
+export function alturaTrilheiros(t: TrilheirosRelatorio, w: number, compacto = false, maximo = Infinity): number {
+  return Math.max(90, medirTrilheiros(t, w, compacto, maximo).total);
+}
+
 /** Tabela dos trilheiros: uma linha por trilheiro, com B.O., partida, local, barras e observação. */
 export function desenharTrilheiros(p: PaginaPdf, t: TrilheirosRelatorio, x: number, topo: number, w: number, h: number, compacto = false) {
   const base = topo - h;
@@ -25,9 +52,7 @@ export function desenharTrilheiros(p: PaginaPdf, t: TrilheirosRelatorio, x: numb
   p.retangulo(x, topo - 22, w, 8, COR_TRILHEIROS);
   p.texto('Trilheiros', x + 10, topo - 14, 8, 'negrito', BRANCO);
 
-  // Colunas (deslocamento a partir da borda esquerda do cartão)
-  // A observação começa em 640: antes ela encostava no título "BARRAS DESC. / TOTAL".
-  const col = { trilheiro: 10, bo: 96, diasBo: 180, partida: 278, diasPartida: 364, local: 462, barras: 540, obs: 640 };
+  const col = { trilheiro: 10, obs: X_OBS };
   const yCabecalho = compacto ? topo - 36 : topo - 38;
   const rotulo = (texto: string, dx: number) => p.texto(texto, x + dx, yCabecalho, 6.5, 'negrito', CINZA);
   // Colunas de datas, dias e barras centralizadas na própria coluna (TRILHEIRO, LOCAL e OBSERVAÇÃO ficam à esquerda).
@@ -45,23 +70,22 @@ export function desenharTrilheiros(p: PaginaPdf, t: TrilheirosRelatorio, x: numb
   rotulo('OBSERVAÇÃO', col.obs);
   p.linha(x + 8, yCabecalho - 6, x + w - 8, yCabecalho - 6, LINHA, 0.6);
 
-  const altLinha = compacto ? 30 : 40;
   const primeiraBase = yCabecalho - (compacto ? 22 : 26);
   if (t.equipes.length === 0) {
     p.texto('Nenhum trilheiro com lançamento neste período.', x + col.trilheiro, primeiraBase, 9, 'normal', CINZA);
     return;
   }
-  // O cartão tem altura fixa: a observação usa até 4 linhas (3 no modo compacto), com espaçamento que cabe na linha.
-  const espacoObs = compacto ? 8.5 : 7.8;
-  const maxLinhasObs = compacto ? 3 : 4;
+  const medidas = medirTrilheiros(t, w, compacto, h + 0.01);
+  let topoLinha = topo - (compacto ? 39.4 : 40.4);
   // Sem dado: o mesmo traço cinza em todas as colunas.
   const vazio = (xc: number, y: number) => centro('—', xc, y, 9, 'normal', CINZA);
   t.equipes.forEach((e, i) => {
-    const y = primeiraBase - i * altLinha;
+    const altLinha = medidas.alturas[i]!;
     // Meio da linha = meio das maiúsculas dos números (10pt). Faixa zebrada, etiqueta e observação se centram nele.
-    const meioLinha = y + 3.6;
-    const todas = e.observacao ? quebrarLinhas(e.observacao, 7, w - col.obs - 16) : [];
-    const linhasObs = todas.length > maxLinhasObs ? [...todas.slice(0, maxLinhasObs - 1), `${todas[maxLinhasObs - 1]!.replace(/\s+\S*$/, '')}…`] : todas;
+    const meioLinha = topoLinha - altLinha / 2;
+    const y = meioLinha - 3.6;
+    topoLinha -= altLinha;
+    const linhasObs = medidas.linhas[i]!;
     if (i % 2 === 1) p.retangulo(x + 4, meioLinha - (altLinha - 2) / 2, w - 8, altLinha - 2, ZEBRA);
     p.texto(e.trilheiro, x + col.trilheiro, y, 10, 'negrito', TINTA);
     if (e.bo) centro(brDaIso(e.bo), cen.bo, y, 9, 'normal', TINTA);
@@ -87,8 +111,8 @@ export function desenharTrilheiros(p: PaginaPdf, t: TrilheirosRelatorio, x: numb
     if (e.bo) centro(`${e.descarregadas} / ${e.total}`, cen.barras, y, 10, 'negrito', COR_TRILHEIROS);
     else vazio(cen.barras, y);
     // Bloco da observação centrado no meio da linha.
-    const primeira = meioLinha - 7 * 0.36 + ((linhasObs.length - 1) * espacoObs) / 2;
-    linhasObs.forEach((linha, k) => p.texto(linha, x + col.obs, primeira - k * espacoObs, 7, 'normal', CINZA));
+    const primeira = meioLinha - medidas.tam * 0.36 + ((linhasObs.length - 1) * medidas.espaco) / 2;
+    linhasObs.forEach((linha, k) => p.texto(linha, x + col.obs, primeira - k * medidas.espaco, medidas.tam, 'normal', CINZA));
   });
 }
 

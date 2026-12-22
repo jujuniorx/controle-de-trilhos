@@ -8,7 +8,7 @@ const logoRumo = criarImagemPdf(LOGO_RUMO.largura, LOGO_RUMO.altura, Buffer.from
 const bannerRelatorio = criarImagemPdf(BANNER_RELATORIO.largura, BANNER_RELATORIO.altura, Buffer.from(BANNER_RELATORIO.dados, 'base64'), 'DCTDecode');
 import type { DadosRelatorio, GraficoRelatorio, LinhaRelatorio, SerraRelatorio, SetorRelatorio, TrilheirosRelatorio } from '@/lib/services/onePageUsina';
 import { faixaSemanaSegSex, mesAte, rotuloPeriodo, type Coluna, TODAS_COLUNAS } from '@/lib/usina/periodo';
-import { desenharTrilheiros } from '@/lib/pdf/tabelaTrilheiros';
+import { alturaTrilheiros, desenharTrilheiros } from '@/lib/pdf/tabelaTrilheiros';
 import { desenharCaminhoes, alturaCaminhoes } from '@/lib/pdf/tabelaCaminhoes';
 
 type Cor = [number, number, number];
@@ -221,16 +221,13 @@ export function desenharGrafico(p: PaginaPdf, g: GraficoRelatorio, x: number, yB
  * Medidas comuns aos cartões do diário (estaleiro, geração e serra): a caixa de observação, a legenda, o eixo do
  * gráfico e o topo das barras ficam na mesma altura em todos, mesmo quando um cartão tem mais texto que o outro.
  */
-export interface LayoutDiario { alturaCaixa: number; yGrafico: number; alturaGrafico: number }
-
-/** Máximo de linhas da observação no cartão; o que passar termina em reticências. */
-const MAX_LINHAS_OBS = 6;
+export interface LayoutDiario { alturaCaixa: number; yGrafico: number; alturaGrafico: number; /** Espaço que sobra para o gráfico (pode ficar pequeno com observação longa). */ folga: number; /** Tamanho da letra da observação. */ tamObs: number }
 
 /** Linhas da observação de um setor, já quebradas na largura da caixa. */
-function linhasObservacao(s: SetorRelatorio, w: number): { linhas: string[]; temTexto: boolean } {
+function linhasObservacao(s: SetorRelatorio, w: number, tam = 7): { linhas: string[]; temTexto: boolean } {
   const texto = s.observacao?.trim() ?? '';
   const trechos = texto ? texto.split('\n') : [s.rotuloColunaDia ? 'Sem observação registrada no período.' : 'Sem observação registrada neste dia.'];
-  return { linhas: trechos.flatMap((t) => quebrarLinhas(t, 7, w - 24)), temTexto: !!texto };
+  return { linhas: trechos.flatMap((t) => quebrarLinhas(t, tam, w - 24)), temTexto: !!texto };
 }
 
 /** Onde termina a tabela do cartão (y da borda de baixo das caixas de coluna). */
@@ -241,32 +238,31 @@ function fundoTabela(s: SetorRelatorio, topo: number): number {
 }
 
 /** Calcula as medidas comuns para cartões com topo e altura dados. */
-export function layoutDiario(setores: SetorRelatorio[], topo: number, h: number, w: number): LayoutDiario {
+export function layoutDiario(setores: SetorRelatorio[], topo: number, h: number, w: number, tamObs = 7): LayoutDiario {
   const base = topo - h;
   const comGrafico = setores.filter((s) => s.grafico);
-  const nLinhas = Math.min(MAX_LINHAS_OBS, Math.max(1, ...comGrafico.map((s) => linhasObservacao(s, w).linhas.length)));
-  const alturaCaixa = 14 + nLinhas * 8;
+  // A caixa tem o tamanho da maior observação: o texto sai sempre inteiro.
+  const nLinhas = Math.max(1, ...comGrafico.map((s) => linhasObservacao(s, w, tamObs).linhas.length));
+  const alturaCaixa = 14 + (nLinhas * tamObs * 8) / 7;
   const yLegenda = base + 6 + alturaCaixa + 8;
   // Com etiquetas embaixo dos dias (Feriado, Folga), o eixo sobe um pouco para elas não encostarem na legenda.
   const temEtiqueta = comGrafico.some((s) => s.grafico!.etiquetas?.some(Boolean));
   const yGrafico = yLegenda + 24 + (temEtiqueta ? 7 : 0);
   // As barras terminam 10pt abaixo da tabela mais baixa entre os cartões.
   const limite = Math.min(...setores.map((s) => fundoTabela(s, topo))) - 10;
-  return { alturaCaixa, yGrafico, alturaGrafico: Math.max(16, limite - yGrafico) };
+  return { alturaCaixa, yGrafico, alturaGrafico: Math.max(16, limite - yGrafico), folga: limite - yGrafico, tamObs };
 }
 
 /** Gráfico da semana (dia escolhido em destaque) com a observação do setor embaixo. Só no diário. */
 function desenharObservacaoEGrafico(p: PaginaPdf, s: SetorRelatorio, x: number, topo: number, base: number, w: number, rotulos: string[], destaque: number | number[] | undefined, layout: LayoutDiario) {
   if (!s.grafico) return;
-  const { linhas: todas, temTexto } = linhasObservacao(s, w);
-  const maxLinhas = Math.max(1, Math.floor((layout.alturaCaixa - 14) / 8));
-  const linhas = todas.length > maxLinhas ? [...todas.slice(0, maxLinhas - 1), `${todas[maxLinhas - 1]!.replace(/\s+\S*$/, '')}…`] : todas;
+  const { linhas, temTexto } = linhasObservacao(s, w, layout.tamObs);
   // Caixa com a mesma altura nos três cartões; o texto começa em cima, logo abaixo do rótulo.
   const caixaBase = base + 6;
   const caixaTopo = caixaBase + layout.alturaCaixa;
   p.arredondado(x + 6, caixaBase, w - 12, layout.alturaCaixa, 4, hex('#f8fafc'), LINHA);
   p.texto('OBSERVAÇÃO', x + 12, caixaTopo - 8, 5.5, 'negrito', CINZA);
-  linhas.forEach((linha, i) => p.texto(linha, x + 12, caixaTopo - 17 - i * 8, 7, 'normal', temTexto ? TINTA : CINZA));
+  linhas.forEach((linha, i) => p.texto(linha, x + 12, caixaTopo - 10 - layout.tamObs - (i * layout.tamObs * 8) / 7, layout.tamObs, 'normal', temTexto ? TINTA : CINZA));
   const yLegenda = caixaTopo + 8;
   let lx = x + 8;
   for (const serie of s.grafico.series) {
@@ -564,10 +560,17 @@ function montarPaginasUsina(d: DadosRelatorio, tril: TrilheirosRelatorio, modo: 
   let layout: LayoutDiario | undefined;
   if (diario && !mensal) {
     const ALTURA_GRAFICO = 64;
-    layout = layoutDiario(linha1, topoGrade, altSet, wSet);
-    if (layout.alturaGrafico < ALTURA_GRAFICO) {
-      altSet = Math.min(330, altSet + ALTURA_GRAFICO - layout.alturaGrafico);
-      layout = layoutDiario(linha1, topoGrade, altSet, wSet);
+    // Até onde o cartão pode descer sem encostar no rodapé.
+    const ALTURA_MAXIMA = topoGrade - 44;
+    // Observação muito longa: o cartão cresce, depois o gráfico encolhe e, só no fim, a letra diminui. Nada é cortado.
+    for (let tam = 7; tam >= 4; tam -= 0.5) {
+      altSet = 250;
+      layout = layoutDiario(linha1, topoGrade, altSet, wSet, tam);
+      if (layout.folga < ALTURA_GRAFICO) {
+        altSet = Math.min(ALTURA_MAXIMA, altSet + ALTURA_GRAFICO - layout.folga);
+        layout = layoutDiario(linha1, topoGrade, altSet, wSet, tam);
+      }
+      if (layout.folga >= 34) break;
     }
   }
   linha1.forEach((s, i) => {
@@ -576,9 +579,11 @@ function montarPaginasUsina(d: DadosRelatorio, tril: TrilheirosRelatorio, modo: 
 
   // Linhas 2 e 3: Caminhão de solda e Trilheiros, um embaixo do outro, cada um na largura toda.
   const larguraTotal = L - 2 * M;
-  // Altura do cartão do caminhão cresce com o número de linhas (Solda e Corte de cada caminhão), para nada passar por baixo.
-  const linhasCaminhao = porTitulo('Caminhão de solda')?.caminhoes?.length ?? 0;
-  const altCaminhao = alturaCaminhoes(linhasCaminhao);
+  // Altura do cartão do caminhão cresce com os caminhões e com as observações, para nada passar por baixo nem ser cortado.
+  // Os dois cartões dividem a folha: com observações enormes nos dois, cada um fica com pelo menos metade do espaço.
+  const caminhoesTabela = porTitulo('Caminhão de solda')?.caminhoes ?? [];
+  const espacoDois = H - 46 - 12 - 44;
+  const altCaminhao = alturaCaminhoes(caminhoesTabela, larguraTotal, mensal ? 'mensal' : 'semanal', colunas, Math.max(espacoDois / 2, espacoDois - alturaTrilheiros(tril, larguraTotal, true)));
   const gapLinha = 12; // mesmo espaço entre cartões da página, em toda a folha
   // Página 2: caminhão, trilheiros e observações. Página 1: setores e estoque TLS.
   const topoLinha2 = H - 46; // mesmo topo da primeira página (sem faixa em branco no começo da segunda)
@@ -586,8 +591,8 @@ function montarPaginasUsina(d: DadosRelatorio, tril: TrilheirosRelatorio, modo: 
   // Caminhão no mesmo formato da tabela de trilheiros (sem gráfico, como no trilheiro).
   if (caminhao?.caminhoes) desenharCaminhoes(p2, caminhao.caminhoes, caminhao.cor, M, topoLinha2, larguraTotal, altCaminhao, mensal ? 'mensal' : 'semanal', colunas, caminhao.rotuloColunaDia);
   // Trilheiros: a mesma tabela do PDF por setor, em versão compacta.
-  const altTrilheiros = Math.max(90, 46 + Math.max(1, tril.equipes.length) * 28 + 6);
   const topoTrilheiros = topoLinha2 - altCaminhao - gapLinha;
+  const altTrilheiros = alturaTrilheiros(tril, larguraTotal, true, topoTrilheiros - 44);
   desenharTrilheiros(p2, tril, M, topoTrilheiros, larguraTotal, altTrilheiros, true);
 
   return { capa, p, p2 };

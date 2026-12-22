@@ -1,5 +1,5 @@
-import { PaginaPdf, A4_PAISAGEM, montarPdfVarias, larguraTexto } from '@/lib/pdf/simples';
-import { desenharTrilheiros } from '@/lib/pdf/tabelaTrilheiros';
+import { PaginaPdf, A4_PAISAGEM, montarPdfVarias, larguraTexto, quebrarLinhas } from '@/lib/pdf/simples';
+import { alturaTrilheiros, desenharTrilheiros } from '@/lib/pdf/tabelaTrilheiros';
 import {
   AZUL,
   BRANCO,
@@ -83,6 +83,21 @@ function desenharGradeDiaria(p: PaginaPdf, linhas: LinhaRelatorio[], cor: string
   });
 }
 
+/** Observações da semana quebradas na largura da folha. Se passarem de `maximo`, a letra diminui; nada é cortado. */
+function quebrarObservacoes(obs: string[], maximo: number): { linhas: string[]; tam: number; passo: number; altura: number } {
+  const medir = (tam: number) => {
+    const linhas = obs.flatMap((t) => quebrarLinhas(t, tam, L - 2 * M - 20));
+    const passo = tam * 1.375;
+    return { linhas, tam, passo, altura: obs.length > 0 ? 29 + linhas.length * passo : 0 };
+  };
+  let q = medir(8);
+  for (let tam = 7.5; q.altura > maximo && tam >= 4; tam -= 0.5) q = medir(tam);
+  return q;
+}
+function escreverObservacoes(p: PaginaPdf, q: ReturnType<typeof quebrarObservacoes>, topo: number) {
+  q.linhas.forEach((linha, i) => p.texto(linha, M + 10, topo - 28 - i * q.passo, q.tam, 'normal', TINTA));
+}
+
 /** Monta a folha de um setor (mesma arte para PDF e para imagem). */
 export function montarPaginaSetor(d: DadosRelatorio, tril: TrilheirosRelatorio, setor: SetorPdf, modo: 'semanal' | 'diario' = 'semanal', colunas: Coluna[] = TODAS_COLUNAS): PaginaPdf {
   const p = new PaginaPdf();
@@ -124,18 +139,17 @@ export function montarPaginaSetor(d: DadosRelatorio, tril: TrilheirosRelatorio, 
         })
     : [];
   // Caixa de observações no pé da folha, quando o setor tem alguma observação na semana.
-  const altObs = obsLinhas.length > 0 ? Math.min(40 + obsLinhas.length * 11, 130) : 0;
+  const quebradas = quebrarObservacoes(obsLinhas, 170);
+  const altObs = quebradas.altura;
   const alturaDisponivel = topoCorpo - 44 - altObs - (altObs > 0 ? 10 : 0);
   if (altObs > 0) {
     const topoObs = 44 + altObs;
     p.arredondado(M, topoObs - altObs, L - 2 * M, altObs, 9, BRANCO, LINHA);
     p.texto('OBSERVAÇÕES DA SEMANA', M + 10, topoObs - 14, 7, 'negrito', CINZA);
-    obsLinhas.slice(0, Math.floor((altObs - 22) / 11)).forEach((linha, i) => {
-      p.texto(linha, M + 10, topoObs - 28 - i * 11, 8, 'normal', TINTA);
-    });
+    escreverObservacoes(p, quebradas, topoObs);
   }
   if (setor === 'trilheiros') {
-    const altTril = Math.min(alturaDisponivel, 60 + Math.max(1, tril.equipes.length) * 40 + 12);
+    const altTril = alturaTrilheiros(tril, L - 2 * M, false, alturaDisponivel);
     desenharTrilheiros(p, tril, M, topoCorpo, L - 2 * M, altTril);
   } else {
     // Mesmo cartão do relatório gerencial (tabela DIA/NO MÊS, gráfico e observação), ocupando a folha.
@@ -196,7 +210,6 @@ export function gerarGerencialDiarioPdf(d: DadosRelatorio, tril: TrilheirosRelat
   const obs = Object.entries(d.observacoes ?? {})
     .filter(([, texto]) => texto)
     .sort(([a], [b]) => a.localeCompare(b))
-    .slice(0, 6)
     .map(([chave, texto]) => {
       const [dataIso, setor] = chave.split('|');
       const nomeSetor = TITULO_SETOR[(setor === 'serra' ? 'composicoes' : setor) as SetorPdf] ?? setor;
@@ -204,15 +217,16 @@ export function gerarGerencialDiarioPdf(d: DadosRelatorio, tril: TrilheirosRelat
       return `${dia} ${brDaIso(dataIso!)} · ${nomeSetor}: ${texto}`;
     });
   // Observações do dia ficam na primeira página, embaixo dos trilheiros.
-  const altObs = obs.length > 0 ? 40 + obs.length * 11 : 0;
+  const quebradas = quebrarObservacoes(obs, 180);
+  const altObs = quebradas.altura;
   const topoTril = topoRes - altRes - 24;
-  const altTril = Math.min(topoTril - 44 - altObs - (altObs > 0 ? 10 : 0), 60 + Math.max(1, tril.equipes.length) * 40 + 12);
+  const altTril = alturaTrilheiros(tril, L - 2 * M, false, topoTril - 44 - altObs - (altObs > 0 ? 10 : 0));
   desenharTrilheiros(p1, tril, M, topoTril, L - 2 * M, altTril);
   if (altObs > 0) {
     const base = 44;
     p1.arredondado(M, base, L - 2 * M, altObs, 9, BRANCO, LINHA);
     p1.texto('OBSERVAÇÕES DA SEMANA', M + 10, base + altObs - 14, 7, 'negrito', CINZA);
-    obs.forEach((linha, i) => p1.texto(linha, M + 10, base + altObs - 28 - i * 11, 8, 'normal', TINTA));
+    escreverObservacoes(p1, quebradas, base + altObs);
   }
   rodapePagina(p1);
 

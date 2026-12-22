@@ -23,12 +23,34 @@ const NOME: Record<Coluna, string> = { dia: 'DIA', semana: 'SEMANA', mes: 'NO M�
 const PASSO = 68;
 
 const INICIO = 200;
-// Altura de cada linha de caminhão: cabe a observação em até 3 linhas.
+// Altura mínima de cada linha de caminhão; cresce quando a observação precisa de mais de 3 linhas.
 const ALT_LINHA = 32;
 
-/** Altura do cartão para `n` caminhões: cabeçalho, as linhas e a mesma folga embaixo dos trilheiros. */
-export function alturaCaminhoes(n: number): number {
-  return Math.max(90, 86 + Math.max(0, n - 1) * ALT_LINHA);
+type ModoTabela = 'semanal' | 'diario' | 'mensal';
+
+/**
+ * Observação inteira de cada caminhão (nunca cortada) e a altura que a linha dele precisa. Se passar de `maximo`, a letra
+ * diminui um pouco.
+ */
+function medirCaminhoes(caminhoes: CaminhaoTabelaRelatorio[], w: number, modo: ModoTabela, colunas: Coluna[], maximo = Infinity) {
+  const nNumeros = 2 * (['dia', 'semana', 'mes'] as Coluna[]).filter((c) => colunas.includes(c)).length;
+  const largura = w - (INICIO + nNumeros * PASSO - 10 + 90) - 16;
+  const medir = (tam: number) => {
+    const passo = tam * 1.134;
+    const itens = caminhoes.map((c) => {
+      const linhas = modo !== 'mensal' && c.observacao ? quebrarLinhas(c.observacao, tam, largura) : [];
+      return { linhas, altura: Math.max(ALT_LINHA, linhas.length * passo + 6) };
+    });
+    return { tam, passo, itens, total: 54 + itens.reduce((t, m) => t + m.altura, 0) };
+  };
+  let m = medir(7.5);
+  for (let tam = 7; m.total > maximo && tam >= 4; tam -= 0.5) m = medir(tam);
+  return m;
+}
+
+/** Altura do cartão: cabeçalho, as linhas (com as observações inteiras) e a mesma folga embaixo dos trilheiros. */
+export function alturaCaminhoes(caminhoes: CaminhaoTabelaRelatorio[], w: number, modo: ModoTabela = 'semanal', colunas: Coluna[] = ['dia', 'semana', 'mes'], maximo = Infinity): number {
+  return Math.max(90, medirCaminhoes(caminhoes, w, modo, colunas, maximo).total);
 }
 
 /**
@@ -93,12 +115,14 @@ export function desenharCaminhoes(
   if (comObservacao) p.texto('OBSERVAÇÃO', x + xObs, yCabecalho, 6.5, 'negrito', CINZA);
   p.linha(x + 8, yCabecalho - 6, x + w - 8, yCabecalho - 6, LINHA, 0.6);
 
-  const altLinha = ALT_LINHA;
-  const primeiraBase = yCabecalho - 22;
+  const medidas = medirCaminhoes(caminhoes, w, modo, colunas, h + 0.01);
+  let topoLinha = topo - 46.4;
   caminhoes.forEach((c, i) => {
-    const y = primeiraBase - i * altLinha;
+    const { linhas, altura: altLinha } = medidas.itens[i]!;
     // Meio da linha = meio das maiúsculas dos números (10pt). A faixa zebrada fica centrada nele.
-    const meioLinha = y + 3.6;
+    const meioLinha = topoLinha - altLinha / 2;
+    const y = meioLinha - 3.6;
+    topoLinha -= altLinha;
     if (i % 2 === 1) p.retangulo(x + 4, meioLinha - (altLinha - 2) / 2, w - 8, altLinha - 2, ZEBRA);
     p.texto(c.nome, x + 10, y, 10, 'negrito', TINTA);
     // Horário do dia (macro 1 → macro 9) embaixo do nome, fora do mensal.
@@ -124,11 +148,9 @@ export function desenharCaminhoes(
       textoCentroLocal('—', x + xLocal + 45, y, 9, 'normal', CINZA);
     }
     if (comObservacao) {
-      // Até 3 linhas, com o bloco centrado no meio da linha (uma linha só fica na altura dos números).
-      const todas = c.observacao ? quebrarLinhas(c.observacao, 7.5, w - xObs - 16) : [];
-      const linhas = todas.length > 3 ? [...todas.slice(0, 2), `${todas[2]!.replace(/\s+\S*$/, '')}…`] : todas;
-      const primeira = meioLinha - 7.5 * 0.36 + ((linhas.length - 1) * 8.5) / 2;
-      linhas.forEach((linha, k) => p.texto(linha, x + xObs, primeira - k * 8.5, 7.5, 'normal', CINZA));
+      // Bloco centrado no meio da linha (uma linha só fica na altura dos números).
+      const primeira = meioLinha - medidas.tam * 0.36 + ((linhas.length - 1) * medidas.passo) / 2;
+      linhas.forEach((linha, k) => p.texto(linha, x + xObs, primeira - k * medidas.passo, medidas.tam, 'normal', CINZA));
     }
   });
 }

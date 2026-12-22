@@ -272,7 +272,7 @@ function LinhaDefeito({ d }: { d: Defeito }) {
           {d.audios.length > 0 && <span className="text-xs text-ink-muted">áudio</span>}
           {d.fotos.length > 0 && <span className="text-xs text-ink-muted">{d.fotos.length === 1 ? 'foto' : `${d.fotos.length} fotos`}</span>}
         </div>
-        <div className="truncate text-sm text-ink-muted">{d.descricao}</div>
+        <div className="break-words text-sm text-ink-muted">{d.descricao}</div>
         <div className="text-xs text-ink-muted">
           Relatado por {d.lancadoPorNome}, {quandoFoi(d.lancadoEm)}
         </div>
