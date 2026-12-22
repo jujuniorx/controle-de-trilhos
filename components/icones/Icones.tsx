@@ -470,3 +470,56 @@ export function IconeReserva(props: Props) {
     </Base>
   );
 }
+
+export function IconeCadeado(props: Props) {
+  return (
+    <Base {...props}>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2" />
+    </Base>
+  );
+}
+
+export function IconePessoa(props: Props) {
+  return (
+    <Base {...props}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </Base>
+  );
+}
+
+export function IconeSino(props: Props) {
+  return (
+    <Base {...props}>
+      <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 8h-17C3.5 16 6 15 6 9Z" />
+      <path d="M10 21h4" />
+    </Base>
+  );
+}
+
+export function IconeCaminhao(props: Props) {
+  return (
+    <Base {...props}>
+      <path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z" />
+      <circle cx="6.5" cy="17.5" r="2" />
+      <circle cx="17" cy="17.5" r="2" />
+    </Base>
+  );
+}
+
+export function IconeSemRastro(props: Props) {
+  return (
+    <Base {...props}>
+      <path d="M10.6 5.1A10 10 0 0 1 22 12a14 14 0 0 1-2.4 3.4M6.6 6.6A14 14 0 0 0 2 12a10 10 0 0 0 15.4 5.4M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
+    </Base>
+  );
+}
+
+export function IconeChave(props: Props) {
+  return (
+    <Base {...props}>
+      <path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.6 17.2a1.6 1.6 0 0 0 2.3 2.3l5.7-5.7a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.1-.4-.4-2.1z" />
+    </Base>
+  );
+}
