@@ -51,6 +51,8 @@ const suave = (a: number, b: number, t: number) => {
   const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
   return x * x * (3 - 2 * x);
 };
+/** Realça a cor da pintura (mais saturada e um fio mais clara), sem mexer nos cinzas: é o que dá vida ao galpão. */
+const vivo = (c: RGB): RGB => { const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], q = (v: number) => Math.max(0, Math.min(255, (l + (v - l) * 1.45) * 1.06)); return [q(c[0]), q(c[1]), q(c[2])]; };
 const misturar = (c1: RGB, c2: RGB, t: number): RGB => [mix(c1[0], c2[0], t), mix(c1[1], c2[1], t), mix(c1[2], c2[2], t)];
 const cor = (c: RGB, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 
@@ -767,7 +769,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     // Para ficar leve no celular, o que se repete (um vão do galpão, a mata de longe, o barranco) é desenhado uma vez
     // em telas à parte e só carimbado a cada quadro.
     const desenharFundoGalpao = () => {
-      const tom = (c: RGB, k = 0.6): RGB => (escuro ? misturar(c, pal.ceuTopo, k) : c);
+      const tom = (c: RGB, k = 0.6): RGB => (escuro ? misturar(vivo(c), pal.ceuTopo, k * 0.66) : vivo(c));
       // lá fora é dia de sol, em qualquer tema: nos temas escuros só um pouco mais apagado
       const tomF = (c: RGB, _k = 0): RGB => (escuro ? misturar(c, pal.ceuTopo, 0.14) : c);
       // truque de vagão de carga visto de lado (como nas fotos): duas rodas de aço com o friso, a caixa de rolamento
@@ -1403,7 +1405,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         // são as luminárias, cada uma com o seu cone de luz.
         {
           const deita = Math.max(-1, Math.min(1, (horaCena - 12) / 6)), fim = piso, alto = yTopo;
-          const solC = misturar([255, 244, 214], [255, 190, 120], Math.abs(deita) ** 2);
+          const solC = misturar([255, 222, 154], [255, 186, 108], Math.abs(deita) ** 2);
           const fS = dia * (escuro ? 0.13 : 0.26), fL = (1 - dia) * liga * (escuro ? 0.15 : 0.12);
           ctx.save(); ctx.beginPath(); ctx.rect(gx0, yTopo, gx1 - gx0, piso - yTopo); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
           const poeira = parado || raizHtml.hasAttribute('data-leve') ? 0 : 26;
@@ -1412,14 +1414,14 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
             for (let c = c0 - 1; c <= c1 + 1; c++) if (hash(c + 40) < 0.62) {
               const x = xm + c * vao + vao * 0.285;
               if (Math.max(x, x + desce) + pe < vx0 || Math.min(x, x + desce) - pe > vx1) continue;
-              feixeDeLuz(ctx, x, alto, fim, desce, pe, 1.6, solC, fS * 1.25);
+              feixeDeLuz(ctx, x, alto, fim, desce, pe, 1.6, solC, fS * 1.7);
               if (poeira) poeiraNoFeixe(ctx, x, alto, fim, desce, pe, 1.6, t, M, 0.75 * dia, c + 60, poeira);
             }
           }
           if (fL > 0.01) for (let c = c0; c <= c1; c++) {
             const lx = xm + c * vao + 0.4 * M + vao / 2;
             if (lx < fimG || lx + 2 * M < vx0 || lx - 2 * M > vx1) continue;
-            feixeDeLuz(ctx, lx, yLuz, fim, 0, 2.1 * M, 6, [255, 230, 186], fL * 1.7);
+            feixeDeLuz(ctx, lx, yLuz, fim, 0, 2.1 * M, 6, [255, 196, 112], fL * 2.6);
             if (poeira) poeiraNoFeixe(ctx, lx, yLuz, fim, 0, 2.1 * M, 6, t, M, 0.6 * liga, c + 60, poeira);
           }
           ctx.restore();
@@ -1483,7 +1485,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     {
       const gx0 = Math.max(vx0, xm - 80 * M), hc = H - piso;
       if (gx0 < vx1) {
-        const tom = (c: RGB): RGB => (escuro ? misturar(c, pal.ceuTopo, 0.5) : c);
+        const tom = (c: RGB): RGB => (escuro ? misturar(vivo(c), pal.ceuTopo, 0.3) : vivo(c));
         const dprP = Math.min(2.5, cv.width / Math.max(1, W)), chP = `${M.toFixed(1)}|${hc.toFixed(1)}|${dprP}|${escuro}|${pal.ceuTopo.join(',')}`, wP = 10 * M;
         ctx.save(); ctx.beginPath(); ctx.rect(gx0, piso, vx1 - gx0, hc); ctx.clip();
         for (let k = Math.floor((gx0 - xm) / wP); xm + k * wP < vx1; k++) carimbar(ctx, 'comum', chP, xm + k * wP, piso, wP, hc, dprP, (c) => pintarPisoComum(c, wP, hc, M, tom));
@@ -1492,7 +1494,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
         const sL = xm - 9 * M, sW = 17 * M;
         if (sL < vx1 && sL + sW > vx0) {
           carimbar(ctx, 'piso', chP, sL, piso, sW, hc, dprP, (c) => pintarPisoDaSchlatter(c, {
-            w: sW, h: hc, M, tom, tomMaq: (q) => (escuro ? misturar(q, pal.ceuTopo, 0.35) : q), chapa0: 6.8 * M, chapa1: 12 * M, verde0: 3.6 * M, verde1: 6.6 * M,
+            w: sW, h: hc, M, tom, tomMaq: tom, chapa0: 6.8 * M, chapa1: 12 * M, verde0: 3.6 * M, verde1: 6.6 * M,
           }));
         }
       }
@@ -1519,7 +1521,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     }
 
     // ---------- Schlatter: medidas e o interior escuro que aparece pela janela ----------
-    const mq = (c: RGB): RGB => (escuro ? misturar(c, pal.ceuTopo, 0.3) : c);
+    const mq = (c: RGB): RGB => (escuro ? misturar(vivo(c), pal.ceuTopo, 0.17) : vivo(c));
     const mL = xm - 1.8 * M, mR = xm + 1.8 * M, mT = piso - 2.6 * M; // a máquina tem 3,6 m de largura e 2,6 m de altura
     const wL = xm - 0.6 * M, wR = xm + 0.6 * M, wT = topo - 0.45 * M, wB = topo + R + 0.2 * M;
     ctx.fillStyle = 'rgb(16,18,23)';
@@ -1543,7 +1545,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     }
 
     // ---------- estação da régua (atrás do trilho): tela de arame, pés de trás dos portais e o bloco amarelo "01" ----------
-    const amarelo = (c: RGB): string => cor(escuro ? misturar(c, pal.ceuTopo, 0.3) : c);
+    const amarelo = (c: RGB): string => cor(mq(c));
     const AM: RGB = [236, 186, 36], AM_S: RGB = [176, 132, 18], AM_L: RGB = [252, 214, 90];
     const portais = [xR - 0.85 * M, xR + 0.78 * M];
     const x01 = xR - 2.15 * M, w01 = 0.8 * M; // rolo opressor "01", antes da régua: é ele que dá tração ao trilho
@@ -1567,7 +1569,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       // bloco amarelo, embaixo do trilho
       {
         const hB = piso - topo - R, dprB = cv.width / Math.max(1, W);
-        carimbar(ctx, 'bloco', `${M.toFixed(1)}|${dprB}|${escuro}`, x0 - 0.05 * M, topo + R, w01 + 0.1 * M, hB, dprB, (c) => pintarBlocoDoRolo(c, M, w01 + 0.1 * M, hB, (q) => (escuro ? misturar(q, pal.ceuTopo, 0.3) : q)));
+        carimbar(ctx, 'bloco', `${M.toFixed(1)}|${dprB}|${escuro}`, x0 - 0.05 * M, topo + R, w01 + 0.1 * M, hB, dprB, (c) => pintarBlocoDoRolo(c, M, w01 + 0.1 * M, hB, mq));
         ctx.fillStyle = 'rgba(20,20,20,.85)';
         ctx.font = `700 ${0.26 * M}px ${fonte('--font-barlow-cond', '"Barlow Condensed", "Arial Narrow", sans-serif')}`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1988,7 +1990,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
       {
         const yP = yRol + rr * 0.35, baseW = 0.62 * M;
         const wS = baseW + 0.1 * M, yS = yP - 0.05 * M, dprB = cv.width / Math.max(1, W), gy0 = yP + 0.07 * M, gh = 0.15 * M;
-        carimbar(ctx, 'pedestal', `${M.toFixed(1)}|${(piso - yS).toFixed(1)}|${dprB}|${escuro}`, x - wS / 2, yS, wS, piso - yS, dprB, (c) => pintarPedestal(c, M, wS, piso - yS, (q) => (escuro ? misturar(q, pal.ceuTopo, 0.3) : q)));
+        carimbar(ctx, 'pedestal', `${M.toFixed(1)}|${(piso - yS).toFixed(1)}|${dprB}|${escuro}`, x - wS / 2, yS, wS, piso - yS, dprB, (c) => pintarPedestal(c, M, wS, piso - yS, mq));
         // eixo do rolo saindo do mancal
         ctx.fillStyle = cor(misturar(pal.acoLado, [0, 0, 0], 0.5));
         ctx.beginPath(); ctx.arc(x, yRol, rr * 0.22, 0, 6.283); ctx.fill();
@@ -3269,7 +3271,7 @@ function iniciarInicio(cv: HTMLCanvasElement, intro: 'auto' | 'completa') {
     const v = ctx.createRadialGradient(xc, H * 0.45, Math.min(W, H) * 0.3, xc, H * 0.5, Math.max(W, H) * 0.8);
     // no pátio do TLS (sol aberto) a vinheta quase some
     const sol = tour ? Math.min(1, Math.max(0, (xm - 80 * M - camX) / Wv)) : 0;
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, escuro ? `rgba(0,0,0,${0.45 * (1 - 0.85 * sol)})` : 'rgba(40,50,70,.12)');
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, escuro ? `rgba(0,0,0,${0.3 * (1 - 0.85 * sol)})` : 'rgba(40,50,70,.12)');
     ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
     const cortina = parado ? 0 : 1 - suave(0, completa ? 0.7 : 0.3, t);
     if (cortina > 0) { ctx.fillStyle = cor(pal.ceuTopo, cortina); ctx.fillRect(0, 0, W, H); }
