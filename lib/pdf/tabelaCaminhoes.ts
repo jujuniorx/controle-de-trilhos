@@ -1,4 +1,5 @@
-import { PaginaPdf, larguraTexto, quebrarLinhas } from '@/lib/pdf/simples';
+import { PaginaPdf, larguraTexto } from '@/lib/pdf/simples';
+import { escreverRico, observacaoDaTabela } from '@/lib/pdf/textoRico';
 import type { CaminhaoTabelaRelatorio } from '@/lib/services/onePageUsina';
 import type { Coluna } from '@/lib/usina/periodo';
 
@@ -38,7 +39,7 @@ function medirCaminhoes(caminhoes: CaminhaoTabelaRelatorio[], w: number, modo: M
   const medir = (tam: number) => {
     const passo = tam * 1.134;
     const itens = caminhoes.map((c) => {
-      const linhas = modo !== 'mensal' && c.observacao ? quebrarLinhas(c.observacao, tam, largura) : [];
+      const linhas = modo !== 'mensal' && c.observacao ? observacaoDaTabela(c.observacao, tam, largura) : [];
       return { linhas, altura: Math.max(ALT_LINHA, linhas.length * passo + 6) };
     });
     return { tam, passo, itens, total: 54 + itens.reduce((t, m) => t + m.altura, 0) };
@@ -150,7 +151,7 @@ export function desenharCaminhoes(
     if (comObservacao) {
       // Bloco centrado no meio da linha (uma linha só fica na altura dos números).
       const primeira = meioLinha - medidas.tam * 0.36 + ((linhas.length - 1) * medidas.passo) / 2;
-      linhas.forEach((linha, k) => p.texto(linha, x + xObs, primeira - k * medidas.passo, medidas.tam, 'normal', CINZA));
+      linhas.forEach((linha, k) => escreverRico(p, linha, x + xObs, primeira - k * medidas.passo, medidas.tam, CINZA, TINTA));
     }
   });
 }

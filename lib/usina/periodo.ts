@@ -210,8 +210,9 @@ export interface EntradaObservacao { data: string; rotulo?: string; texto: strin
 /**
  * Observações de vários dias separadas em duas partes:
  * - `motivos`: o motivo de cada dia sem produção ("Feriado", "Folga"), para aparecer no próprio gráfico, embaixo do dia;
- * - `linhas`: o resto, que é informação de verdade, com o dia na frente. O mesmo texto em dias seguidos vira uma faixa
- *   ("Sáb 21 a Dom 22/11 · ...") e o mesmo texto de várias equipes no mesmo dia vira uma linha ("Equipes 2 e 3: ...").
+ * - `linhas`: o resto, que é informação de verdade, com o dia na frente. O mesmo texto de várias equipes no
+ *   mesmo dia vira uma linha ("Equipes 2 e 3: ..."), e dias seguidos iguais por inteiro viram uma faixa
+ *   ("Sáb 21 a Dom 22/11 · ...").
  * Um motivo só sai da lista quando o dia não teve produção, todas as observações do dia são motivo (ninguém trabalhou) e
  * ele bate com o motivo escolhido para o dia; o resto continua na lista, para nada sumir.
  */
@@ -257,26 +258,27 @@ export function separarObservacoes(
     .filter((e) => !(motivos[e.data] && motivoDoDia(e.texto) === motivos[e.data]))
     .sort((a, b) => (a.data === b.data ? 0 : a.data < b.data ? -1 : 1));
 
-  // 1) Mesmo rótulo e mesmo texto em dias seguidos: uma faixa de dias.
-  const faixas: { rotulo: string; texto: string; ini: string; fim: string; ultimo: number }[] = [];
-  for (const e of resto) {
-    const i = posicao.get(e.data)!;
-    const f = faixas.find((x) => x.rotulo === e.rotulo && x.texto === e.texto && x.ultimo === i - 1);
-    if (f) {
-      f.fim = e.data;
-      f.ultimo = i;
-    } else faixas.push({ rotulo: e.rotulo, texto: e.texto, ini: e.data, fim: e.data, ultimo: i });
+  // 1) Dentro de cada dia, o mesmo texto de várias equipes vira uma linha só.
+  const porDia: { ini: string; fim: string; ultimo: number; textos: string[] }[] = [];
+  for (const d of dias) {
+    const grupos: { texto: string; rotulos: string[] }[] = [];
+    for (const e of resto) {
+      if (e.data !== d) continue;
+      const g = grupos.find((x) => x.texto === e.texto);
+      if (!g) grupos.push({ texto: e.texto, rotulos: e.rotulo ? [e.rotulo] : [] });
+      else if (e.rotulo && !g.rotulos.includes(e.rotulo)) g.rotulos.push(e.rotulo);
+    }
+    if (!grupos.length) continue;
+    const textos = grupos.map((g) => `${g.rotulos.length ? `${juntarRotulos(g.rotulos)}: ` : ''}${g.texto}`);
+    // 2) Dias seguidos só viram uma faixa quando o dia inteiro é igual: misturar dias e equipes na mesma linha confundia.
+    const i = posicao.get(d)!;
+    const antes = porDia[porDia.length - 1];
+    if (antes && antes.ultimo === i - 1 && antes.textos.join('\n') === textos.join('\n')) {
+      antes.fim = d;
+      antes.ultimo = i;
+    } else porDia.push({ ini: d, fim: d, ultimo: i, textos });
   }
-  // 2) Mesma faixa de dias e mesmo texto em rótulos diferentes: uma linha só.
-  const grupos: { ini: string; fim: string; texto: string; rotulos: string[] }[] = [];
-  for (const f of faixas) {
-    const g = grupos.find((x) => x.ini === f.ini && x.fim === f.fim && x.texto === f.texto);
-    if (g) {
-      if (f.rotulo && !g.rotulos.includes(f.rotulo)) g.rotulos.push(f.rotulo);
-    } else grupos.push({ ini: f.ini, fim: f.fim, texto: f.texto, rotulos: f.rotulo ? [f.rotulo] : [] });
-  }
-  grupos.sort((a, b) => (a.ini === b.ini ? 0 : a.ini < b.ini ? -1 : 1));
-  const linhas = grupos.map((g) => `${rotuloFaixaCurta(g.ini, g.fim)} · ${g.rotulos.length ? `${juntarRotulos(g.rotulos)}: ` : ''}${g.texto}`);
+  const linhas = porDia.flatMap((g) => g.textos.map((t) => `${rotuloFaixaCurta(g.ini, g.fim)} · ${t}`));
   for (const d of parciais) motivos[d] = 'Folga parcial';
   // Na ordem dos dias, para quem lê a lista de motivos.
   const ordenados: Record<string, string> = {};

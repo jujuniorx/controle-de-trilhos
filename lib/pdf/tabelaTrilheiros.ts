@@ -1,4 +1,5 @@
-import { PaginaPdf, larguraTexto, quebrarLinhas } from '@/lib/pdf/simples';
+import { PaginaPdf, larguraTexto } from '@/lib/pdf/simples';
+import { escreverRico, observacaoDaTabela } from '@/lib/pdf/textoRico';
 import type { TrilheirosRelatorio } from '@/lib/services/onePageUsina';
 
 type Cor = [number, number, number];
@@ -29,7 +30,7 @@ function medirTrilheiros(t: TrilheirosRelatorio, w: number, compacto: boolean, m
   const cabecalho = compacto ? 39.4 : 40.4;
   const medir = (tam: number) => {
     const espaco = tam * (compacto ? 1.214 : 1.115);
-    const linhas = t.equipes.map((e) => (e.observacao ? quebrarLinhas(e.observacao, tam, w - X_OBS - 16) : []));
+    const linhas = t.equipes.map((e) => (e.observacao ? observacaoDaTabela(e.observacao, tam, w - X_OBS - 16) : []));
     const alturas = linhas.map((l) => Math.max(minima, l.length * espaco + 9));
     return { tam, espaco, linhas, alturas, total: cabecalho + (alturas.length ? alturas.reduce((a, b) => a + b, 0) : minima) + (compacto ? 7 : 10) };
   };
@@ -113,7 +114,7 @@ export function desenharTrilheiros(p: PaginaPdf, t: TrilheirosRelatorio, x: numb
     else vazio(cen.barras, y);
     // Bloco da observação centrado no meio da linha.
     const primeira = meioLinha - medidas.tam * 0.36 + ((linhasObs.length - 1) * medidas.espaco) / 2;
-    linhasObs.forEach((linha, k) => p.texto(linha, x + col.obs, primeira - k * medidas.espaco, medidas.tam, 'normal', CINZA));
+    linhasObs.forEach((linha, k) => escreverRico(p, linha, x + col.obs, primeira - k * medidas.espaco, medidas.tam, CINZA, TINTA));
   });
 }
 

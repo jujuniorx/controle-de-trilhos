@@ -185,7 +185,7 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
         doCaminhao.filter((r) => naFaixa(iso(r.data)) && r.observacao?.trim()).map((r) => ({ data: iso(r.data), chave: cw, texto: r.observacao!.trim() })),
         diasFaixa,
       );
-      return { local: comLocal?.local ?? null, observacao: linhas.length ? linhas.join('; ') : null, horario: null };
+      return { local: comLocal?.local ?? null, observacao: linhas.length ? linhas.join('\n') : null, horario: null };
     }
     const doDia = doCaminhao.find((r) => r.data.toISOString().slice(0, 10) === data);
     return { local: comLocal?.local ?? null, observacao: doDia?.observacao ?? null, horario: horarioMacros(doDia?.inicioMacro1, doDia?.terminoMacro9) };
@@ -580,7 +580,7 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
               })
             ).map((x) => ({ data: iso(x.data), chave: t, texto: x.observacao ?? '' })),
             diasFaixa,
-          ).join('; ') || null
+          ).join('\n') || null
         : null;
       // Último lançamento antes da faixa: a diferença até ele é o que foi descarregado nos dias do relatório.
       const antesDaFaixa = varios

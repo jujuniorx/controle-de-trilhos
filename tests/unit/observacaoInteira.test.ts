@@ -24,7 +24,7 @@ const dados = (obsSetor: string, obsCaminhao: string): DadosRelatorio => ({
   data: '2026-12-20', desde: '2026-12-18', rotuloValorDia: 'No período', diasDestaque: [4, 5, 6], rotulosDias: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], rotuloDia: 'No período',
   resumo: ['Soldas (und)', 'Geração (m)', 'Serra (m)', 'Caminhão (und)', 'Trilheiros'].map((rotulo) => ({ rotulo, cor: '#2563eb', dia: '10', semana: '50', mes: '900', grupo: rotulo })),
   setores: [
-    setor('Estaleiro de solda', '#2563eb', obsSetor), setor('Geração de trilho', '#059669', 'Curta.'), setor('Recolhimento serra', '#be123c', ''),
+    setor('Estaleiro de solda', '#2563eb', obsSetor), setor('Geração de trilho', '#059669', 'Sex 18/12 · Equipes 1 (ZDC), 2 (ZEV) e 3 (ZMA): Atividade impactada por chuva\nSáb 19/12 · Equipe 1 (ZPT): Corte e remonte: Auxílio à PRUMO em atendimento emergencial no local – W62.\nSáb 19/12 · Equipe 2 (ZEV): Atividade impactada por chuva\nSáb 19/12 · Equipe 3 (ZMA): Carregamento'), setor('Recolhimento serra', '#be123c', ''),
     { titulo: 'Caminhão de solda', cor: '#ea580c', linhas: [], grafico: null, caminhoes: ['E17 / CW01', 'E18 / CW02', 'CW03'].map((nome, i) => ({ nome, local: 'ZTP', observacao: i === 1 ? obsCaminhao : 'Em circulação.', horario: null, solda: v, corte: v })) },
   ],
   equipesGeracao: [],
@@ -36,7 +36,7 @@ const trilheiros = (obs: (string | null)[]): TrilheirosRelatorio => ({
 });
 
 describe('observação nunca é cortada', () => {
-  const da_foto = ['Sex 18/12 · Em manutenção e carregamento; Sáb 19 a Dom 20/12 · Folga', 'Sex 18/12 · Sem equipagem, previsão para S+1 com equipagem da escala; Sáb 19 a Dom 20/12 · Folga', 'Sex 18/12 · Concluiu carregamento - Previsão de circulação em S+1; Sáb 19 a Dom 20/12 · Folga'];
+  const da_foto = ['Sex 18/12 · Em manutenção e carregamento\nSáb 19 a Dom 20/12 · Folga', 'Sex 18/12 · Sem equipagem, previsão para S+1 com equipagem da escala\nSáb 19 a Dom 20/12 · Folga', 'Sex 18/12 · Concluiu carregamento - Previsão de circulação em S+1\nSáb 19 a Dom 20/12 · Folga'];
 
   it('o caso que apareceu no relatório sai inteiro', () => {
     const svg = gerarOnePageUsinaSvg(dados('Sexta parada para manutenção.', 'Curta.'), trilheiros(da_foto), 'diario', ['dia', 'semana', 'mes'], [], 'tudo');

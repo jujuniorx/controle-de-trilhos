@@ -326,7 +326,7 @@ export function CaminhoesBloco({ s, modo, colunas = TODAS }: { s: SetorRelatorio
               {bloco('Solda (UND)', c.solda)}
               {bloco('Solda reprovada (UND)', c.corte)}
             </div>
-            {diario && c.observacao && <p className="mt-2 text-[12px] leading-snug text-slate-600">{c.observacao}</p>}
+            {diario && c.observacao && <p className="mt-2 whitespace-pre-line text-[12px] leading-snug text-slate-600">{c.observacao}</p>}
           </div>
         ))}
       </div>
@@ -404,7 +404,7 @@ export function TrilheirosBloco({ t }: { t: TrilheirosRelatorio }) {
                       '—'
                     )}
                   </td>
-                  <td className="py-2.5 pr-2 text-[12px] leading-snug text-slate-600">{e.observacao ?? ''}</td>
+                  <td className="whitespace-pre-line py-2.5 pr-2 text-[12px] leading-snug text-slate-600">{e.observacao ?? ''}</td>
                 </tr>
               ))}
             </tbody>

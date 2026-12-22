@@ -1,4 +1,4 @@
-import { PaginaPdf, A4_PAISAGEM, montarPdfVarias, larguraTexto, quebrarLinhas, criarImagemPdf } from '@/lib/pdf/simples';
+import { PaginaPdf, A4_PAISAGEM, montarPdfVarias, larguraTexto, criarImagemPdf } from '@/lib/pdf/simples';
 import { LOGO_RUMO } from '@/lib/pdf/logoRumo';
 import { BANNER_RELATORIO } from '@/lib/pdf/bannerRelatorio';
 
@@ -8,6 +8,7 @@ const logoRumo = criarImagemPdf(LOGO_RUMO.largura, LOGO_RUMO.altura, Buffer.from
 const bannerRelatorio = criarImagemPdf(BANNER_RELATORIO.largura, BANNER_RELATORIO.altura, Buffer.from(BANNER_RELATORIO.dados, 'base64'), 'DCTDecode');
 import type { DadosRelatorio, GraficoRelatorio, LinhaRelatorio, SerraRelatorio, SetorRelatorio, TrilheirosRelatorio } from '@/lib/services/onePageUsina';
 import { faixaSemanaSegSex, mesAte, rotuloPeriodo, type Coluna, TODAS_COLUNAS } from '@/lib/usina/periodo';
+import { comRotulo, escreverRico, quebrarRico, separarDia, type LinhaRica } from '@/lib/pdf/textoRico';
 import { alturaTrilheiros, desenharTrilheiros } from '@/lib/pdf/tabelaTrilheiros';
 import { desenharCaminhoes, alturaCaminhoes } from '@/lib/pdf/tabelaCaminhoes';
 
@@ -223,11 +224,27 @@ export function desenharGrafico(p: PaginaPdf, g: GraficoRelatorio, x: number, yB
  */
 export interface LayoutDiario { alturaCaixa: number; yGrafico: number; alturaGrafico: number; /** Espaço que sobra para o gráfico (pode ficar pequeno com observação longa). */ folga: number; /** Tamanho da letra da observação. */ tamObs: number }
 
+/** Uma linha pronta da caixa de observação: o dia (só na primeira linha dele) fica numa coluna à esquerda. */
+interface LinhaObs { dia: string | null; texto: LinhaRica; comDia: boolean }
+
+/** Largura da coluna do dia ("Sex 18/12"), para uma letra de tamanho `tam`. */
+const colunaDia = (tam: number) => larguraTexto('Sex 18/12', tam, 'negrito') + 8;
+
 /** Linhas da observação de um setor, já quebradas na largura da caixa. */
-function linhasObservacao(s: SetorRelatorio, w: number, tam = 7): { linhas: string[]; temTexto: boolean } {
+function linhasObservacao(s: SetorRelatorio, w: number, tam = 7): { linhas: LinhaObs[]; temTexto: boolean } {
   const texto = s.observacao?.trim() ?? '';
   const trechos = texto ? texto.split('\n') : [s.rotuloColunaDia ? 'Sem observação registrada no período.' : 'Sem observação registrada neste dia.'];
-  return { linhas: trechos.flatMap((t) => quebrarLinhas(t, tam, w - 24)), temTexto: !!texto };
+  let anterior: string | null = null;
+  const linhas = trechos.flatMap((t) => {
+    const { dia, texto: corpo } = separarDia(t);
+    const ricas = quebrarRico(comRotulo(corpo), tam, w - 24 - (dia ? colunaDia(tam) : 0));
+    // O dia aparece uma vez só, na primeira linha dele; faixa de dias ("Sex 18 a Dom 20/12") ocupa duas linhas.
+    const rotulo = dia && dia !== anterior ? dia.replace(' a ', ' a\n').split('\n') : [];
+    anterior = dia;
+    while (ricas.length < rotulo.length) ricas.push([]);
+    return ricas.map((l, k) => ({ dia: rotulo[k] ?? null, texto: l, comDia: !!dia }));
+  });
+  return { linhas, temTexto: !!texto };
 }
 
 /** Onde termina a tabela do cartão (y da borda de baixo das caixas de coluna). */
@@ -262,7 +279,11 @@ function desenharObservacaoEGrafico(p: PaginaPdf, s: SetorRelatorio, x: number, 
   const caixaTopo = caixaBase + layout.alturaCaixa;
   p.arredondado(x + 6, caixaBase, w - 12, layout.alturaCaixa, 4, hex('#f8fafc'), LINHA);
   p.texto('OBSERVAÇÃO', x + 12, caixaTopo - 8, 5.5, 'negrito', CINZA);
-  linhas.forEach((linha, i) => p.texto(linha, x + 12, caixaTopo - 10 - layout.tamObs - (i * layout.tamObs * 8) / 7, layout.tamObs, 'normal', temTexto ? TINTA : CINZA));
+  linhas.forEach((linha, i) => {
+    const y = caixaTopo - 10 - layout.tamObs - (i * layout.tamObs * 8) / 7;
+    if (linha.dia) p.texto(linha.dia, x + 12, y, layout.tamObs, 'negrito', hex(s.cor));
+    escreverRico(p, linha.texto, x + 12 + (linha.comDia ? colunaDia(layout.tamObs) : 0), y, layout.tamObs, temTexto ? TINTA : CINZA);
+  });
   const yLegenda = caixaTopo + 8;
   let lx = x + 8;
   for (const serie of s.grafico.series) {

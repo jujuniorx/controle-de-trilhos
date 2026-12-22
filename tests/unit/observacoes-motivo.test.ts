@@ -82,7 +82,7 @@ describe('observações de sexta a domingo', () => {
     expect(r.linhas).toEqual(['Sex 20/11 · Equipe 3: Folga']);
   });
 
-  it('mesmo texto de várias equipes vira uma linha, e em dias seguidos vira faixa', () => {
+  it('mesmo texto de várias equipes no mesmo dia vira uma linha; dias diferentes não se misturam', () => {
     const r = separarObservacoes(
       [
         { data: '2026-11-21', rotulo: 'Equipe 2', texto: 'Chuva' },
@@ -95,7 +95,22 @@ describe('observações de sexta a domingo', () => {
       DIAS,
       () => false,
     );
-    expect(r.linhas).toEqual(['Sáb 21 a Dom 22/11 · Equipes 2 e 3: Chuva', 'Sáb 21/11 · W61 e W62: Serra quebrada']);
+    expect(r.linhas).toEqual(['Sáb 21/11 · Equipes 2 e 3: Chuva', 'Sáb 21/11 · W61 e W62: Serra quebrada', 'Dom 22/11 · Equipes 2 e 3: Chuva']);
+  });
+
+  it('dias seguidos iguais por inteiro viram uma faixa só', () => {
+    const r = separarObservacoes(['2026-11-21', '2026-11-22'].map((data) => ({ data, rotulo: 'Equipe 2', texto: 'Chuva' })), DIAS, () => false);
+    expect(r.linhas).toEqual(['Sáb 21 a Dom 22/11 · Equipe 2: Chuva']);
+  });
+
+  it('geração de 18 e 19/12: sexta com as três equipes na chuva, sábado uma linha por equipe', () => {
+    const e = (data: string, rotulo: string, texto: string) => ({ data, rotulo, texto });
+    const r = separarObservacoes(
+      [e('2026-12-18', 'Equipe 1 (ZDC)', 'Chuva'), e('2026-12-18', 'Equipe 2 (ZEV)', 'Chuva'), e('2026-12-18', 'Equipe 3 (ZMA)', 'Chuva'), e('2026-12-19', 'Equipe 1 (ZPT)', 'Corte e remonte'), e('2026-12-19', 'Equipe 2 (ZEV)', 'Chuva'), e('2026-12-19', 'Equipe 3 (ZMA)', 'Carregamento')],
+      ['2026-12-18', '2026-12-19', '2026-12-20'],
+      () => false,
+    );
+    expect(r.linhas).toEqual(['Sex 18/12 · Equipes 1 (ZDC), 2 (ZEV) e 3 (ZMA): Chuva', 'Sáb 19/12 · Equipe 1 (ZPT): Corte e remonte', 'Sáb 19/12 · Equipe 2 (ZEV): Chuva', 'Sáb 19/12 · Equipe 3 (ZMA): Carregamento']);
   });
 
   it('observação do setor (sem rótulo) sai sem dois-pontos', () => {
