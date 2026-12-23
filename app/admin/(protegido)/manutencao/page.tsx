@@ -43,8 +43,8 @@ export default async function ManutencaoAdminPage({ searchParams }: { searchPara
             Acompanhamento. Os defeitos são atendidos pela equipe da Manutenção. Prazo na usina: {situacoes[0]?.prazo ?? 6} dias úteis.
           </p>
         </div>
-        <Link href="/admin/manutencao/checklists" className="btn h-11">
-          Checklists da descarga
+        <Link href="/admin/manutencao/checklists?c=descarga" className="btn h-11">
+          Checklist de descarga
         </Link>
       </div>
 

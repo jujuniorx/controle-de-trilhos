@@ -5,6 +5,7 @@ import { IconeBaixar, IconeCompartilhar } from '@/components/icones/Icones';
 import type { RespostaChecklist } from '@/lib/domain/manutencaoExtras';
 
 export interface DadosImagemChecklist {
+  titulo: string;
   trilheiro: string;
   camada: string | null;
   quando: string;
@@ -57,7 +58,7 @@ function desenhar(ctx: CanvasRenderingContext2D, d: DadosImagemChecklist, pintar
   const problemas = d.respostas.filter((r) => r.tipo === 'OK_PROBLEMA' && r.valor === 'PROBLEMA').length;
 
   caixa(0, 0, L, 188, 0, '#0f3d2e');
-  texto('CHECKLIST DE DESCARGA', M, 40, fonte(26, 700), '#7ee0b4');
+  texto(d.titulo.toUpperCase(), M, 40, fonte(26, 700), '#7ee0b4');
   texto(`Trilheiro ${d.trilheiro}${d.camada ? ` · ${d.camada}` : ''}`, M, 80, fonte(52, 800), '#ffffff');
   texto(`${d.quando} · enviado por ${d.enviadoPor}`, M, 146, fonte(24), '#d7f2e6');
   let y = 220;

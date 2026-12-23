@@ -187,8 +187,12 @@ export async function avisarReservaBaixa(nomes: readonly string[]): Promise<void
 
 // ---------- Checklist ----------
 
+/** O checklist que já existia antes de dar para criar outros. */
+export const ID_DESCARGA = 'descarga';
+
 const selecaoPergunta = {
   id: true,
+  checklistId: true,
   ordem: true,
   texto: true,
   grupo: true,
@@ -202,8 +206,8 @@ const selecaoPergunta = {
 } satisfies Prisma.ChecklistPerguntaSelect;
 export type PerguntaChecklist = Prisma.ChecklistPerguntaGetPayload<{ select: typeof selecaoPergunta }>;
 
-export async function perguntasDoChecklist(somenteAtivas = true): Promise<PerguntaChecklist[]> {
-  return prisma.checklistPergunta.findMany({ where: somenteAtivas ? { ativa: true } : {}, orderBy: [{ ativa: 'desc' }, { ordem: 'asc' }], select: selecaoPergunta });
+export async function perguntasDoChecklist(somenteAtivas = true, checklistId: string = ID_DESCARGA): Promise<PerguntaChecklist[]> {
+  return prisma.checklistPergunta.findMany({ where: { checklistId, ...(somenteAtivas ? { ativa: true } : {}) }, orderBy: [{ ativa: 'desc' }, { ordem: 'asc' }], select: selecaoPergunta });
 }
 
 export interface DadosPergunta {
@@ -217,18 +221,20 @@ export interface DadosPergunta {
   obrigatoria: boolean;
 }
 
-export async function salvarPergunta(id: string | null, d: DadosPergunta): Promise<void> {
+export async function salvarPergunta(id: string | null, d: DadosPergunta, checklistId: string = ID_DESCARGA): Promise<void> {
   if (id) {
     await prisma.checklistPergunta.update({ where: { id }, data: d });
     return;
   }
-  const ultima = await prisma.checklistPergunta.aggregate({ _max: { ordem: true } });
-  await prisma.checklistPergunta.create({ data: { ...d, ordem: (ultima._max.ordem ?? 0) + 1 } });
+  const ultima = await prisma.checklistPergunta.aggregate({ where: { checklistId }, _max: { ordem: true } });
+  await prisma.checklistPergunta.create({ data: { ...d, checklistId, ordem: (ultima._max.ordem ?? 0) + 1 } });
 }
 
 /** Sobe ou desce uma pergunta trocando de lugar com a vizinha. */
 export async function moverPergunta(id: string, direcao: 'SUBIR' | 'DESCER'): Promise<void> {
-  const lista = await prisma.checklistPergunta.findMany({ where: { ativa: true }, orderBy: { ordem: 'asc' }, select: { id: true, ordem: true } });
+  const alvo = await prisma.checklistPergunta.findUnique({ where: { id }, select: { checklistId: true } });
+  if (!alvo) return;
+  const lista = await prisma.checklistPergunta.findMany({ where: { ativa: true, checklistId: alvo.checklistId }, orderBy: { ordem: 'asc' }, select: { id: true, ordem: true } });
   const i = lista.findIndex((p) => p.id === id);
   const j = direcao === 'SUBIR' ? i - 1 : i + 1;
   if (i < 0 || j < 0 || j >= lista.length) return;
@@ -243,12 +249,16 @@ export async function ativarPergunta(id: string, ativa: boolean): Promise<void> 
     await prisma.checklistPergunta.update({ where: { id }, data: { ativa: false } });
     return;
   }
-  const ultima = await prisma.checklistPergunta.aggregate({ where: { ativa: true }, _max: { ordem: true } });
+  const alvo = await prisma.checklistPergunta.findUnique({ where: { id }, select: { checklistId: true } });
+  if (!alvo) return;
+  const ultima = await prisma.checklistPergunta.aggregate({ where: { ativa: true, checklistId: alvo.checklistId }, _max: { ordem: true } });
   await prisma.checklistPergunta.update({ where: { id }, data: { ativa: true, ordem: (ultima._max.ordem ?? 0) + 1 } });
 }
 
 export interface EnvioChecklist {
   clienteId: string | null;
+  /** Sem informar, é o de descarga. */
+  checklistId?: string;
   trilheiro: TrilheiroManut;
   camada: string | null;
   operadorLobster: string | null;
@@ -266,7 +276,11 @@ export async function enviarChecklist(e: EnvioChecklist, ator: Ator): Promise<{ 
     const ja = await prisma.checklistEnvio.findUnique({ where: { clienteId: e.clienteId }, select: { id: true } });
     if (ja) return { ok: true, id: ja.id, defeitos: 0 };
   }
-  const perguntas = await perguntasDoChecklist(true);
+  const checklistId = e.checklistId ?? ID_DESCARGA;
+  const cadastro = await prisma.checklist.findUnique({ where: { id: checklistId }, select: { nome: true, ativo: true } });
+  if (!cadastro?.ativo) return { ok: false, erro: 'Esse checklist não está mais disponível.' };
+  const perguntas = await perguntasDoChecklist(true, checklistId);
+  if (!perguntas.length) return { ok: false, erro: 'Esse checklist ainda não tem perguntas.' };
   const porId = new Map(perguntas.map((p) => [p.id, p]));
   for (const p of perguntas) {
     const r = e.respostas.find((x) => x.perguntaId === p.id);
@@ -302,6 +316,8 @@ export async function enviarChecklist(e: EnvioChecklist, ator: Ator): Promise<{ 
     const envio = await tx.checklistEnvio.create({
       data: {
         clienteId: e.clienteId,
+        checklistId,
+        checklistNome: cadastro.nome,
         trilheiro: e.trilheiro as TrilheiroCod,
         camada: e.camada,
         operadorLobster: e.operadorLobster,
@@ -323,17 +339,17 @@ export async function enviarChecklist(e: EnvioChecklist, ator: Ator): Promise<{ 
     resultado.defeitos
       ? enviarAvisoPush({ titulo: `${e.trilheiro} · checklist com problema`, corpo, url: '/manutencao' }, 'MANUTENCAO')
       : Promise.resolve(),
-    enviarAvisoPush({ titulo: `Checklist do ${e.trilheiro}${camadaTxt}`, corpo, url: `/admin/manutencao/checklists/${resultado.id}` }, 'ADMIN'),
+    enviarAvisoPush({ titulo: checklistId === ID_DESCARGA ? `Checklist do ${e.trilheiro}${camadaTxt}` : `${cadastro.nome} · ${e.trilheiro}`, corpo, url: `/admin/manutencao/checklists/${resultado.id}` }, 'ADMIN'),
   ]);
   return { ok: true, id: resultado.id, defeitos: resultado.defeitos };
 }
 
-export async function listarChecklists(filtro: { trilheiro?: TrilheiroManut; comProblema?: boolean } = {}) {
+export async function listarChecklists(filtro: { checklistId?: string; trilheiro?: TrilheiroManut; comProblema?: boolean } = {}) {
   return prisma.checklistEnvio.findMany({
-    where: { ...(filtro.trilheiro ? { trilheiro: filtro.trilheiro } : {}), ...(filtro.comProblema ? { problemas: { gt: 0 } } : {}) },
+    where: { ...(filtro.checklistId ? { checklistId: filtro.checklistId } : {}), ...(filtro.trilheiro ? { trilheiro: filtro.trilheiro } : {}), ...(filtro.comProblema ? { problemas: { gt: 0 } } : {}) },
     orderBy: { enviadoEm: 'desc' },
     take: 60,
-    select: { id: true, trilheiro: true, camada: true, problemas: true, enviadoEm: true, enviadoPorNome: true },
+    select: { id: true, checklistNome: true, trilheiro: true, camada: true, problemas: true, enviadoEm: true, enviadoPorNome: true },
   });
 }
 

@@ -1261,9 +1261,18 @@ model ManutReservaMov {
   @@index([reservaId, em])
 }
 
+// Checklists da equipe do trilheiro, criados no Administrativo.
+model Checklist {
+  id       String   @id @default(cuid())
+  nome     String
+  ativo    Boolean  @default(true)
+  criadoEm DateTime @default(now())
+}
+
 // Perguntas do checklist da descarga: o Administrativo edita (texto, ordem, tipo, se avisa a manutenção).
 model ChecklistPergunta {
   id              String   @id @default(cuid())
+  checklistId     String   @default("descarga")
   ordem           Int
   texto           String
   grupo           String
@@ -1282,6 +1291,8 @@ model ChecklistPergunta {
 // Checklist enviado pela equipe do trilheiro. As respostas ficam como foram dadas (com o texto da pergunta da época).
 model ChecklistEnvio {
   id              String       @id @default(cuid())
+  checklistId     String       @default("descarga")
+  checklistNome   String       @default("Checklist de descarga")
   trilheiro       TrilheiroCod
   camada          String?
   operadorLobster String?
@@ -1295,6 +1306,7 @@ model ChecklistEnvio {
   clienteId       String?      @unique
 
   @@index([trilheiro, enviadoEm])
+  @@index([checklistId, enviadoEm])
   @@index([enviadoEm])
 }
 

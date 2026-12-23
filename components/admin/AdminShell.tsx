@@ -85,7 +85,7 @@ const FORA_DA_BARRA = ['/admin/usina/relatorio-gerencial', '/admin/lixeira'];
 function abasLargasDoAdmin(): Aba[] {
   return NAV_GRUPOS.flatMap((g) => g.itens)
     .filter((i) => !FORA_DA_BARRA.includes(i.href))
-    .map((i) => ({ href: i.href, rotulo: i.label === 'Para conferir' ? 'Conferir' : i.label === 'Checklist de descarga' ? 'Checklist' : i.label, icone: ICONES_MENU[i.href] }));
+    .map((i) => ({ href: i.href, rotulo: i.label === 'Para conferir' ? 'Conferir' : i.label, icone: ICONES_MENU[i.href] }));
 }
 
 /** Menu da conta no topo (celular e telas largas): nome, trocar de área, trocar senha e sair. */

@@ -20,7 +20,7 @@ export interface PerguntaEditavel {
 const VAZIA: PerguntaEditavel = { id: '', texto: '', grupo: 'TRILHEIRO', tipo: 'OK_PROBLEMA', dica: '', avisaManutencao: true, parte: 'OUTRO', item: null, obrigatoria: true };
 
 /** Formulário de uma pergunta do checklist (nova ou editando). */
-export function FormPergunta({ pergunta, onFechar }: { pergunta?: PerguntaEditavel; onFechar?: () => void }) {
+export function FormPergunta({ pergunta, onFechar, checklistId = 'descarga' }: { pergunta?: PerguntaEditavel; onFechar?: () => void; checklistId?: string }) {
   const p = pergunta ?? VAZIA;
   const [estado, acao, enviando] = useActionState<ResultadoPergunta | null, FormData>(async (a, f) => {
     const r = await salvarPerguntaAction(a, f);
@@ -33,6 +33,7 @@ export function FormPergunta({ pergunta, onFechar }: { pergunta?: PerguntaEditav
   return (
     <form action={acao} className="space-y-3" key={pergunta ? p.id : estado?.quando}>
       <input type="hidden" name="id" value={p.id} />
+      <input type="hidden" name="checklistId" value={checklistId} />
       <div className="field">
         <label htmlFor={`texto-${p.id || 'nova'}`}>Pergunta</label>
         <input id={`texto-${p.id || 'nova'}`} name="texto" required maxLength={120} defaultValue={p.texto} className="h-11" placeholder="Ex.: Rodeiros e freios" />
@@ -122,7 +123,7 @@ export function FormPergunta({ pergunta, onFechar }: { pergunta?: PerguntaEditav
 }
 
 /** Uma linha da lista: mostra a pergunta e abre o formulário para editar. */
-export function LinhaPergunta({ pergunta, resumo, children }: { pergunta: PerguntaEditavel; resumo: string; children: React.ReactNode }) {
+export function LinhaPergunta({ pergunta, resumo, children, checklistId }: { pergunta: PerguntaEditavel; resumo: string; children: React.ReactNode; checklistId?: string }) {
   const [editando, setEditando] = useState(false);
   return (
     <li className="space-y-3 p-3">
@@ -139,7 +140,7 @@ export function LinhaPergunta({ pergunta, resumo, children }: { pergunta: Pergun
           </button>
         </span>
       </div>
-      {editando && <FormPergunta pergunta={pergunta} onFechar={() => setEditando(false)} />}
+      {editando && <FormPergunta checklistId={checklistId} pergunta={pergunta} onFechar={() => setEditando(false)} />}
     </li>
   );
 }

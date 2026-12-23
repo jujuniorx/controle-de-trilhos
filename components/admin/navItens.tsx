@@ -13,7 +13,7 @@ export const NAV_GRUPOS: { titulo?: string; itens: { href: string; label: string
       { href: '/admin/movimentacoes', label: 'Movimentações' },
       { href: '/admin/portaria', label: 'Portaria' },
       { href: '/admin/vagoes', label: 'Vagões' },
-      { href: '/admin/manutencao/checklists', label: 'Checklist de descarga' },
+      { href: '/admin/manutencao/checklists', label: 'Checklists' },
     ],
   },
   {

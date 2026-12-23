@@ -1,80 +1,121 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { listarChecklists } from '@/lib/services/manutencaoExtras';
+import { listarCadastro } from '@/lib/services/checklists';
 import { ehTrilheiro } from '@/lib/services/manutencaoTrilheiro';
+import { FormNomeChecklist } from '@/components/admin/FormChecklistCadastro';
 
 export const dynamic = 'force-dynamic';
 
 const FUSO = 'America/Sao_Paulo';
 const quando = (d: Date) => d.toLocaleString('pt-BR', { timeZone: FUSO, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-/** Checklists da descarga que a equipe do trilheiro mandou pelo sistema. */
-export default async function ChecklistsAdmin({ searchParams }: { searchParams: Promise<{ t?: string; p?: string }> }) {
+/** Checklists da equipe do trilheiro: o Administrativo cria, edita as perguntas e vê o que chegou. */
+export default async function ChecklistsAdmin({ searchParams }: { searchParams: Promise<{ c?: string; t?: string; p?: string }> }) {
   await requireAdmin();
-  const { t, p } = await searchParams;
+  const { c, t, p } = await searchParams;
+  const cadastro = await listarCadastro();
+  const escolhido = cadastro.find((x) => x.id === c);
   const trilheiro = t && ehTrilheiro(t) ? t : undefined;
   const comProblema = p === '1';
-  const lista = await listarChecklists({ trilheiro, comProblema });
+  const lista = await listarChecklists({ checklistId: escolhido?.id, trilheiro, comProblema });
+  const base = escolhido ? `/admin/manutencao/checklists?c=${escolhido.id}&` : '/admin/manutencao/checklists?';
   const filtros = [
-    { rotulo: 'Todos', href: '/admin/manutencao/checklists', ativo: !trilheiro && !comProblema },
-    ...(['E40', 'E42', 'E46'] as const).map((c) => ({ rotulo: c, href: `/admin/manutencao/checklists?t=${c}`, ativo: trilheiro === c })),
-    { rotulo: 'Com problema', href: '/admin/manutencao/checklists?p=1', ativo: comProblema },
+    { rotulo: 'Todos', href: base.slice(0, -1), ativo: !trilheiro && !comProblema },
+    ...(['E40', 'E42', 'E46'] as const).map((x) => ({ rotulo: x, href: `${base}t=${x}`, ativo: trilheiro === x })),
+    { rotulo: 'Com problema', href: `${base}p=1`, ativo: comProblema },
   ];
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Checklist de descarga</h1>
-          <p className="text-sm text-ink-muted">Preenchidos pela equipe do trilheiro no celular. O que tem problema e foi marcado para avisar já está na fila da manutenção.</p>
-        </div>
-        <Link href="/admin/manutencao/checklists/perguntas" className="btn h-11">
-          Editar perguntas
-        </Link>
+      <div>
+        <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Checklists</h1>
+        <p className="text-sm text-ink-muted">Quem preenche é a equipe do trilheiro, no celular. Cada envio pode ser baixado como imagem.</p>
       </div>
-      <nav className="flex flex-wrap gap-2" aria-label="Filtrar checklists">
-        {filtros.map((f) => (
-          <Link key={f.href} href={f.href} className={`chip-filtro rounded-full text-sm ${f.ativo ? '!font-bold underline' : ''}`} aria-current={f.ativo ? 'page' : undefined}>
-            {f.rotulo}
-          </Link>
+
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {cadastro.map((x) => (
+          <li key={x.id} className={`card space-y-3 p-4 ${escolhido?.id === x.id ? '!border-ok' : ''}`}>
+            <div>
+              <b>{x.nome}</b>
+              <span className="block text-xs text-ink-muted">
+                {x.perguntas} {x.perguntas === 1 ? 'pergunta' : 'perguntas'} · {x.envios} {x.envios === 1 ? 'envio' : 'envios'}
+                {x.ativo ? '' : ' · desativado'}
+              </span>
+              {x.ativo && x.perguntas === 0 && <span className="block text-xs text-warn">Falta escrever as perguntas.</span>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/admin/manutencao/checklists/perguntas?c=${x.id}`} className="btn h-10">
+                Editar perguntas
+              </Link>
+              <Link href={`/admin/manutencao/checklists?c=${x.id}`} className="btn h-10">
+                Ver envios
+              </Link>
+            </div>
+          </li>
         ))}
-      </nav>
-      <div className="card tbl-cards overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr>
-              <th className="p-3 text-left">Trilheiro</th>
-              <th className="p-3 text-left">Camada</th>
-              <th className="p-3 text-left">Quando</th>
-              <th className="p-3 text-left">Quem enviou</th>
-              <th className="p-3 text-left">Situação</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lista.length === 0 && (
+      </ul>
+
+      <details className="card p-4">
+        <summary className="cursor-pointer font-condensed text-lg font-bold uppercase tracking-wide">Novo checklist</summary>
+        <div className="pt-3">
+          <FormNomeChecklist />
+        </div>
+      </details>
+
+      <section className="space-y-3" aria-labelledby="envios">
+        <h2 id="envios" className="font-condensed text-lg font-bold uppercase tracking-wide">
+          {escolhido ? `Envios · ${escolhido.nome}` : 'Últimos envios'}
+        </h2>
+        <nav className="flex flex-wrap gap-2" aria-label="Filtrar envios">
+          {escolhido && (
+            <Link href="/admin/manutencao/checklists" className="chip-filtro rounded-full text-sm">
+              Ver de todos
+            </Link>
+          )}
+          {filtros.map((f) => (
+            <Link key={f.rotulo} href={f.href} className={`chip-filtro rounded-full text-sm ${f.ativo ? '!font-bold underline' : ''}`} aria-current={f.ativo ? 'page' : undefined}>
+              {f.rotulo}
+            </Link>
+          ))}
+        </nav>
+        <div className="card tbl-cards overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
               <tr>
-                <td colSpan={5} className="p-4 text-ink-muted">
-                  Nenhum checklist ainda. A equipe do trilheiro preenche em Manutenção › Checklist da descarga.
-                </td>
+                <th className="p-3 text-left">Checklist</th>
+                <th className="p-3 text-left">Trilheiro</th>
+                <th className="p-3 text-left">Quando</th>
+                <th className="p-3 text-left">Quem enviou</th>
+                <th className="p-3 text-left">Situação</th>
               </tr>
-            )}
-            {lista.map((c) => (
-              <tr key={c.id}>
-                <td data-label="Trilheiro" className="p-3 font-semibold">
-                  <Link href={`/admin/manutencao/checklists/${c.id}`} className="underline">
-                    {c.trilheiro}
-                  </Link>
-                </td>
-                <td data-label="Camada" className="p-3">{c.camada ?? '—'}</td>
-                <td data-label="Quando" className="p-3 font-mono">{quando(c.enviadoEm)}</td>
-                <td data-label="Quem enviou" className="p-3">{c.enviadoPorNome}</td>
-                <td data-label="Situação" className={`p-3 font-semibold ${c.problemas ? 'text-warn' : 'text-ok'}`}>
-                  {c.problemas ? `${c.problemas} ${c.problemas === 1 ? 'problema' : 'problemas'}` : 'Tudo certo'}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {lista.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="p-4 text-ink-muted">
+                    Nada recebido ainda. A equipe do trilheiro preenche em Manutenção › Checklist.
+                  </td>
+                </tr>
+              )}
+              {lista.map((x) => (
+                <tr key={x.id}>
+                  <td data-label="Checklist" className="p-3 font-semibold">
+                    <Link href={`/admin/manutencao/checklists/${x.id}`} className="underline">
+                      {x.checklistNome}
+                    </Link>
+                  </td>
+                  <td data-label="Trilheiro" className="p-3">{[x.trilheiro, x.camada].filter(Boolean).join(' · ')}</td>
+                  <td data-label="Quando" className="p-3 font-mono">{quando(x.enviadoEm)}</td>
+                  <td data-label="Quem enviou" className="p-3">{x.enviadoPorNome}</td>
+                  <td data-label="Situação" className={`p-3 font-semibold ${x.problemas ? 'text-warn' : 'text-ok'}`}>
+                    {x.problemas ? `${x.problemas} ${x.problemas === 1 ? 'problema' : 'problemas'}` : 'Tudo certo'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </main>
   );
 }

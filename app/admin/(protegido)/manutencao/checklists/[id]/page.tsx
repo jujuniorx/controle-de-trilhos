@@ -26,6 +26,7 @@ export default async function ChecklistAdmin({ params }: { params: Promise<{ id:
           <BaixarImagemChecklist
             nomeArquivo={`checklist-${c.trilheiro}-${c.enviadoEm.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })}.png`}
             dados={{
+              titulo: c.checklistNome,
               trilheiro: c.trilheiro,
               camada: c.camada,
               quando,
@@ -42,7 +43,7 @@ export default async function ChecklistAdmin({ params }: { params: Promise<{ id:
       <div className="card space-y-4 p-5">
         <div>
           <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">
-            Checklist {c.trilheiro}
+            {c.checklistId === 'descarga' ? `Checklist ${c.trilheiro}` : `${c.checklistNome} · ${c.trilheiro}`}
             {c.camada ? ` · ${c.camada}` : ''}
           </h1>
           <p className="text-sm text-ink-muted">

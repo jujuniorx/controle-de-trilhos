@@ -23,7 +23,9 @@ interface Resposta {
 }
 
 /** Checklist da descarga no celular: cada item "Tudo certo" ou "Com problema" (e o que tem). */
-export function FormChecklist({ perguntas, trilheiros, inicial }: { perguntas: PerguntaTela[]; trilheiros: { cod: string; sub: string }[]; inicial: string | null }) {
+export function FormChecklist({ perguntas, trilheiros, inicial, checklistId }: { perguntas: PerguntaTela[]; trilheiros: { cod: string; sub: string }[]; inicial: string | null; checklistId: string }) {
+  // Camada e operadores só fazem sentido na descarga.
+  const descarga = checklistId === 'descarga';
   const [clienteId] = useState(() => novoClienteId());
   const [trilheiro, setTrilheiro] = useState<string | null>(inicial);
   const [camada, setCamada] = useState('');
@@ -53,6 +55,7 @@ export function FormChecklist({ perguntas, trilheiros, inicial }: { perguntas: P
     try {
       const r = await enviarChecklistAction({
         clienteId,
+        checklistId,
         trilheiro: trilheiro as 'E40' | 'E42' | 'E46',
         camada,
         operadorLobster: opLobster,
@@ -104,6 +107,8 @@ export function FormChecklist({ perguntas, trilheiros, inicial }: { perguntas: P
           ))}
         </div>
       </div>
+      {descarga && (
+        <>
 
       <div className="mt-card mt-ck-dados">
         <div className="mt-campo">
@@ -126,7 +131,8 @@ export function FormChecklist({ perguntas, trilheiros, inicial }: { perguntas: P
           {problemas ? `${problemas} com problema` : `${perguntas.length} itens`}
         </span>
       </div>
-
+        </>
+      )}
       {perguntas.map((p) => {
         const r = resp[p.id];
         const prob = r?.valor === 'PROBLEMA';

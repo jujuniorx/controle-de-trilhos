@@ -1,6 +1,10 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { checklistCadastrado } from '@/lib/services/checklists';
+import { FormNomeChecklist } from '@/components/admin/FormChecklistCadastro';
+import { ligarChecklistAction } from '../../actions';
 import { requireAdmin } from '@/lib/services/requireAdmin';
-import { perguntasDoChecklist } from '@/lib/services/manutencaoExtras';
+import { ID_DESCARGA, perguntasDoChecklist } from '@/lib/services/manutencaoExtras';
 import { FormPergunta, LinhaPergunta } from '@/components/admin/EditorPerguntas';
 import { TIPOS_PERGUNTA } from '@/lib/domain/manutencaoExtras';
 import { nomeDoDefeito } from '@/lib/domain/manutencaoTrilheiro';
@@ -15,19 +19,22 @@ function resumo(p: { tipo: string; avisaManutencao: boolean; parte: string | nul
 }
 
 /** Perguntas do checklist da descarga: o Administrativo edita, ordena, tira e põe de volta. */
-export default async function PerguntasChecklist() {
+export default async function PerguntasChecklist({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
   await requireAdmin();
-  const todas = await perguntasDoChecklist(false);
+  const { c } = await searchParams;
+  const cadastro = await checklistCadastrado(c ?? ID_DESCARGA);
+  if (!cadastro) notFound();
+  const todas = await perguntasDoChecklist(false, cadastro.id);
   const ativas = todas.filter((p) => p.ativa);
   const fora = todas.filter((p) => !p.ativa);
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6">
       <div>
-        <Link href="/admin/manutencao/checklists" className="text-sm underline">
-          ← Checklist de descarga
+        <Link href={`/admin/manutencao/checklists?c=${cadastro.id}`} className="text-sm underline">
+          ← {cadastro.nome}
         </Link>
-        <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Perguntas do checklist</h1>
-        <p className="text-sm text-ink-muted">Mudanças valem para os próximos checklists. Os já enviados ficam como foram respondidos.</p>
+        <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Perguntas · {cadastro.nome}</h1>
+        <p className="text-sm text-ink-muted">Preenchido pela equipe do trilheiro. Mudanças valem para os próximos; os já enviados ficam como foram respondidos.</p>
       </div>
 
       <section className="card overflow-hidden" aria-labelledby="ativas">
@@ -36,7 +43,7 @@ export default async function PerguntasChecklist() {
         </h2>
         <ol className="divide-y divide-line">
           {ativas.map((p, i) => (
-            <LinhaPergunta key={p.id} pergunta={p} resumo={`${i + 1}. ${resumo(p)}`}>
+            <LinhaPergunta key={p.id} checklistId={cadastro.id} pergunta={p} resumo={`${i + 1}. ${resumo(p)}`}>
               <form action={moverPerguntaAction}>
                 <input type="hidden" name="id" value={p.id} />
                 <input type="hidden" name="dir" value="SUBIR" />
@@ -67,7 +74,7 @@ export default async function PerguntasChecklist() {
         <h2 id="nova" className="font-condensed text-lg font-bold uppercase tracking-wide">
           Adicionar pergunta
         </h2>
-        <FormPergunta />
+        <FormPergunta checklistId={cadastro.id} />
       </section>
 
       {fora.length > 0 && (
@@ -92,6 +99,21 @@ export default async function PerguntasChecklist() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {cadastro.id !== ID_DESCARGA && (
+        <section className="card space-y-3 p-4" aria-labelledby="dados">
+          <h2 id="dados" className="font-condensed text-lg font-bold uppercase tracking-wide">
+            Nome
+          </h2>
+          <FormNomeChecklist checklist={cadastro} />
+          <form action={ligarChecklistAction}>
+            <input type="hidden" name="id" value={cadastro.id} />
+            <input type="hidden" name="ativo" value={cadastro.ativo ? '0' : '1'} />
+            <button type="submit" className="btn h-11">
+              {cadastro.ativo ? 'Desativar este checklist' : 'Ativar de novo'}
+            </button>
+          </form>
         </section>
       )}
     </main>

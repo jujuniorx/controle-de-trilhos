@@ -366,6 +366,7 @@ export async function mexerReservaAction(_prev: ResultadoManut | null, formData:
 
 const curto = (max: number) => z.string().trim().max(max, 'Texto muito longo.');
 const checklistSchema = z.object({
+  checklistId: z.string().min(1).max(40),
   clienteId: z.string().regex(/^[A-Za-z0-9-]{8,40}$/, 'Checklist inválido.'),
   trilheiro: z.enum(TRILHEIROS_MANUT, 'Escolha o trilheiro.'),
   camada: curto(40),
@@ -385,6 +386,7 @@ export async function enviarChecklistAction(dados: DadosChecklist): Promise<{ ok
   const d = lido.data;
   const r = await enviarChecklist(
     {
+      checklistId: d.checklistId,
       clienteId: d.clienteId,
       trilheiro: d.trilheiro,
       camada: d.camada || null,
