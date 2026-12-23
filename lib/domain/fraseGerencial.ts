@@ -247,6 +247,9 @@ const semNomes = (t: string) =>
 export function fraseGerencial(texto: string | null): FraseGerencial {
   const partes: Parte[] = [];
   let reconhecido = true;
+  // Relato em primeira pessoa é uma história, não um motivo: cortar pedaços muda o sentido. Fica como veio, para conferir.
+  const relato = (texto ?? '').trim();
+  if (/\b(?:fomos|a gente|pra gente|precisavamos|estavamos)\b/.test(semAcento(relato))) return { frase: maiuscula(relato), reconhecido: false };
   for (const bruto of trechos(normalizar(texto ?? ''))) {
     let t = semNomes(bruto);
     let k = semAcento(t);

@@ -13,7 +13,7 @@ import {
 import { PERFIS_ESCOLHA } from '@/lib/validation/recebimento';
 import { GeracaoSemana } from '@/components/usina/GeracaoSemana';
 import { BotaoApagarRegistro } from '@/components/usina/BotaoApagarRegistro';
-import { IconeImprimir } from '@/components/icones/Icones';
+import { IconeImprimir, IconeEnviar } from '@/components/icones/Icones';
 import { CabecalhoSemana } from '@/components/usina/CabecalhoSemana';
 import { br, somarDiasPagina } from '@/lib/usina/formatoData';
 
@@ -210,6 +210,9 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
           <p className="text-sm text-ink-muted">Números da semana, de segunda a domingo. Escolha qualquer dia da semana.</p>
         </div>
         <div className="usina-acoes">
+          <a className="btn btn-primary h-11" href="/admin/usina/importar">
+            <IconeEnviar size={16} /> Importar
+          </a>
           <a className="btn btn-ghost h-11" href={`/admin/usina/relatorio-gerencial?data=${data}`}>Relatório gerencial</a>
           <details className="usina-imprimir">
             <summary className="btn btn-secondary h-11 cursor-pointer list-none">

@@ -523,3 +523,22 @@ export function IconeChave(props: Props) {
     </Base>
   );
 }
+
+export function IconeEnviar(props: Props) {
+  return (
+    <Base {...props}>
+      <path d="M12 16V4" />
+      <path d="m7 9 5-5 5 5" />
+      <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </Base>
+  );
+}
+
+export function IconeMensagem(props: Props) {
+  return (
+    <Base {...props}>
+      <path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.8A8.4 8.4 0 1 1 21 11.5Z" />
+      <path d="M8.5 10h7M8.5 13.5h4.5" />
+    </Base>
+  );
+}

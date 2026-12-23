@@ -1217,3 +1217,46 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .trava-data b { display: block; color: var(--warn); }
 .trava-data span { font-size: .85rem; color: var(--ink-muted); }
 .lan-repetido { margin: 0; font-size: .8rem; color: var(--ink-muted); padding: 8px 10px; border: 1px dashed var(--line-2); border-radius: 8px; }
+
+/* Importar mensagens e planilhas */
+.imp { display: flex; flex-direction: column; gap: 16px; }
+.imp-modos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.imp-modo { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.imp-modo small { color: var(--ink-muted); font-size: .76rem; line-height: 1.3; }
+.imp-modo-icone { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--surface-2); margin-bottom: 6px; }
+.imp-modo.ativo { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.imp-modo.ativo .imp-modo-icone { background: var(--primary); color: var(--on-primary); }
+.imp-texto { width: 100%; font-size: 1rem; line-height: 1.5; resize: vertical; }
+.imp-soltar { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 30px 16px; border: 2px dashed var(--line-2); border-radius: 16px; cursor: pointer; background: var(--surface-2); }
+.imp-soltar b { overflow-wrap: anywhere; }
+.imp-soltar small { color: var(--ink-muted); }
+.imp-soltar.com-arquivo { border-style: solid; border-color: var(--primary); }
+.imp-soltar:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.imp-dias { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .9rem; }
+.imp-alerta { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-weight: 600; font-size: .9rem; }
+.imp-sucesso { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--ok-bg); color: var(--ok); font-weight: 700; }
+.imp-sucesso a { color: inherit; text-decoration: underline; margin-left: auto; }
+.imp-resumo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.imp-num { padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); text-align: center; }
+.imp-num b { display: block; font-size: 1.8rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.imp-num span { font-size: .76rem; color: var(--ink-muted); }
+.imp-num.novo b { color: var(--ok); }
+.imp-num.diferente b { color: var(--warn); }
+.imp-filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+.imp-dia { margin: 8px 0 0; font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-muted); }
+.imp-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+.imp-item { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); border-left: 4px solid var(--setor); background: var(--surface); cursor: pointer; }
+.imp-item.marcado { border-color: var(--primary); border-left-color: var(--setor); background: var(--surface-2); }
+.imp-item.igual { opacity: .6; cursor: default; }
+.imp-item-topo { display: flex; align-items: center; gap: 10px; }
+.imp-item-topo input { width: 22px; height: 22px; flex: none; accent-color: var(--primary); }
+.imp-item-titulo { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.imp-item-titulo small, .imp-campo small, .imp-frase small { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-muted); }
+.imp-selo { font-size: .68rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--surface-3); color: var(--ink-muted); text-align: center; }
+.imp-selo.novo { background: var(--ok-bg); color: var(--ok); }
+.imp-selo.diferente { background: var(--warn-bg); color: var(--warn); }
+.imp-campo { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: .9rem; overflow-wrap: anywhere; }
+.imp-campo s { color: var(--ink-muted); }
+.imp-frase { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: .88rem; line-height: 1.4; }
+.imp-item.marcado .imp-frase { background: var(--surface); }
+.imp-barra { position: sticky; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 18px; border: 1px solid var(--line-2); background: var(--surface); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); font-weight: 700; }
