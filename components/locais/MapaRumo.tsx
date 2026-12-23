@@ -1,5 +1,6 @@
 'use client';
 
+import { EM_DESLOCAMENTO } from '@/lib/domain/cicloTrilheiro';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as EventoPonteiro } from 'react';
 import { IconeAlvo, IconeBusca, IconeMais, IconeMenos } from '@/components/icones/Icones';
 import { POSICOES_MAPA, MAPA_RUMO } from '@/lib/dados/posicoesMapa';
@@ -344,7 +345,7 @@ export function MapaRumo({ equipes, uso }: { equipes: EquipeNoMapa[]; uso: Recor
               ))}
               {foraDoMapa.map((e) => (
                 <p key={`${e.tipo}-${e.nome}`} className="mapa-rumo-fora">
-                  <IconeAlvo size={14} aria-hidden="true" /> <b>{e.nome}</b> · local &quot;{e.local}&quot; ({br(e.data)}) não está no mapa da Rumo
+                  <IconeAlvo size={14} aria-hidden="true" /> <b>{e.nome}</b> · {e.local === EM_DESLOCAMENTO ? `em deslocamento (${br(e.data)})` : `local "${e.local}" (${br(e.data)}) não está no mapa da Rumo`}
                 </p>
               ))}
               {equipes.length === 0 && <p className="text-sm text-ink-muted">Nenhum local lançado nos últimos 45 dias.</p>}

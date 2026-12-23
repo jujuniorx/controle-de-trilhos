@@ -10,7 +10,7 @@ import { salvarCausaEstaleiro } from '@/lib/services/relatorioEstaleiro';
 import { ehCausaEstaleiro } from '@/lib/domain/estaleiroCausas';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { salvarEstaleiroDia, estaleiroDiasDaSemana, composicoesDaSemana, caminhoesDaSemana, geracaoDaSemana, salvarGeracaoDia, salvarEstoqueTlsMalhas, salvarBarrasCurtasMalhas, salvarManutencaoSemana, TIPOS_TLS, MALHAS_TLS, type TipoTlsValor, type MalhaTlsValor } from '@/lib/services/usina';
-import { ajustarCiclo, acumularDescargas } from '@/lib/domain/cicloTrilheiro';
+import { ajustarCiclo, acumularDescargas, localDoTrilheiro } from '@/lib/domain/cicloTrilheiro';
 import { avisarPreventivasNaChegada } from '@/lib/services/manutencaoTrilheiro';
 import { salvarComposicao, salvarComposicoesDias, salvarCaminhao, salvarTrilheiroDoDia, trilheirosDaSemana, descargasAntesDaSemana, lancarDescargaDoDia, BARRAS_POR_TRILHEIRO, salvarTrilheirosDias, salvarManutencaoTrilheiro, apagarGiroTrilheiro, apagarManutencaoTrilheiro, zerarTrilheiro, LIDERES, COMPOSICOES, CAMINHOES_ATIVOS, salvarNomeEquipe, TRILHEIROS, type LiderValor, type CarretaGeracaoValor } from '@/lib/services/usina';
 import { PERFIS } from '@/lib/validation/recebimento';
@@ -321,7 +321,7 @@ export async function salvarTrilheirosSemanaAction(_: ResultadoUsina | undefined
     }
     const carregado = inteiro(formData.get(`carregado_${t}`));
     if (carregado === 'invalido' || (carregado !== null && (carregado < 1 || carregado > 100))) return { ok: false, erro: `${t}: barras carregadas deve ser um número de 1 a 100.` };
-    porTrilheiro[t] = { ...ciclo, local: texto(formData.get(`local_${t}`), 60), carregado };
+    porTrilheiro[t] = { ...ciclo, local: localDoTrilheiro(texto(formData.get(`local_${t}`), 60)), carregado };
   }
 
   // Valida tudo antes de gravar.
@@ -536,7 +536,7 @@ export async function salvarTrilheiroDoDiaAction(_: ResultadoUsina | undefined, 
     chegada: datas.chegada,
     bo: datas.bo,
     partida: datas.partida,
-    local: texto(formData.get('local'), 60),
+    local: localDoTrilheiro(texto(formData.get('local'), 60)),
     carregado,
     observacao: texto(formData.get('obs'), 500),
     descargas,

@@ -606,7 +606,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
                   </div>
                   <div className="field">
                     <label htmlFor={`local_${t}`}>Local atual</label>
-                    <CampoEstacao id={`local_${t}`} name={`local_${t}`} defaultValue={localSemana[t] ?? ''} placeholder="Ex.: ZTP ou Triagem" />
+                    <CampoEstacao id={`local_${t}`} name={`local_${t}`} defaultValue={localSemana[t] ?? ''} placeholder="Ex.: ZTP ou Triagem" deslocamento />
                   </div>
                   <div className="field">
                     <label htmlFor={`carregado_${t}`}>Barras carregadas</label>

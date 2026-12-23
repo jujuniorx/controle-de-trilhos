@@ -49,6 +49,16 @@ export function levarCicloAdiante<T extends Ciclo & { temBarras: boolean }>(novo
 /** Local em branco ou só um traço quer dizer "não informado". */
 export const semLocal = (l: string | null | undefined) => !l || /^[-–—\s]*$/.test(l);
 
+/** Texto gravado no local quando o trilheiro está em viagem. Vale até alguém lançar o próximo local. */
+export const EM_DESLOCAMENTO = 'Em deslocamento';
+
+/** Só um traço no campo, ou "deslocamento" escrito de qualquer jeito, é o trilheiro em deslocamento. Vazio continua vazio. */
+export function localDoTrilheiro(texto: string | null | undefined): string | null {
+  const t = (texto ?? '').trim();
+  if (!t) return null;
+  return /^([-–—\s]+|(em )?deslocamento)$/i.test(t) ? EM_DESLOCAMENTO : t;
+}
+
 /**
  * O local lançado num dia continua nos seguintes: preenche os que estão sem local ou só repetiam o de antes, e para no
  * primeiro dia em que alguém lançou outro local.

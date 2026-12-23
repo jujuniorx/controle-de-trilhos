@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ajustarCiclo, acumularDescargas, descargasDoDia, levarCicloAdiante, levarLocalAdiante, situacaoTrilheiro } from '@/lib/domain/cicloTrilheiro';
+import { localDoTrilheiro, ajustarCiclo, acumularDescargas, descargasDoDia, levarCicloAdiante, levarLocalAdiante, situacaoTrilheiro } from '@/lib/domain/cicloTrilheiro';
 
 describe('ciclo do trilheiro: chegada, B.O. e partida', () => {
   it('chegada nova abre giro novo: B.O. e partida de antes da chegada saem', () => {
@@ -88,6 +88,12 @@ describe('o local lançado num dia continua nos seguintes', () => {
   });
   it('para no dia em que alguém lançou outro local', () => {
     expect(levarLocalAdiante('ZTP', 'ZPT', l('ZPT', null, 'ZEV', '-')).map((x) => x.i)).toEqual([0, 1]);
+  });
+  it('só um traço é em deslocamento, e vale até o próximo local', () => {
+    for (const t of ['-', ' – ', 'EM DESLOCAMENTO', 'deslocamento']) expect(localDoTrilheiro(t)).toBe('Em deslocamento');
+    expect(localDoTrilheiro('')).toBeNull();
+    expect(localDoTrilheiro('zpt')).toBe('zpt');
+    expect(levarLocalAdiante('Em deslocamento', 'ZTP', l('ZTP', 'ZTP', 'ZEV')).map((x) => x.i)).toEqual([0, 1]);
   });
   it('sem local novo não apaga nada', () => {
     expect(levarLocalAdiante('-', 'ZTP', l('ZTP'))).toEqual([]);

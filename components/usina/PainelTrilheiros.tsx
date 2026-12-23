@@ -112,7 +112,7 @@ function Cartao({ t, data, acao }: { t: PainelTrilheiro; data: string; acao: (e:
           <label htmlFor={`trp-local-${t.trilheiro}`}>
             <IconeLocal size={12} aria-hidden="true" /> Local
           </label>
-          <CampoEstacao id={`trp-local-${t.trilheiro}`} name="local" value={local} onChange={(v) => { setLocal(v); setSujo(true); }} placeholder="ZTP" />
+          <CampoEstacao id={`trp-local-${t.trilheiro}`} name="local" value={local} onChange={(v) => { setLocal(v); setSujo(true); }} placeholder="ZTP" deslocamento />
         </div>
       </div>
       {chegada && giroNovo && t.bo && <p className="trp-aviso">Chegada nova: ao salvar, abre um giro novo (o B.O. de {br(t.bo)} fica no giro anterior).</p>}

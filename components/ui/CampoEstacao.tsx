@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useMemo, useState } from 'react';
+import { EM_DESLOCAMENTO, localDoTrilheiro } from '@/lib/domain/cicloTrilheiro';
 import { buscarEstacoesOuKm, listaAberta, nomeDaEstacao, nomesDoLocal } from '@/lib/domain/estacoes';
 
 const fmtKm = (k: number) => k.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
@@ -33,6 +34,7 @@ export function CampoEstacao({
   className = 'h-11 w-full',
   placeholder = 'Sigla, nome ou km da estação',
   ariaLabel,
+  deslocamento = false,
 }: {
   id: string;
   rotulo?: string;
@@ -43,6 +45,8 @@ export function CampoEstacao({
   className?: string;
   placeholder?: string;
   ariaLabel?: string;
+  /** Trilheiro: põe "Em deslocamento" na lista e troca o traço por ele ao sair do campo. */
+  deslocamento?: boolean;
 }) {
   const [interno, setInterno] = useState(defaultValue ?? '');
   const texto = value ?? interno;
@@ -74,6 +78,15 @@ export function CampoEstacao({
     setLimite(LOTE);
     void siglasUsadas().then(setUsadas);
   };
+  const mostraDeslocamento = deslocamento && aberto && (!!todas || /^([-–—]|EM D|D)/.test(termo.toUpperCase())) && !termo.includes(',');
+  const itemDeslocamento = mostraDeslocamento && (
+    <li role="option" aria-selected={texto === EM_DESLOCAMENTO}>
+      <button type="button" className="estacao-opcao" onMouseDown={(ev) => ev.preventDefault()} onClick={() => { mudar(EM_DESLOCAMENTO); setAberto(false); setDigitou(false); }}>
+        <b>–</b>
+        <span>{EM_DESLOCAMENTO}</span>
+      </button>
+    </li>
+  );
   const linha = (sigla: string, nome: string, km?: number) => (
     <li key={sigla} role="option" aria-selected={sigla === termo.toUpperCase()}>
       <button type="button" className="estacao-opcao" onMouseDown={(ev) => ev.preventDefault()} onClick={() => escolher(sigla)}>
@@ -98,7 +111,10 @@ export function CampoEstacao({
         }}
         onFocus={abrir}
         onClick={() => !aberto && abrir()}
-        onBlur={() => setTimeout(() => setAberto(false), 150)}
+        onBlur={() => {
+          if (deslocamento && localDoTrilheiro(texto) === EM_DESLOCAMENTO && texto !== EM_DESLOCAMENTO) mudar(EM_DESLOCAMENTO);
+          setTimeout(() => setAberto(false), 150);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setAberto(false);
           if (e.key === 'Enter' && opcoes[0] && opcoes[0].estacao.sigla !== termo.toUpperCase()) {
@@ -116,8 +132,9 @@ export function CampoEstacao({
         aria-controls={lista}
         aria-autocomplete="list"
       />
-      {opcoes.length > 0 && (
+      {(opcoes.length > 0 || (mostraDeslocamento && !todas)) && (
         <ul id={lista} role="listbox" className="local-opcoes estacao-opcoes">
+          {itemDeslocamento}
           {opcoes.map(({ estacao: e, km }) => linha(e.sigla, nomeDaEstacao(e), km ?? e.kms[0]))}
         </ul>
       )}
@@ -131,6 +148,7 @@ export function CampoEstacao({
             if (limite < todas.demais.length && u.scrollTop + u.clientHeight > u.scrollHeight - 300) setLimite((n) => n + LOTE);
           }}
         >
+          {itemDeslocamento}
           {todas.usadas.length > 0 && <li role="presentation" className="local-grupo">Usadas há pouco</li>}
           {todas.usadas.map((u) => linha(u.sigla, u.estacao ? nomeDaEstacao(u.estacao) : 'Fora do mapa', u.estacao?.kms[0]))}
           <li role="presentation" className="local-grupo">Todas as estações da Rumo</li>
