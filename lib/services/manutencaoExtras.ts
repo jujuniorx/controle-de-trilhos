@@ -1,4 +1,5 @@
 // Manutenção dos trilheiros: tempo parado, peças reserva e checklist da descarga (leitura e gravação).
+import { separarRespostas } from '@/lib/domain/respostasChecklist';
 import { guardarNaLixeira } from '@/lib/services/descarte';
 import type { Prisma, TrilheiroCod } from '@prisma/client';
 import { prisma } from '@/lib/db';
@@ -349,12 +350,13 @@ export async function enviarChecklist(e: EnvioChecklist, ator: Ator): Promise<{ 
 }
 
 export async function listarChecklists(filtro: { checklistId?: string; trilheiro?: TrilheiroManut; comProblema?: boolean } = {}) {
-  return prisma.checklistEnvio.findMany({
+  const envios = await prisma.checklistEnvio.findMany({
     where: { ...(filtro.checklistId ? { checklistId: filtro.checklistId } : {}), ...(filtro.trilheiro ? { trilheiro: filtro.trilheiro } : {}), ...(filtro.comProblema ? { problemas: { gt: 0 } } : {}) },
     orderBy: { enviadoEm: 'desc' },
     take: 60,
-    select: { id: true, checklistNome: true, trilheiro: true, camada: true, problemas: true, enviadoEm: true, enviadoPorNome: true },
+    select: { id: true, checklistNome: true, trilheiro: true, camada: true, problemas: true, enviadoEm: true, enviadoPorNome: true, respostas: true },
   });
+  return envios.map(({ respostas, ...e }) => ({ ...e, comProblema: separarRespostas((respostas ?? []) as unknown as RespostaChecklist[]).problemas.map((r) => r.texto) }));
 }
 
 export async function checklistPorId(id: string) {

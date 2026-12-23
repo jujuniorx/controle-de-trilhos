@@ -18,9 +18,6 @@ export function BotaoExcluirMovimentacao({ id, rotulo, aposExcluir }: { id: stri
   const [pendente, iniciar] = useTransition();
 
   const falta = motivo.trim().length < 10;
-  // A linha (computador) ou o cartão (celular) da movimentação, o que estiver visível: é ele que vira poeira.
-  const linha = () => Array.from(document.querySelectorAll<HTMLElement>(`[data-mov-id="${id}"]`)).find((el) => el.offsetParent !== null) ?? null;
-
   return (
     <>
       <button type="button" className="btn btn-sm border border-bad/40 bg-transparent text-bad" onClick={() => setAberto(true)}>
@@ -49,7 +46,7 @@ export function BotaoExcluirMovimentacao({ id, rotulo, aposExcluir }: { id: stri
                 </button>
                 <BotaoSegurar
                   className="btn btn-sm border border-bad/40 !text-bad"
-                  alvo={linha}
+                  alvo={`[data-mov-id="${id}"]`}
                   disabled={pendente || falta}
                   onConfirmar={() =>
                     iniciar(async () => {

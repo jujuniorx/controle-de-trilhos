@@ -16,14 +16,17 @@ export function BotaoSegurar({
   className = 'btn btn-sm border border-bad/40 bg-transparent !text-bad',
   disabled,
   rotuloAcessivel,
-  alvo: acharAlvo,
+  alvo: seletor,
 }: {
   onConfirmar?: () => void;
   className?: string;
   disabled?: boolean;
   rotuloAcessivel?: string;
-  /** Quando o item apagado não está em volta do botão (ex.: janela de confirmação). */
-  alvo?: () => HTMLElement | null;
+  /**
+   * Seletor do item apagado, quando ele não está em volta do botão. É texto, e não função, porque
+   * telas do servidor também usam este botão e função não passa do servidor para o navegador.
+   */
+  alvo?: string;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -59,7 +62,9 @@ export function BotaoSegurar({
   }
   async function apagar() {
     const botao = ref.current;
-    const alvo = acharAlvo?.() ?? botao?.closest<HTMLElement>('[data-apagavel], tr, li, article, .card') ?? botao;
+    // Há telas com a mesma movimentação em linha (computador) e cartão (celular): vale o que está visível.
+    const marcados = seletor ? Array.from(document.querySelectorAll<HTMLElement>(seletor)) : [];
+    const alvo = marcados.find((el) => el.offsetParent !== null) ?? marcados[0] ?? botao?.closest<HTMLElement>('[data-apagavel], tr, li, article, .card') ?? botao;
     const voltar = alvo ? await virarPoeira(alvo) : () => {};
     confirmar();
     // Se continuar na tela (erro, sem conexão), o item volta.

@@ -4,7 +4,8 @@ import { listarChecklists } from '@/lib/services/manutencaoExtras';
 import { listarCadastro } from '@/lib/services/checklists';
 import { ehTrilheiro } from '@/lib/services/manutencaoTrilheiro';
 import { BotaoSegurar } from '@/components/BotaoSegurar';
-import { apagarChecklistAction } from '../actions';
+import { apagarChecklistAction, apagarEnvioAction } from '../actions';
+import { IconeAlerta, IconeCheck } from '@/components/icones/Icones';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,11 +29,19 @@ export default async function ChecklistsAdmin({ searchParams }: { searchParams: 
   ];
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6">
-      <div>
-        <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Checklists</h1>
-        <p className="text-sm text-ink-muted">Quem preenche é a equipe do trilheiro, no celular. Cada envio pode ser baixado como imagem.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Checklists</h1>
+          <p className="text-sm text-ink-muted">Quem preenche é a equipe do trilheiro, no celular. Cada envio pode ser baixado como imagem.</p>
+        </div>
+        {cadastro.length === 1 && (
+          <Link href={`/admin/manutencao/checklists/perguntas?c=${cadastro[0].id}`} className="btn h-10">
+            Editar perguntas
+          </Link>
+        )}
       </div>
 
+      {cadastro.length > 1 && (
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cadastro.map((x) => (
           <li key={x.id} className={`card space-y-3 p-4 ${escolhido?.id === x.id ? '!border-ok' : ''}`}>
@@ -61,6 +70,7 @@ export default async function ChecklistsAdmin({ searchParams }: { searchParams: 
           </li>
         ))}
       </ul>
+      )}
 
       <section className="space-y-3" aria-labelledby="envios">
         <h2 id="envios" className="font-condensed text-lg font-bold uppercase tracking-wide">
@@ -78,43 +88,43 @@ export default async function ChecklistsAdmin({ searchParams }: { searchParams: 
             </Link>
           ))}
         </nav>
-        <div className="card tbl-cards overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr>
-                <th className="p-3 text-left">Checklist</th>
-                <th className="p-3 text-left">Trilheiro</th>
-                <th className="p-3 text-left">Quando</th>
-                <th className="p-3 text-left">Quem enviou</th>
-                <th className="p-3 text-left">Situação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lista.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="p-4 text-ink-muted">
-                    Nada recebido ainda. A equipe do trilheiro preenche em Manutenção › Checklist.
-                  </td>
-                </tr>
-              )}
-              {lista.map((x) => (
-                <tr key={x.id}>
-                  <td data-label="Checklist" className="p-3 font-semibold">
-                    <Link href={`/admin/manutencao/checklists/${x.id}`} className="underline">
+        {lista.length === 0 ? (
+          <p className="card p-4 text-ink-muted">Nada recebido ainda. A equipe do trilheiro preenche em Manutenção › Checklist.</p>
+        ) : (
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {lista.map((x) => (
+              <li key={x.id} className="card cartao-lista flex flex-col gap-3 p-4" data-tom={x.problemas ? 'warn' : 'ok'}>
+                <div className="flex items-center gap-3">
+                  <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-surface-2 font-condensed text-2xl font-bold text-ink">{x.trilheiro}</span>
+                  <div className="min-w-0">
+                    <h3 className="font-bold leading-tight text-ink">
                       {x.checklistNome}
-                    </Link>
-                  </td>
-                  <td data-label="Trilheiro" className="p-3">{[x.trilheiro, x.camada].filter(Boolean).join(' · ')}</td>
-                  <td data-label="Quando" className="p-3 font-mono">{quando(x.enviadoEm)}</td>
-                  <td data-label="Quem enviou" className="p-3">{x.enviadoPorNome}</td>
-                  <td data-label="Situação" className={`p-3 font-semibold ${x.problemas ? 'text-warn' : 'text-ok'}`}>
-                    {x.problemas ? `${x.problemas} ${x.problemas === 1 ? 'problema' : 'problemas'}` : 'Tudo certo'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      {x.camada ? ` · ${x.camada}` : ''}
+                    </h3>
+                    <p className="text-sm text-ink-muted">{quando(x.enviadoEm)}</p>
+                    <p className="text-sm text-ink-muted">{x.enviadoPorNome}</p>
+                  </div>
+                </div>
+                <div className={`flex items-start gap-2 text-sm ${x.problemas ? 'text-warn' : 'text-ok'}`}>
+                  {x.problemas ? <IconeAlerta size={18} className="mt-0.5 shrink-0" /> : <IconeCheck size={18} className="mt-0.5 shrink-0" />}
+                  <div>
+                    <p className="font-bold">{x.problemas ? `${x.problemas} ${x.problemas === 1 ? 'problema' : 'problemas'}` : 'Tudo certo'}</p>
+                    {x.comProblema.length > 0 && <p className="text-ink">{x.comProblema.join(', ')}</p>}
+                  </div>
+                </div>
+                <div className="mt-auto flex items-center gap-2">
+                  <Link href={`/admin/manutencao/checklists/${x.id}`} className="btn btn-primary h-11 flex-1">
+                    Abrir
+                  </Link>
+                  <form action={apagarEnvioAction}>
+                    <input type="hidden" name="id" value={x.id} />
+                    <BotaoSegurar className="btn h-11 !text-bad" rotuloAcessivel={`Excluir checklist ${x.trilheiro} de ${quando(x.enviadoEm)}`} />
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </main>
   );
