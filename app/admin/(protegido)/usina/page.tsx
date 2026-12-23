@@ -36,6 +36,7 @@ import { carregarFarol, listarAmostras } from '@/lib/services/farolAmostras';
 import { FarolAmostras } from '@/components/producao/FarolAmostras';
 import { AmostrasLaboratorio } from '@/components/usina/AmostrasLaboratorio';
 import { PainelTrilheiros } from '@/components/usina/PainelTrilheiros';
+import { PendenciasUsina } from '@/components/usina/PendenciasUsina';
 import { CartaoLancamento } from '@/components/usina/CartaoLancamento';
 import { causaDoDia } from '@/lib/services/relatorioEstaleiro';
 import { lancamentoDoDia } from '@/lib/services/lancamentoDia';
@@ -219,6 +220,8 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
       </header>
 
       <SetoresNav setores={SETORES.map(([id, rotulo]) => ({ id, rotulo, curto: SETORES_CURTO[id] ?? rotulo }))} ativo={setor} data={data} />
+
+      <PendenciasUsina hoje={hojeIso()} />
 
       <NavegacaoSemana
         data={data}

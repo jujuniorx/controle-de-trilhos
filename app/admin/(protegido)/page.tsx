@@ -1,10 +1,6 @@
 import { diasTrilheiroSemMotivo } from '@/lib/services/motivosTrilheiro';
-import { diasCaminhaoSemMotivo } from '@/lib/services/relatorioCaminhoes';
-import { diasGeracaoSemMotivo } from '@/lib/services/relatorioGeracao';
-import { diasSemCausa } from '@/lib/services/relatorioEstaleiro';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { listarPendentesConferencia } from '@/lib/services/movimentacao';
 import { listarAguardandoChegada } from '@/lib/services/remetido';
 import { FABRICANTE_REEMPREGO, SOLDAS_POR_TLS, buscarDia, horasDoDia, paradasDaLinha, paradasEmAndamento } from '@/lib/services/producao';
 import { requireAdmin } from '@/lib/services/requireAdmin';
@@ -28,7 +24,6 @@ type Tarefa = { href: string; texto: string; botao: string; urgente?: boolean };
 
 /** "Requer atenção": cada linha é uma tarefa com o botão que leva a ela. */
 function Tarefas({ itens }: { itens: Tarefa[] }) {
-  if (itens.length === 0) return <p className="card text-ink">Tudo em dia. Nenhuma pendência no momento.</p>;
   return (
     <ul className="tarefas">
       {itens.map((t) => (
@@ -57,7 +52,7 @@ function Numero({ href, valor, rotulo, tom }: { href: string; valor: ReactNode; 
 export default async function AdminInicioPage() {
   const { nome } = await requireAdmin();
   const hoje = new Date(`${hojeSP()}T00:00:00Z`);
-  const [movimentacoes, aguardandoChegada, dia, carretas, caminhoes] = await Promise.all([listarPendentesConferencia(), listarAguardandoChegada(), buscarDia(hoje), listarPortaria(), listarChegadasPortaria()]);
+  const [aguardandoChegada, dia, carretas, caminhoes] = await Promise.all([listarAguardandoChegada(), buscarDia(hoje), listarPortaria(), listarChegadasPortaria()]);
 
   // Manutenção dos trilheiros: se falhar, o resto do início continua aparecendo.
   const manutencao = await (async () => {
@@ -70,8 +65,8 @@ export default async function AdminInicioPage() {
     }
   })();
 
-  // Dias do estaleiro abaixo da meta sem causa: sem isso o relatório fica com perda em apuração.
-  const [semCausa, semMotivo, semMotivoCw, semMotivoTr] = await Promise.all([diasSemCausa(hojeSP()).catch(() => null), diasGeracaoSemMotivo(hojeSP()).catch(() => null), diasCaminhaoSemMotivo(hojeSP()).catch(() => null), diasTrilheiroSemMotivo(hojeSP()).catch(() => null)]);
+  // O início mostra só o que é de trilheiro: as pendências dos outros setores ficam na tela da Usina.
+  const semMotivoTr = await diasTrilheiroSemMotivo(hojeSP()).catch(() => null);
 
   const linhas = dia?.linhas ?? [];
   const horas = new Set(horasDoDia(hoje));
@@ -103,11 +98,7 @@ export default async function AdminInicioPage() {
   const preventivasPendentes = (manutencao?.prevs ?? []).filter((p) => p.situacao.estado !== 'EM_DIA').length;
   const tarefas: Tarefa[] = [
     ...(parados.length ? [{ href: '/admin/manutencao', texto: `${parados.join(', ')}: defeito que parou o equipamento`, botao: 'Ver', urgente: true }] : []),
-    ...(movimentacoes.length ? [{ href: '/admin/pendencias', texto: `${n(movimentacoes.length, 'movimentação', 'movimentações')} para conferir`, botao: 'Conferir' }] : []),
-    ...(semCausa?.quantos ? [{ href: `/admin/relatorios/setor/estaleiro?ano=${semCausa.mes!.slice(0, 4)}`, texto: `${n(semCausa.quantos, 'dia do estaleiro sem causa', 'dias do estaleiro sem causa')}`, botao: 'Informar' }] : []),
-    ...(semMotivo?.quantos ? [{ href: `/admin/relatorios/setor/geracao?ano=${semMotivo.ano}`, texto: `${n(semMotivo.quantos, 'dia da geração sem motivo', 'dias da geração sem motivo')}`, botao: 'Informar' }] : []),
     ...(semMotivoTr?.quantos ? [{ href: `/admin/usina?setor=trilheiros&data=${semMotivoTr.data}`, texto: `${n(semMotivoTr.quantos, 'dia sem motivo nos trilheiros', 'dias sem motivo nos trilheiros')}`, botao: 'Informar' }] : []),
-    ...(semMotivoCw?.quantos ? [{ href: `/admin/relatorios/setor/caminhoes?ano=${semMotivoCw.ano}`, texto: `${n(semMotivoCw.quantos, 'dia sem solda sem motivo nos caminhões', 'dias sem solda sem motivo nos caminhões')}`, botao: 'Informar' }] : []),
     ...(preventivasPendentes ? [{ href: '/admin/manutencao', texto: `${n(preventivasPendentes, 'preventiva pendente', 'preventivas pendentes')}`, botao: 'Ver' }] : []),
   ];
 
@@ -118,10 +109,12 @@ export default async function AdminInicioPage() {
         frase={tarefas.length === 0 ? 'Tudo em dia por aqui.' : tarefas.length === 1 ? '1 item requer atenção.' : `${tarefas.length} itens requerem atenção.`}
       />
 
-      <section className="space-y-3" aria-labelledby="inicio-agora">
-        <h1 id="inicio-agora" className="rotulo-secao">Requer atenção</h1>
-        <Tarefas itens={tarefas} />
-      </section>
+      {tarefas.length > 0 && (
+        <section className="space-y-3" aria-labelledby="inicio-agora">
+          <h1 id="inicio-agora" className="rotulo-secao">Requer atenção</h1>
+          <Tarefas itens={tarefas} />
+        </section>
+      )}
 
       <section className="space-y-3" aria-labelledby="inicio-hoje">
         <h2 id="inicio-hoje" className="rotulo-secao">Hoje</h2>
