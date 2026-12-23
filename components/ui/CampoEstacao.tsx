@@ -1,13 +1,26 @@
 'use client';
 
 import { useId, useMemo, useState } from 'react';
-import { buscarEstacoesOuKm, nomeDaEstacao, nomesDoLocal } from '@/lib/domain/estacoes';
+import { buscarEstacoesOuKm, listaAberta, nomeDaEstacao, nomesDoLocal } from '@/lib/domain/estacoes';
 
 const fmtKm = (k: number) => k.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
+/** Siglas usadas há pouco: pedidas uma vez, no primeiro toque num campo de local. Sem internet, a lista abre só com o mapa. */
+let pedido: Promise<string[]> | null = null;
+const siglasUsadas = () =>
+  (pedido ??= fetch('/api/estacoes/usadas')
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('usadas'))))
+    .then((j: { siglas?: string[] }) => j.siglas ?? [])
+    .catch(() => {
+      pedido = null;
+      return [];
+    }));
+/** Quantas estações entram na lista de cada vez (o mapa tem mais de 700): o resto chega ao rolar. */
+const LOTE = 60;
+
 /**
- * Campo de local da usina (geração, caminhões de solda, trilheiros) com as estações da Rumo: digitar "rio claro" ou
- * "zrx" mostra as estações que combinam e escolher grava a sigla. Aceita várias siglas ("ZEV, ZEM": a sugestão vale
+ * Campo de local da usina (geração, caminhões de solda, trilheiros) com as estações da Rumo: tocar no
+ * campo já abre a lista (usadas há pouco e todas as outras), digitar "rio claro" ou "zrx" mostra as estações que combinam e escolher grava a sigla. Aceita várias siglas ("ZEV, ZEM": a sugestão vale
  * para a que está sendo digitada) e texto livre. Embaixo, o nome das estações do que está no campo.
  */
 export function CampoEstacao({
@@ -34,11 +47,16 @@ export function CampoEstacao({
   const [interno, setInterno] = useState(defaultValue ?? '');
   const texto = value ?? interno;
   const [aberto, setAberto] = useState(false);
+  // A lista só filtra depois que a pessoa digita: ao tocar num campo preenchido, aparecem todas para trocar.
+  const [digitou, setDigitou] = useState(false);
+  const [usadas, setUsadas] = useState<string[]>([]);
+  const [limite, setLimite] = useState(LOTE);
   const lista = useId();
 
   const corte = Math.max(texto.lastIndexOf(','), texto.lastIndexOf(';'), texto.lastIndexOf('/'));
   const termo = texto.slice(corte + 1).trim();
-  const opcoes = useMemo(() => (aberto && termo ? buscarEstacoesOuKm(termo, 6) : []), [aberto, termo]);
+  const opcoes = useMemo(() => (aberto && digitou && termo ? buscarEstacoesOuKm(termo, 8) : []), [aberto, digitou, termo]);
+  const todas = useMemo(() => (aberto && !(digitou && termo) ? listaAberta(usadas) : null), [aberto, digitou, termo, usadas]);
   const nomes = nomesDoLocal(texto);
 
   const mudar = (v: string) => {
@@ -48,7 +66,23 @@ export function CampoEstacao({
   const escolher = (sigla: string) => {
     mudar(corte >= 0 ? `${texto.slice(0, corte + 1).trimEnd()} ${sigla}` : sigla);
     setAberto(false);
+    setDigitou(false);
   };
+  const abrir = () => {
+    setAberto(true);
+    setDigitou(false);
+    setLimite(LOTE);
+    void siglasUsadas().then(setUsadas);
+  };
+  const linha = (sigla: string, nome: string, km?: number) => (
+    <li key={sigla} role="option" aria-selected={sigla === termo.toUpperCase()}>
+      <button type="button" className="estacao-opcao" onMouseDown={(ev) => ev.preventDefault()} onClick={() => escolher(sigla)}>
+        <b>{sigla}</b>
+        <span>{nome}</span>
+        {km !== undefined && <small>km {fmtKm(km)}</small>}
+      </button>
+    </li>
+  );
 
   return (
     <div className="local-campo">
@@ -60,8 +94,10 @@ export function CampoEstacao({
         onChange={(e) => {
           mudar(e.target.value.toLocaleUpperCase('pt-BR'));
           setAberto(true);
+          setDigitou(true);
         }}
-        onFocus={() => setAberto(true)}
+        onFocus={abrir}
+        onClick={() => !aberto && abrir()}
         onBlur={() => setTimeout(() => setAberto(false), 150)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setAberto(false);
@@ -76,21 +112,29 @@ export function CampoEstacao({
         placeholder={placeholder}
         aria-label={rotulo ? undefined : ariaLabel}
         role="combobox"
-        aria-expanded={opcoes.length > 0}
+        aria-expanded={opcoes.length > 0 || !!todas}
         aria-controls={lista}
         aria-autocomplete="list"
       />
       {opcoes.length > 0 && (
         <ul id={lista} role="listbox" className="local-opcoes estacao-opcoes">
-          {opcoes.map(({ estacao: e, km }) => (
-            <li key={e.sigla} role="option" aria-selected={e.sigla === termo.toUpperCase()}>
-              <button type="button" className="estacao-opcao" onMouseDown={(ev) => ev.preventDefault()} onClick={() => escolher(e.sigla)}>
-                <b>{e.sigla}</b>
-                <span>{nomeDaEstacao(e)}</span>
-                {(km ?? e.kms[0]) !== undefined && <small>km {fmtKm((km ?? e.kms[0])!)}</small>}
-              </button>
-            </li>
-          ))}
+          {opcoes.map(({ estacao: e, km }) => linha(e.sigla, nomeDaEstacao(e), km ?? e.kms[0]))}
+        </ul>
+      )}
+      {todas && (
+        <ul
+          id={lista}
+          role="listbox"
+          className="local-opcoes estacao-opcoes"
+          onScroll={(e) => {
+            const u = e.currentTarget;
+            if (limite < todas.demais.length && u.scrollTop + u.clientHeight > u.scrollHeight - 300) setLimite((n) => n + LOTE);
+          }}
+        >
+          {todas.usadas.length > 0 && <li role="presentation" className="local-grupo">Usadas há pouco</li>}
+          {todas.usadas.map((u) => linha(u.sigla, u.estacao ? nomeDaEstacao(u.estacao) : 'Fora do mapa', u.estacao?.kms[0]))}
+          <li role="presentation" className="local-grupo">Todas as estações da Rumo</li>
+          {todas.demais.slice(0, limite).map((e) => linha(e.sigla, nomeDaEstacao(e), e.kms[0]))}
         </ul>
       )}
       {nomes && <p className="local-aviso">{nomes}</p>}

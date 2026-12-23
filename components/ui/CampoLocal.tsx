@@ -56,10 +56,12 @@ export function CampoLocal({
 
   const opcoes = useMemo<OpcaoCidade[]>(() => {
     if (!aberto) return [];
-    if (cidades && texto.trim()) return cidades.buscarCidades(texto, locais, 6);
-    return buscarLocais(texto, locais, 6).map((nome) => ({ nome, uf: null }));
+    if (cidades) return texto.trim() ? cidades.buscarCidades(texto, locais, 8) : cidades.cidadesDoCadastro(locais);
+    return buscarLocais(texto, locais, 8).map((nome) => ({ nome, uf: null, sigla: null }));
   }, [aberto, texto, locais, cidades]);
   const igual = texto.trim() ? mesmoLocal(texto, locais) : null;
+
+  const siglaAtual = cidades && texto.trim() ? cidades.siglaDaCidade(texto) : null;
 
   const acertar = async () => {
     const digitado = texto;
@@ -106,7 +108,7 @@ export function CampoLocal({
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setAberto(false);
-          if (e.key === 'Enter' && aberto && opcoes[0] && opcoes[0].nome !== texto) {
+          if (e.key === 'Enter' && aberto && texto.trim() && opcoes[0] && opcoes[0].nome !== texto) {
             e.preventDefault();
             escolher(opcoes[0].nome);
           }
@@ -116,7 +118,7 @@ export function CampoLocal({
         autoComplete="off"
         disabled={disabled}
         required={required}
-        placeholder={placeholder ?? 'Digite a cidade'}
+        placeholder={placeholder ?? 'Cidade ou sigla'}
         role="combobox"
         aria-expanded={opcoes.length > 0}
         aria-controls={lista}
@@ -127,13 +129,17 @@ export function CampoLocal({
           {opcoes.map((l) => (
             <li key={l.nome} role="option" aria-selected={l.nome === igual}>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(l.nome)}>
-                {l.nome}
-                {l.uf && <small className="local-uf">{l.uf}</small>}
+                <b className="local-sigla">{l.sigla}</b>
+                <span>
+                  {l.nome}
+                  {l.uf && <small className="local-uf">{l.uf}</small>}
+                </span>
               </button>
             </li>
           ))}
         </ul>
       )}
+      {siglaAtual && !aberto && <p className="local-aviso">Estação {siglaAtual}</p>}
       {naoAchou && !aberto && !disabled && <p className="local-aviso">Não conheço essa cidade. Confira se está escrita certo; dá para salvar assim mesmo.</p>}
     </div>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { CampoEstacao } from '@/components/ui/CampoEstacao';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconeAlerta, IconeLixeira, IconeMais } from '@/components/icones/Icones';
@@ -158,7 +159,7 @@ export function FormRemetidoVagao() {
           </div>
           <div className="field">
             <label htmlFor="rv-destino">Destino</label>
-            <input id="rv-destino" className="h-11" placeholder="Ex.: ZXP" value={destino} onChange={(e) => setDestino(e.target.value)} />
+            <CampoEstacao id="rv-destino" placeholder="Ex.: ZXP" value={destino} onChange={setDestino} />
           </div>
           <div className="field">
             <label htmlFor="rv-tipo">Tipo</label>

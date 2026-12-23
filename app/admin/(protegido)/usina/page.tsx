@@ -492,7 +492,7 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
               campos={[
                 { nome: 'producao', rotulo: 'Soldas', tipo: 'inteiro', valor: c.hoje.producao, ontem: c.ontem.producao, producao: true, naoRepetir: true },
                 { nome: 'perda', rotulo: 'Soldas reprovadas', tipo: 'inteiro', valor: c.hoje.perda, ontem: c.ontem.perda, producao: true, naoRepetir: true },
-                { nome: 'local', rotulo: 'Local', tipo: 'texto', valor: c.hoje.local, ontem: c.ontem.local, placeholder: 'ZRX' },
+                { nome: 'local', rotulo: 'Local', tipo: 'estacao', valor: c.hoje.local, ontem: c.ontem.local, placeholder: 'ZRX' },
                 { nome: 'sub', rotulo: 'Sub', tipo: 'texto', valor: c.hoje.sub, ontem: c.ontem.sub, placeholder: '170' },
                 { nome: 'inicio', rotulo: 'Início, macro 1', tipo: 'hora', valor: c.hoje.inicio, ontem: c.ontem.inicio, placeholder: '07:00', producao: true },
                 { nome: 'termino', rotulo: 'Término, macro 9', tipo: 'hora', valor: c.hoje.termino, ontem: c.ontem.termino, placeholder: '17:00', producao: true },

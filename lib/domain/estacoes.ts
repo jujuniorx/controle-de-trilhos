@@ -41,6 +41,21 @@ export function buscarEstacoes(texto: string, max = 8): Estacao[] {
     .map((x) => x.e);
 }
 
+/** Todas as estações na ordem da lista aberta: as de São Paulo (sigla com Z) primeiro, depois as demais, por sigla. */
+export const ESTACOES_EM_ORDEM: readonly Estacao[] = [...ESTACOES].sort((a, b) => Number(!a.sigla.startsWith('Z')) - Number(!b.sigla.startsWith('Z')) || a.sigla.localeCompare(b.sigla));
+
+/** Siglas de estação que levam este nome ("PARATINGA" dá ["ZPT"]; "PEDERNEIRAS" tem duas). A cidade pode vir com o estado. */
+export function siglasDoNome(nome: string | null | undefined): string[] {
+  const chave = chaveBusca(nome);
+  return chave ? CHAVES.filter((c) => c.chave === chave).map((c) => c.e.sigla) : [];
+}
+
+/** Lista aberta antes de digitar: as siglas usadas há pouco e, embaixo, todas as outras do mapa. */
+export function listaAberta(usadas: readonly string[]): { usadas: { sigla: string; estacao: Estacao | null }[]; demais: Estacao[] } {
+  const vistas = new Set(usadas);
+  return { usadas: usadas.map((sigla) => ({ sigla, estacao: estacaoPorSigla(sigla) })), demais: ESTACOES_EM_ORDEM.filter((e) => !vistas.has(e.sigla)) };
+}
+
 /** Km do papel em número: "243+900", "243,9", "243.900" e "243900" dão 243,9. */
 export function lerKm(texto: string | null | undefined): number | null {
   const t = (texto ?? '').replace(/\s+/g, '');

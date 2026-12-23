@@ -62,3 +62,15 @@ describe('busca pelo km', () => {
     expect(buscarEstacoesOuKm('')).toEqual([]);
   });
 });
+
+describe('lista aberta antes de digitar', () => {
+  it('põe as usadas no topo, sem repetir embaixo, e mantém a que não está no mapa', async () => {
+    const { ESTACOES_EM_ORDEM, listaAberta, siglasDoNome } = await import('@/lib/domain/estacoes');
+    const l = listaAberta(['ZRX', 'LSE']);
+    expect(l.usadas.map((u) => [u.sigla, !!u.estacao])).toEqual([['ZRX', true], ['LSE', false]]);
+    expect(l.demais.some((e) => e.sigla === 'ZRX')).toBe(false);
+    expect(l.demais).toHaveLength(ESTACOES_EM_ORDEM.length - 1);
+    expect(l.demais[0]!.sigla.startsWith('Z')).toBe(true);
+    expect(siglasDoNome('Paratinga - SP')).toEqual(['ZPT']);
+  });
+});

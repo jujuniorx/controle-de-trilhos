@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from 'react';
 import { IconeCheck } from '@/components/icones/Icones';
+import { CampoEstacao } from '@/components/ui/CampoEstacao';
 import { SeletorObservacao } from '@/components/usina/CampoObservacaoPadrao';
 import { CausaDoDia, type DadosCausa } from '@/components/usina/CausaEstaleiro';
 import { lerMotivoCaminhao, motivoCaminhao } from '@/lib/domain/caminhaoMotivos';
@@ -12,7 +13,7 @@ type Resultado = { ok: boolean; erro?: string };
 export interface CampoCartao {
   nome: string;
   rotulo: string;
-  tipo: 'inteiro' | 'texto' | 'hora';
+  tipo: 'inteiro' | 'texto' | 'hora' | 'estacao';
   valor: string | null;
   /** Valor do dia anterior, para "Repetir ontem". */
   ontem: string | null;
@@ -136,7 +137,12 @@ export function CartaoLancamento({
       <div className="lan-campos">
         {campos
           .filter((c) => !(semProducao && c.producao))
-          .map((c) => (
+          .map((c) => c.tipo === 'estacao' ? (
+            <div key={c.nome} className="lan-campo lan-texto">
+              <label htmlFor={`${Object.values(ocultos).join('-')}-${c.nome}`}>{c.rotulo}</label>
+              <CampoEstacao id={`${Object.values(ocultos).join('-')}-${c.nome}`} name={c.nome} value={valores[c.nome] ?? ''} onChange={(v) => mudar(c.nome, v)} placeholder={c.placeholder} />
+            </div>
+          ) : (
             <label key={c.nome} className={`lan-campo lan-${c.tipo}`}>
               <span>{c.rotulo}</span>
               <input

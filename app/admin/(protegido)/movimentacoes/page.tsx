@@ -1,3 +1,5 @@
+import { CampoLocal } from '@/components/ui/CampoLocal';
+import { listarLocais } from '@/lib/services/locais';
 import { rotuloStatusRemetido } from '@/lib/domain/statusRemetido';
 import { dataQueVale } from '@/lib/domain/dataQueVale';
 import { nfsEmTexto, rotuloNfs } from '@/lib/nf';
@@ -152,7 +154,7 @@ export default async function MovimentacoesPage({
     status: first(raw.status),
   });
 
-  const [movimentacoes, pendencias] = await Promise.all([buscarMovimentacoesRelatorio(filtros), listarPendencias()]);
+  const [movimentacoes, pendencias, locais] = await Promise.all([buscarMovimentacoesRelatorio(filtros), listarPendencias(), listarLocais()]);
   const resumo = resumoRelatorio(movimentacoes);
   const graficos = montarDadosGraficos(movimentacoes);
   const temFiltro = !semFiltro;
@@ -283,10 +285,7 @@ export default async function MovimentacoesPage({
               ))}
             </select>
           </div>
-          <div className="field">
-            <label htmlFor="f-od">Origem/Destino</label>
-            <input id="f-od" type="text" name="origemDestino" defaultValue={filtros.origemDestino} className="h-10" />
-          </div>
+          <CampoLocal id="f-od" rotulo="Origem/Destino" name="origemDestino" locais={locais} defaultValue={filtros.origemDestino} className="h-10" />
           <div className="field">
             <label htmlFor="f-nf">Nota fiscal</label>
             <input id="f-nf" type="text" inputMode="numeric" name="numeroDocumento" defaultValue={filtros.numeroDocumento} className="h-10" />

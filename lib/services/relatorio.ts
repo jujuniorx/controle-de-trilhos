@@ -1,3 +1,4 @@
+import { estacaoPorSigla, siglasDoNome } from '@/lib/domain/estacoes';
 import type { Prisma } from '@prisma/client';
 import { filtroDataQueVale } from '@/lib/domain/dataQueVale';
 import { prisma } from '@/lib/db';
@@ -40,11 +41,15 @@ function montarWhere(filtros: FiltrosRelatorioInput): Prisma.MovimentacaoWhereIn
     // "rondonópolis" com "RONDONÓPOLIS" conforme a collation do banco, então também busca
     // pelo texto já padronizado — e continua achando os registros antigos (grafia original).
     const padronizado = normalizarLocal(filtros.origemDestino);
+    const daSigla = estacaoPorSigla(padronizado);
+    const equivalentes = [...siglasDoNome(padronizado), ...(daSigla ? [normalizarLocal(daSigla.nome)] : [])];
     where.OR = [
       { origem: { contains: filtros.origemDestino, mode: 'insensitive' } },
       { destino: { contains: filtros.origemDestino, mode: 'insensitive' } },
       { origem: { contains: padronizado } },
       { destino: { contains: padronizado } },
+      // Caminhão grava a cidade e vagão grava a sigla da estação: a busca por um acha o outro.
+      ...equivalentes.flatMap((l) => [{ origem: l }, { destino: l }]),
     ];
   }
 
