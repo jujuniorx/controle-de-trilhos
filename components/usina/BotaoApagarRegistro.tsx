@@ -29,10 +29,7 @@ export function BotaoApagarRegistro({
       <BotaoSegurar
         className={classe}
         disabled={ocupado}
-        onConfirmar={() => iniciar(() => { void acao(new FormData(formRef.current ?? undefined)); })}
-      >
-        {ocupado ? 'Apagando...' : `Segure para ${rotulo.toLowerCase()}`}
-      </BotaoSegurar>
+        onConfirmar={() => iniciar(() => { void acao(new FormData(formRef.current ?? undefined)); })} />
     </form>
   );
 }

@@ -117,7 +117,7 @@ export default async function PerguntasChecklist({ searchParams }: { searchParam
           </form>
           <form action={apagarChecklistAction}>
             <input type="hidden" name="id" value={cadastro.id} />
-            <BotaoSegurar>Segure para apagar este checklist</BotaoSegurar>
+            <BotaoSegurar />
             <p className="mt-2 text-xs text-ink-muted">Apaga o nome e as perguntas. O que já foi enviado continua guardado.</p>
           </form>
         </section>

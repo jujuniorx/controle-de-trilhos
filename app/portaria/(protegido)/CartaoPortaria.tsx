@@ -199,9 +199,7 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
           {/* Apagar fica escondido no fim do cartão aberto, em vermelho e discreto: não pode ser o botão mais visível. */}
           {chegou && (
             <div className="border-t border-line pt-3">
-              <BotaoSegurar disabled={pendente} onConfirmar={() => executar(() => apagarCarretaAction(item.id))}>
-                {pendente ? 'Aguarde...' : 'Segure para apagar carreta'}
-              </BotaoSegurar>
+              <BotaoSegurar disabled={pendente} onConfirmar={() => executar(() => apagarCarretaAction(item.id))} />
               <p className="mt-2 text-xs text-ink-muted">Ela some das telas da Portaria e do Pátio. Qualquer admin consegue restaurar pela lixeira.</p>
             </div>
           )}

@@ -35,10 +35,7 @@ export function BotaoApagar({ rotulo, aviso, acao }: { rotulo: string; aviso: st
               setErro('Sem conexão. Tente de novo.');
             }
           })
-        }
-      >
-        {pendente ? 'Apagando…' : 'Segure para apagar'}
-      </BotaoSegurar>
+        } />
       <button type="button" className="btn btn-ghost btn-sm" disabled={pendente} onClick={() => setConfirmando(false)}>
         Não
       </button>

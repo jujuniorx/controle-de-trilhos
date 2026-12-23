@@ -1,4 +1,5 @@
 // Cadastro dos checklists da equipe do trilheiro (leitura e gravação).
+import { guardarNaLixeira } from '@/lib/services/descarte';
 import { prisma } from '@/lib/db';
 
 const selecao = { id: true, nome: true, ativo: true } as const;
@@ -48,7 +49,37 @@ export async function ligarChecklist(id: string, ativo: boolean): Promise<void> 
   await prisma.checklist.update({ where: { id }, data: { ativo } });
 }
 
-/** Apaga o checklist e as perguntas dele. Os envios já recebidos continuam guardados. */
-export async function apagarChecklist(id: string): Promise<void> {
-  await prisma.$transaction([prisma.checklistPergunta.deleteMany({ where: { checklistId: id } }), prisma.checklist.deleteMany({ where: { id } })]);
+/** Apaga o checklist e as perguntas dele (vão para a Lixeira). Os envios já recebidos continuam guardados. */
+export async function apagarChecklist(id: string, por: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const c = await tx.checklist.findUnique({ where: { id } });
+    if (!c) return;
+    const perguntas = await tx.checklistPergunta.findMany({ where: { checklistId: id } });
+    await guardarNaLixeira(tx, {
+      tipo: 'Checklist',
+      rotulo: c.nome,
+      por,
+      passos: [
+        { acao: 'criar', modelo: 'Checklist', registros: [c] },
+        { acao: 'criar', modelo: 'ChecklistPergunta', registros: perguntas },
+      ],
+    });
+    await tx.checklistPergunta.deleteMany({ where: { checklistId: id } });
+    await tx.checklist.delete({ where: { id } });
+  });
+}
+
+/** Apaga um envio (teste ou preenchido errado). Vai para a Lixeira; o que foi para a fila da manutenção continua lá. */
+export async function apagarEnvio(id: string, por: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const e = await tx.checklistEnvio.findUnique({ where: { id } });
+    if (!e) return;
+    await guardarNaLixeira(tx, {
+      tipo: 'Envio de checklist',
+      rotulo: `${e.checklistNome} · ${e.trilheiro} · ${e.enviadoEm.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`,
+      por,
+      passos: [{ acao: 'criar', modelo: 'ChecklistEnvio', registros: [e] }],
+    });
+    await tx.checklistEnvio.delete({ where: { id } });
+  });
 }

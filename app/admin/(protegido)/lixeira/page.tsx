@@ -1,5 +1,9 @@
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { listarChegadasExcluidas, listarLixeira } from '@/lib/services/lixeira';
+import { listarDescartados } from '@/lib/services/descarte';
+import { prisma } from '@/lib/db';
+import { restaurarDescartadoAction, restaurarMaterialDaLixeiraAction } from './actions';
+import { BotaoRestaurarItem } from './BotaoRestaurarItem';
 import { BotaoRestaurar } from './BotaoRestaurar';
 import { BotaoRestaurarChegada } from './BotaoRestaurarChegada';
 
@@ -7,14 +11,24 @@ export const dynamic = 'force-dynamic';
 
 export default async function LixeiraPage() {
   await requireAdmin();
-  const [itens, chegadas] = await Promise.all([listarLixeira(), listarChegadasExcluidas()]);
+  const [itens, chegadas, descartados, materiais] = await Promise.all([
+    listarLixeira(),
+    listarChegadasExcluidas(),
+    listarDescartados(),
+    prisma.estoqueMaterial.findMany({ where: { excluidoEm: { not: null } }, orderBy: { excluidoEm: 'desc' }, select: { id: true, nome: true, excluidoEm: true } }),
+  ]);
+  const quando = (d: Date) => d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
+  const outros = [
+    ...descartados.map((d) => ({ chave: d.id, tipo: d.tipo, rotulo: d.rotulo, por: d.excluidoPorNome, em: d.excluidoEm, restaurar: restaurarDescartadoAction.bind(null, d.id) })),
+    ...materiais.map((m) => ({ chave: m.id, tipo: 'Material do estoque', rotulo: m.nome, por: '-', em: m.excluidoEm!, restaurar: restaurarMaterialDaLixeiraAction.bind(null, m.id) })),
+  ].sort((a, b) => b.em.getTime() - a.em.getTime());
 
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6">
       <div>
         <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Lixeira</h1>
         <p className="text-sm text-ink-muted">
-          Recebidos e remetidos excluídos. Restaurar traz de volta tudo: grupos, medições e histórico.
+          Tudo que foi excluído no sistema. Restaurar traz de volta como estava.
         </p>
       </div>
       {chegadas.length > 0 && (
@@ -46,6 +60,19 @@ export default async function LixeiraPage() {
           </table>
         </div>
       )}
+      {outros.length > 0 && (
+        <div className="card divide-y divide-line">
+          {outros.map((o) => (
+            <div key={o.chave} className="flex items-center gap-3 p-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-ink">{o.rotulo}</p>
+                <p className="text-xs text-ink-muted">{o.tipo} · {o.por} · {quando(o.em)}</p>
+              </div>
+              <BotaoRestaurarItem restaurar={o.restaurar} />
+            </div>
+          ))}
+        </div>
+      )}
       <div className="card tbl-cards overflow-hidden">
         <table className="w-full text-sm">
           <thead>
@@ -60,7 +87,7 @@ export default async function LixeiraPage() {
           <tbody>
             {itens.length === 0 && (
               <tr>
-                <td colSpan={5} className="p-4 text-center text-ink-muted">A lixeira está vazia.</td>
+                <td colSpan={5} className="p-4 text-center text-ink-muted">Nenhum recebido ou remetido excluído.</td>
               </tr>
             )}
             {itens.map((i) => (

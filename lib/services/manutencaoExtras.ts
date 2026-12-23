@@ -1,4 +1,5 @@
 // Manutenção dos trilheiros: tempo parado, peças reserva e checklist da descarga (leitura e gravação).
+import { guardarNaLixeira } from '@/lib/services/descarte';
 import type { Prisma, TrilheiroCod } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { hojeSP } from '@/lib/services/relatorioSetor';
@@ -126,10 +127,13 @@ export async function mexerNaReserva(
   m: { tipo: 'ENTRADA'; quantidade: number } | { tipo: 'AJUSTE'; saldo: number } | { tipo: 'MINIMO'; minimo: number } | { tipo: 'TIRAR' },
   ator: Ator,
 ): Promise<Resultado> {
-  const r = await prisma.manutReserva.findUnique({ where: { id }, select: { saldo: true, ativo: true } });
+  const r = await prisma.manutReserva.findUnique({ where: { id }, select: { saldo: true, ativo: true, nome: true } });
   if (!r || !r.ativo) return { ok: false, erro: 'Peça não encontrada.' };
   if (m.tipo === 'TIRAR') {
-    await prisma.manutReserva.update({ where: { id }, data: { ativo: false, atualizadoPorNome: ator.nome, atualizadoEm: new Date() } });
+    await prisma.$transaction(async (tx) => {
+      await guardarNaLixeira(tx, { tipo: 'Peça reserva', rotulo: r.nome, por: ator.nome, passos: [{ acao: 'atualizar', modelo: 'ManutReserva', id, dados: { ativo: true } }] });
+      await tx.manutReserva.update({ where: { id }, data: { ativo: false, atualizadoPorNome: ator.nome, atualizadoEm: new Date() } });
+    });
     return { ok: true };
   }
   if (m.tipo === 'MINIMO') {

@@ -1,3 +1,4 @@
+import { guardarNaLixeira } from '@/lib/services/descarte';
 import { randomBytes } from 'node:crypto';
 import { prisma } from '@/lib/db';
 import { lerSemana, SITUACOES_PADRAO, validarSituacao, limparNome, limparLetra, type Situacao } from '@/lib/usina/escala';
@@ -58,13 +59,17 @@ export async function mudarAtivaSituacao(codigo: string, ativa: boolean): Promis
 }
 
 /** Apaga de vez: só se nunca foi marcada em nenhum dia. */
-export async function apagarSituacao(codigo: string): Promise<Resultado> {
+export async function apagarSituacao(codigo: string, por: string): Promise<Resultado> {
   const s = (await listarSituacoes()).find((x) => x.codigo === codigo);
   if (!s) return { ok: false, erro: 'Essa situação não existe mais. Recarregue a página.' };
   if (s.fixa) return { ok: false, erro: `${s.nome} não pode ser apagada.` };
   if ((await codigosEmUso()).has(codigo)) {
     return { ok: false, erro: `${s.nome} já foi marcada em algum dia. Desative em vez de apagar.` };
   }
-  await prisma.situacaoEscala.delete({ where: { codigo } });
+  await prisma.$transaction(async (tx) => {
+    const registro = await tx.situacaoEscala.findUniqueOrThrow({ where: { codigo } });
+    await guardarNaLixeira(tx, { tipo: 'Situação da escala', rotulo: `${registro.letra} · ${registro.nome}`, por, passos: [{ acao: 'criar', modelo: 'SituacaoEscala', registros: [registro] }] });
+    await tx.situacaoEscala.delete({ where: { codigo } });
+  });
   return { ok: true };
 }

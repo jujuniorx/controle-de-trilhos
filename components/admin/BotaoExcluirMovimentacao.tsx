@@ -56,10 +56,7 @@ export function BotaoExcluirMovimentacao({ id, rotulo, aposExcluir }: { id: stri
                 setErro('Sem conexão. Tente de novo.');
               }
             })
-          }
-        >
-          {pendente ? 'Excluindo...' : 'Segure para excluir'}
-        </BotaoSegurar>
+          } />
       </div>
     </div>
   );

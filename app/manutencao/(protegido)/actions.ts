@@ -285,7 +285,7 @@ export async function desativarPlanoAction(formData: FormData): Promise<void> {
   if (!podeAtender(ator.role)) return;
   const id = idSchema.safeParse(formData.get('id'));
   if (!id.success) return;
-  await desativarPlano(id.data);
+  await desativarPlano(id.data, ator.nome);
   atualizar();
 }
 

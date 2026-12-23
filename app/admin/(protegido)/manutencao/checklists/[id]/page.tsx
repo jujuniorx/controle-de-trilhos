@@ -4,6 +4,8 @@ import { requireAdmin } from '@/lib/services/requireAdmin';
 import { checklistPorId } from '@/lib/services/manutencaoExtras';
 import { ImprimirBotao } from '@/components/usina/ImprimirBotao';
 import { BaixarImagemChecklist } from '@/components/admin/BaixarImagemChecklist';
+import { BotaoSegurar } from '@/components/BotaoSegurar';
+import { apagarEnvioAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,9 +40,13 @@ export default async function ChecklistAdmin({ params }: { params: Promise<{ id:
             }}
           />
           <ImprimirBotao />
+          <form action={apagarEnvioAction}>
+            <input type="hidden" name="id" value={c.id} />
+            <BotaoSegurar alvo={() => document.querySelector<HTMLElement>('[data-envio]')} />
+          </form>
         </div>
       </div>
-      <div className="card space-y-4 p-5">
+      <div data-envio className="card space-y-4 p-5">
         <div>
           <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">
             {c.checklistId === 'descarga' ? `Checklist ${c.trilheiro}` : `${c.checklistNome} · ${c.trilheiro}`}

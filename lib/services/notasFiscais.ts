@@ -1,3 +1,4 @@
+import { guardarNaLixeira } from '@/lib/services/descarte';
 import { prisma } from '@/lib/db';
 import { ErroRegraNegocio } from '@/lib/services/errors';
 import { NF_REGEX, MSG_NF_INVALIDA } from '@/lib/validation/recebimento';
@@ -53,6 +54,12 @@ export async function removerNfExtra(movimentacaoId: string, numero: string, usu
   if (!mov.numerosDocumentoExtras.includes(numero)) throw new ErroRegraNegocio('Essa NF não está na lista de NFs extras.');
 
   await prisma.$transaction(async (tx) => {
+    await guardarNaLixeira(tx, {
+      tipo: 'NF extra',
+      rotulo: `NF ${numero}`,
+      por: usuario.nome,
+      passos: [{ acao: 'atualizar', modelo: 'Movimentacao', id: movimentacaoId, dados: { numerosDocumentoExtras: mov.numerosDocumentoExtras } }],
+    });
     await tx.movimentacao.update({
       where: { id: movimentacaoId },
       data: { numerosDocumentoExtras: mov.numerosDocumentoExtras.filter((n) => n !== numero) },

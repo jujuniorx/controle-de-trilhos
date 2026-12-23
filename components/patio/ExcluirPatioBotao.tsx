@@ -64,9 +64,7 @@ export function ExcluirPatioBotao({ nome, oQue, alvoId, aoConfirmar }: ExcluirPa
       </label>
       {erro && <p role="alert" className="text-sm text-bad">{erro}</p>}
       <div className="flex flex-wrap gap-2">
-        <BotaoSegurar className="btn btn-danger btn-sm" onConfirmar={confirmar} disabled={pendente}>
-          {pendente ? 'Excluindo…' : 'Segure para excluir'}
-        </BotaoSegurar>
+        <BotaoSegurar className="btn btn-danger btn-sm" onConfirmar={confirmar} disabled={pendente} />
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAberto(false); setErro(''); }} disabled={pendente}>
           <IconeFechar size={14} /> Cancelar
         </button>

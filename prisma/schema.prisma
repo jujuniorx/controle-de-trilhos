@@ -1322,3 +1322,16 @@ model ObservacaoAprendida {
 
   @@id([setor, chave])
 }
+
+/// Lixeira geral: cópia do que foi apagado, para poder restaurar.
+model ItemDescartado {
+  id              String    @id @default(cuid())
+  tipo            String
+  rotulo          String
+  passos          Json
+  excluidoPorNome String
+  excluidoEm      DateTime  @default(now())
+  restauradoEm    DateTime?
+
+  @@index([restauradoEm, excluidoEm])
+}

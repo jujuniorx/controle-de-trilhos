@@ -1,3 +1,4 @@
+import { guardarNaLixeira } from '@/lib/services/descarte';
 import { randomBytes } from 'node:crypto';
 import { prisma } from '@/lib/db';
 import {
@@ -63,7 +64,7 @@ async function garantirLinhas() {
   ]);
 }
 
-export async function editarLinhas(p: PedidoLinhas): Promise<Resultado> {
+export async function editarLinhas(p: PedidoLinhas, por: string): Promise<Resultado> {
   // O pedido vem da tela: só tipos e operações conhecidos.
   if (!p || (p.tipo !== 'grupo' && p.tipo !== 'item') || !['salvar', 'ativo', 'mover', 'apagar'].includes(p.op)) {
     return { ok: false, erro: 'Pedido inválido. Recarregue a página.' };
@@ -71,10 +72,10 @@ export async function editarLinhas(p: PedidoLinhas): Promise<Resultado> {
   if (p.op !== 'salvar' && typeof p.id !== 'string') return SUMIU;
   await garantirLinhas();
   const l = await listarLinhas();
-  return p.tipo === 'grupo' ? editarGrupo(p, l) : editarItem(p, l);
+  return p.tipo === 'grupo' ? editarGrupo(p, l, por) : editarItem(p, l, por);
 }
 
-async function editarGrupo(p: Extract<PedidoLinhas, { tipo: 'grupo' }>, l: LinhasEscala): Promise<Resultado> {
+async function editarGrupo(p: Extract<PedidoLinhas, { tipo: 'grupo' }>, l: LinhasEscala, por: string): Promise<Resultado> {
   if (p.op === 'salvar') {
     const nome = limparNome(p.nome);
     const atual = p.id ? l.grupos.find((g) => g.id === p.id) : undefined;
@@ -98,11 +99,15 @@ async function editarGrupo(p: Extract<PedidoLinhas, { tipo: 'grupo' }>, l: Linha
     return { ok: true };
   }
   if (l.itens.some((i) => i.grupoId === g.id)) return { ok: false, erro: `${g.nome} ainda tem linhas. Mude as linhas de grupo ou desative o grupo.` };
-  await prisma.escalaGrupo.delete({ where: { id: g.id } });
+  await prisma.$transaction(async (tx) => {
+    const registro = await tx.escalaGrupo.findUniqueOrThrow({ where: { id: g.id } });
+    await guardarNaLixeira(tx, { tipo: 'Grupo da escala', rotulo: registro.nome, por, passos: [{ acao: 'criar', modelo: 'EscalaGrupo', registros: [registro] }] });
+    await tx.escalaGrupo.delete({ where: { id: g.id } });
+  });
   return { ok: true };
 }
 
-async function editarItem(p: Extract<PedidoLinhas, { tipo: 'item' }>, l: LinhasEscala): Promise<Resultado> {
+async function editarItem(p: Extract<PedidoLinhas, { tipo: 'item' }>, l: LinhasEscala, por: string): Promise<Resultado> {
   if (p.op === 'salvar') {
     const atual = p.id ? l.itens.find((i) => i.id === p.id) : undefined;
     if (p.id && !atual) return SUMIU;
@@ -138,6 +143,10 @@ async function editarItem(p: Extract<PedidoLinhas, { tipo: 'item' }>, l: LinhasE
     return { ok: true };
   }
   if ((await linhasEmUso()).has(item.id)) return { ok: false, erro: `${item.rotulo} já tem dias marcados na escala. Desative em vez de apagar.` };
-  await prisma.escalaItem.delete({ where: { id: item.id } });
+  await prisma.$transaction(async (tx) => {
+    const registro = await tx.escalaItem.findUniqueOrThrow({ where: { id: item.id } });
+    await guardarNaLixeira(tx, { tipo: 'Linha da escala', rotulo: registro.rotulo, por, passos: [{ acao: 'criar', modelo: 'EscalaItem', registros: [registro] }] });
+    await tx.escalaItem.delete({ where: { id: item.id } });
+  });
   return { ok: true };
 }

@@ -123,7 +123,7 @@ export function CartaoReserva({ r }: { r: ReservaTela }) {
           <form action={acao}>
             <input type="hidden" name="id" value={r.id} />
             <input type="hidden" name="tipo" value="TIRAR" />
-            <BotaoSegurar className="mt-chip-btn">Segure para remover</BotaoSegurar>
+            <BotaoSegurar className="mt-chip-btn" />
           </form>
         </div>
       )}

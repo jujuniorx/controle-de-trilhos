@@ -1,3 +1,4 @@
+import { guardarNaLixeira } from '@/lib/services/descarte';
 import { ErroRegraNegocio } from '@/lib/services/errors';
 import { prisma } from '@/lib/db';
 import { Decimal } from '@prisma/client/runtime/library';
@@ -8,7 +9,7 @@ interface UsuarioAcao {
 }
 
 /** Recalcula a metragem do grupo somando as medições que sobraram. */
-async function recalcularGrupo(tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0], grupoId: string) {
+export async function recalcularGrupo(tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0], grupoId: string) {
   const medicoes = await tx.medicao.findMany({ where: { grupoId } });
   const metrosTotal = medicoes.reduce((acc, m) => acc + Number(m.metros), 0);
   await tx.grupo.update({ where: { id: grupoId }, data: { metrosTotal: new Decimal(Math.round(metrosTotal * 100) / 100) } });
@@ -51,6 +52,16 @@ export async function removerMedicao(movimentacaoId: string, medicaoId: string, 
   const atual = await medicaoDoRecebimento(movimentacaoId, medicaoId);
   const antes = `${atual.quantidade} × ${Number(atual.comprimento)} m`;
   await prisma.$transaction(async (tx) => {
+    const medicao = await tx.medicao.findUniqueOrThrow({ where: { id: medicaoId } });
+    await guardarNaLixeira(tx, {
+      tipo: 'Medida do recebido',
+      rotulo: antes,
+      por: usuario.nome,
+      passos: [
+        { acao: 'criar', modelo: 'Medicao', registros: [medicao] },
+        { acao: 'recalcular', grupoId: atual.grupoId },
+      ],
+    });
     await tx.medicao.delete({ where: { id: medicaoId } });
     await recalcularGrupo(tx, atual.grupoId);
     await tx.historicoAlteracao.create({

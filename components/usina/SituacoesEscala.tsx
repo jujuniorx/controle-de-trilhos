@@ -3,7 +3,7 @@
 import { BotaoSegurar } from '@/components/BotaoSegurar';
 import { useState, useTransition, type FormEvent } from 'react';
 import { PALETA, estiloSituacao, limparLetra, sugerirLetra, validarSituacao, type Situacao } from '@/lib/usina/escala';
-import { IconeEditar, IconeMais, IconeLixeira } from '@/components/icones/Icones';
+import { IconeEditar, IconeMais } from '@/components/icones/Icones';
 
 type Resultado = { ok: boolean; erro?: string };
 
@@ -101,9 +101,7 @@ export function SituacoesEscala({ situacoes, emUso, acoes, onFechar }: { situaco
                   </button>
                 )}
                 {podeApagar && (
-                  <BotaoSegurar className="btn btn-ghost h-10 px-3 text-sm inline-flex items-center gap-1 !text-bad" disabled={pendente} onConfirmar={() => rodar(() => acoes.apagar(s.codigo), `${s.nome} apagada.`)} rotuloAcessivel={`Apagar ${s.nome}`}>
-                    <IconeLixeira /> Segure para apagar
-                  </BotaoSegurar>
+                  <BotaoSegurar className="btn btn-ghost h-10 px-3 text-sm inline-flex items-center gap-1 !text-bad" disabled={pendente} onConfirmar={() => rodar(() => acoes.apagar(s.codigo), `${s.nome} apagada.`)} rotuloAcessivel={`Apagar ${s.nome}`} />
                 )}
               </span>
             </li>

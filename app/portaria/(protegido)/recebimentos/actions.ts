@@ -72,9 +72,9 @@ export async function registrarChegadaAction(id: string, entrada: unknown): Prom
 }
 
 export async function cancelarChegadaAction(id: string): Promise<ResultadoPortaria> {
-  await requirePortaria();
+  const ator = await requirePortaria();
   try {
-    await cancelarChegada(id);
+    await cancelarChegada(id, ator.nome);
     atualizarTelas();
     return { ok: true, mensagem: 'Chegada cancelada.' };
   } catch (e) {

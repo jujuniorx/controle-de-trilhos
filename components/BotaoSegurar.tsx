@@ -1,27 +1,29 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { IconeLixeira } from '@/components/icones/Icones';
+import { virarPoeira } from '@/lib/ui/poeira';
 
-const TEMPO = 1200;
-/** Duração da animação em que o botão estoura e some, antes de apagar. */
-const SUMIR = 320;
+const TEMPO = 1500;
 
 /**
- * Botão de apagar: só age se ficar apertado até a barra encher (mouse, dedo, Enter ou espaço).
+ * Botão de excluir: só age se ficar apertado até a barra encher (mouse, dedo, Enter ou espaço).
+ * Depois o item em volta (`[data-apagavel]`, linha ou cartão) vira poeira.
  * Sem `onConfirmar`, envia o formulário em que está.
  */
 export function BotaoSegurar({
-  children,
   onConfirmar,
   className = 'btn btn-sm border border-bad/40 bg-transparent !text-bad',
   disabled,
   rotuloAcessivel,
+  alvo: acharAlvo,
 }: {
-  children: ReactNode;
   onConfirmar?: () => void;
   className?: string;
   disabled?: boolean;
   rotuloAcessivel?: string;
+  /** Quando o item apagado não está em volta do botão (ex.: janela de confirmação). */
+  alvo?: () => HTMLElement | null;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -30,7 +32,7 @@ export function BotaoSegurar({
   const [segurando, setSegurando] = useState(false);
   const [curto, setCurto] = useState(false);
   const [sumindo, setSumindo] = useState(false);
-  const depois = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const depois = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function parar(avisar: boolean) {
     if (!relogio.current) return;
@@ -52,16 +54,23 @@ export function BotaoSegurar({
       setSegurando(false);
       navigator.vibrate?.(30);
       setSumindo(true);
-      depois.current = [
-        setTimeout(confirmar, SUMIR),
-        // Se continuar na tela (erro, sem conexão), o botão volta.
-        setTimeout(() => setSumindo(false), 5000),
-      ];
+      void apagar();
     }, TEMPO);
+  }
+  async function apagar() {
+    const botao = ref.current;
+    const alvo = acharAlvo?.() ?? botao?.closest<HTMLElement>('[data-apagavel], tr, li, article, .card') ?? botao;
+    const voltar = alvo ? await virarPoeira(alvo) : () => {};
+    confirmar();
+    // Se continuar na tela (erro, sem conexão), o item volta.
+    depois.current = setTimeout(() => {
+      voltar();
+      setSumindo(false);
+    }, 4000);
   }
   useEffect(() => () => {
     if (relogio.current) clearTimeout(relogio.current);
-    depois.current.forEach(clearTimeout);
+    if (depois.current) clearTimeout(depois.current);
   }, []);
   useEffect(() => {
     if (!curto) return;
@@ -99,7 +108,10 @@ export function BotaoSegurar({
       }}
     >
       <span className="segurar-barra" aria-hidden />
-      <span className="segurar-texto">{curto ? 'Segure o botão' : children}</span>
+      <span className="segurar-texto">
+        <IconeLixeira className="h-4 w-4" />
+        {segurando || curto ? 'Segure para excluir' : 'Excluir'}
+      </span>
     </button>
   );
 }

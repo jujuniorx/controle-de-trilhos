@@ -124,9 +124,7 @@ export default async function PaginaTrilheiro({ params }: { params: Promise<{ co
                   </div>
                   <form action={desativarPlanoAction}>
                     <input type="hidden" name="id" value={p.id} />
-                    <BotaoSegurar className="mt-btn mt-btn--perigo mt-btn--pequeno" rotuloAcessivel={`Remover a preventiva ${p.nome}`}>
-                      Segure para remover
-                    </BotaoSegurar>
+                    <BotaoSegurar className="mt-btn mt-btn--perigo mt-btn--pequeno" rotuloAcessivel={`Remover a preventiva ${p.nome}`} />
                   </form>
                 </div>
               </div>

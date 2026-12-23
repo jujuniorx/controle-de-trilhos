@@ -1,4 +1,5 @@
 // Manutenção dos trilheiros: leitura e gravação. Datas de calendário como 'AAAA-MM-DD'.
+import { guardarNaLixeira } from '@/lib/services/descarte';
 import type { GravidadeDefeito, Prisma, StatusDefeito, TrilheiroCod } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { painelTrilheiros } from '@/lib/services/usina';
@@ -399,12 +400,35 @@ export async function retomarDefeito(id: string, ator: Ator): Promise<ResultadoA
  * O dono apaga em qualquer fase (aberto, assumido ou concluído), para limpar testes.
  */
 export async function apagarDefeito(id: string, ator: Ator & { podeTudo: boolean; ehDono?: boolean }): Promise<ResultadoAcao> {
-  const r = await prisma.manutDefeito.deleteMany({
-    where: ator.ehDono
-      ? { id }
-      : { id, status: 'ABERTO', ...(ator.podeTudo ? {} : { lancadoPorId: ator.userId }) },
+  const apagados = await prisma.$transaction(async (tx) => {
+    const defeito = await tx.manutDefeito.findFirst({
+      where: ator.ehDono ? { id } : { id, status: 'ABERTO', ...(ator.podeTudo ? {} : { lancadoPorId: ator.userId }) },
+    });
+    if (!defeito) return 0;
+    const doDefeito = { where: { defeitoId: id } };
+    const [servicos, pecas, fotos, audios] = [
+      await tx.manutServico.findMany(doDefeito),
+      await tx.manutPeca.findMany(doDefeito),
+      await tx.manutFoto.findMany(doDefeito),
+      await tx.manutAudio.findMany(doDefeito),
+    ];
+    await guardarNaLixeira(tx, {
+      tipo: 'Defeito da manutenção',
+      rotulo: `${defeito.trilheiro} · ${defeito.descricao}`,
+      por: ator.nome,
+      passos: [
+        { acao: 'criar', modelo: 'ManutDefeito', registros: [defeito] },
+        { acao: 'criar', modelo: 'ManutServico', registros: servicos },
+        { acao: 'criar', modelo: 'ManutPeca', registros: pecas },
+        { acao: 'criar', modelo: 'ManutFoto', registros: fotos },
+        { acao: 'criar', modelo: 'ManutAudio', registros: audios },
+      ],
+    });
+    // Serviços, peças, fotos e áudios saem junto (cascata no banco).
+    await tx.manutDefeito.delete({ where: { id } });
+    return 1;
   });
-  if (r.count === 0) return { ok: false, erro: 'Só quem relatou pode excluir, e antes de alguém assumir.' };
+  if (apagados === 0) return { ok: false, erro: 'Só quem relatou pode excluir, e antes de alguém assumir.' };
   return { ok: true };
 }
 
@@ -486,8 +510,13 @@ export async function criarPlano(p: { trilheiro: TrilheiroManut; nome: string; i
   });
 }
 
-export async function desativarPlano(id: string): Promise<void> {
-  await prisma.manutPreventivaPlano.update({ where: { id }, data: { ativo: false } });
+export async function desativarPlano(id: string, por: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const p = await tx.manutPreventivaPlano.findUnique({ where: { id } });
+    if (!p || !p.ativo) return;
+    await guardarNaLixeira(tx, { tipo: 'Preventiva', rotulo: `${p.trilheiro} · ${p.nome}`, por, passos: [{ acao: 'atualizar', modelo: 'ManutPreventivaPlano', id, dados: { ativo: true } }] });
+    await tx.manutPreventivaPlano.update({ where: { id }, data: { ativo: false } });
+  });
 }
 
 export async function registrarPreventiva(

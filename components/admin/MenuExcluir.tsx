@@ -130,9 +130,7 @@ export function MenuExcluir() {
               <button type="button" className="btn btn-secondary" onClick={() => setConfirmar(null)} disabled={pendente}>
                 Cancelar
               </button>
-              <BotaoSegurar className="btn btn-danger" onConfirmar={excluir} disabled={pendente || motivo.trim().length < 10}>
-                {pendente ? 'Excluindo…' : 'Segure para excluir'}
-              </BotaoSegurar>
+              <BotaoSegurar className="btn btn-danger" onConfirmar={excluir} alvo={() => document.querySelector<HTMLElement>(`[data-mov-id="${confirmar.id}"]`)} disabled={pendente || motivo.trim().length < 10} />
             </div>
           </div>
         </div>

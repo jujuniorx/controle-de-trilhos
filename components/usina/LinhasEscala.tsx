@@ -4,7 +4,7 @@ import { BotaoSegurar } from '@/components/BotaoSegurar';
 import { useState, useTransition, type FormEvent } from 'react';
 import { validarGrupo, validarItem, limparDetalhe, type GrupoEscala, type ItemEscala, type LinhasEscala as Linhas } from '@/lib/usina/escala';
 import type { PedidoLinhas } from '@/lib/services/linhasEscala';
-import { IconeEditar, IconeMais, IconeLixeira, IconeSeta } from '@/components/icones/Icones';
+import { IconeEditar, IconeMais, IconeSeta } from '@/components/icones/Icones';
 
 type Resultado = { ok: boolean; erro?: string };
 
@@ -204,9 +204,7 @@ function Ordem({ nome, primeiro, ultimo, pendente, onMover }: { nome: string; pr
 
 function Apagar({ nome, pendente, onApagar }: { nome: string; pendente: boolean; onApagar: () => void }) {
   return (
-    <BotaoSegurar className={`${BTN} !text-bad`} disabled={pendente} onConfirmar={onApagar} rotuloAcessivel={`Apagar ${nome}`}>
-      <IconeLixeira /> Segure para apagar
-    </BotaoSegurar>
+    <BotaoSegurar className={`${BTN} !text-bad`} disabled={pendente} onConfirmar={onApagar} rotuloAcessivel={`Apagar ${nome}`} />
   );
 }
 

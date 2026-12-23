@@ -262,9 +262,7 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
           {/* Apagar: só dentro do cartão aberto, em vermelho e discreto. Nunca no cartão fechado. */}
           {(rascunho || chegou) && (
             <div className="border-t border-line pt-3">
-              <BotaoSegurar disabled={pendente} onConfirmar={() => executar(() => cancelarChegadaAction(item.id))}>
-                {pendente ? 'Aguarde...' : 'Segure para apagar chegada'}
-              </BotaoSegurar>
+              <BotaoSegurar disabled={pendente} onConfirmar={() => executar(() => cancelarChegadaAction(item.id))} />
               <p className="mt-2 text-xs text-ink-muted">Ela some das telas da Portaria e do Pátio e não pode ser desfeita pela Portaria.</p>
             </div>
           )}

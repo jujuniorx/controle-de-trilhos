@@ -1,3 +1,4 @@
+import { guardarNaLixeira } from '@/lib/services/descarte';
 import { aprendidoDoSetor, ensinar } from '@/lib/services/aprendizado';
 import { chaveObservacao } from '@/lib/domain/fraseGerencial';
 // Relatório da usina — leitura e gravação dos lançamentos. Datas sempre como 'AAAA-MM-DD'.
@@ -469,19 +470,42 @@ export async function trilheirosDoPeriodo(periodo: Periodo, data: string) {
   return { giros, manutencoes, mediaDiasUteisNaUsina: media, girosComTempo: comTempo.length };
 }
 
-export async function apagarGiroTrilheiro(id: string) {
-  // As barras por perfil do giro (mesmo trilheiro e B.O.) saem junto.
-  const giro = await prisma.trilheiroGiro.findUnique({ where: { id }, select: { trilheiro: true, boEm: true } });
-  await prisma.$transaction([
-    ...(giro?.boEm ? [prisma.trilheiroCarga.deleteMany({ where: { trilheiro: giro.trilheiro, boEm: giro.boEm } })] : []),
-    prisma.trilheiroGiro.delete({ where: { id } }),
-  ]);
+export async function apagarGiroTrilheiro(id: string, por: string) {
+  await prisma.$transaction(async (tx) => {
+    const giro = await tx.trilheiroGiro.findUnique({ where: { id } });
+    if (!giro) return;
+    // As barras por perfil do giro (mesmo trilheiro e B.O.) saem junto.
+    const cargas = giro.boEm ? await tx.trilheiroCarga.findMany({ where: { trilheiro: giro.trilheiro, boEm: giro.boEm } }) : [];
+    await guardarNaLixeira(tx, {
+      tipo: 'Giro de trilheiro',
+      rotulo: [giro.trilheiro, giro.boEm ? `B.O. ${fmtDia(giro.boEm)}` : null, giro.local].filter(Boolean).join(' · '),
+      por,
+      passos: [
+        { acao: 'criar', modelo: 'TrilheiroGiro', registros: [giro] },
+        { acao: 'criar', modelo: 'TrilheiroCarga', registros: cargas },
+      ],
+    });
+    if (cargas.length) await tx.trilheiroCarga.deleteMany({ where: { id: { in: cargas.map((c) => c.id) } } });
+    await tx.trilheiroGiro.delete({ where: { id } });
+  });
 }
 
-/** Apaga uma manutenção do trilheiro. */
-export async function apagarManutencaoTrilheiro(id: string) {
-  await prisma.trilheiroManutencao.delete({ where: { id } });
+/** Apaga uma manutenção do trilheiro (vai para a Lixeira). */
+export async function apagarManutencaoTrilheiro(id: string, por: string) {
+  await prisma.$transaction(async (tx) => {
+    const m = await tx.trilheiroManutencao.findUnique({ where: { id } });
+    if (!m) return;
+    await guardarNaLixeira(tx, {
+      tipo: 'Manutenção de trilheiro',
+      rotulo: [m.trilheiro, fmtDia(m.data), m.tipo, m.local].filter(Boolean).join(' · '),
+      por,
+      passos: [{ acao: 'criar', modelo: 'TrilheiroManutencao', registros: [m] }],
+    });
+    await tx.trilheiroManutencao.delete({ where: { id } });
+  });
 }
+
+const fmtDia = (d: Date) => d.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 
 /** Reinicia um trilheiro: apaga todos os giros e manutenções dele. Usado quando o lançamento foi teste. */
 export async function zerarTrilheiro(trilheiro: (typeof TRILHEIROS)[number]) {

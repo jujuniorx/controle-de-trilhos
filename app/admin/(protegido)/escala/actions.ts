@@ -68,16 +68,16 @@ export async function mudarAtivaSituacaoAction(codigo: string, ativa: boolean): 
 }
 
 export async function apagarSituacaoAction(codigo: string): Promise<ResultadoEscala> {
-  await requireAdmin();
-  const r = await apagarSituacao(String(codigo));
+  const sessao = await requireAdmin();
+  const r = await apagarSituacao(String(codigo), sessao.nome);
   if (r.ok) atualizar();
   return r;
 }
 
 /** Grupos e linhas da escala: criar, renomear, mover, desativar e apagar. */
 export async function editarLinhasAction(pedido: PedidoLinhas): Promise<ResultadoEscala> {
-  await requireAdmin();
-  const r = await editarLinhas(pedido);
+  const sessao = await requireAdmin();
+  const r = await editarLinhas(pedido, sessao.nome);
   if (r.ok) atualizar();
   return r;
 }

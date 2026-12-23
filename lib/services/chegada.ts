@@ -1,3 +1,4 @@
+import { guardarNaLixeira } from '@/lib/services/descarte';
 import { prisma } from '@/lib/db';
 import { localParaGravar } from '@/lib/services/locais';
 import { ErroRegraNegocio } from '@/lib/services/errors';
@@ -172,9 +173,18 @@ export async function definirOrdemChegada(id: string, ordem: number): Promise<vo
 }
 
 /** Cancela uma chegada que ainda não foi descarregada (cadastrada por engano, caminhão foi embora). */
-export async function cancelarChegada(id: string): Promise<void> {
+export async function cancelarChegada(id: string, por: string): Promise<void> {
   await carregarAberta(id);
-  await prisma.chegadaCaminhao.update({ where: { id }, data: { canceladaEm: new Date() } });
+  await prisma.$transaction(async (tx) => {
+    const c = await tx.chegadaCaminhao.findUniqueOrThrow({ where: { id } });
+    await guardarNaLixeira(tx, {
+      tipo: 'Chegada apagada pela Portaria',
+      rotulo: [c.placaCarreta ?? c.placaCavalo ?? c.motoristaNome, c.origem].filter(Boolean).join(' · ') || 'Chegada',
+      por,
+      passos: [{ acao: 'atualizar', modelo: 'ChegadaCaminhao', id, dados: { canceladaEm: null } }],
+    });
+    await tx.chegadaCaminhao.update({ where: { id }, data: { canceladaEm: new Date() } });
+  });
 }
 
 /** Pátio: caminhões liberados para descarregar que ainda não viraram recebimento. */

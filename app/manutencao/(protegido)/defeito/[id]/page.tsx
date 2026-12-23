@@ -217,7 +217,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
       {podeApagar && (
         <form action={apagarDefeitoAction}>
           <input type="hidden" name="id" value={d.id} />
-          <BotaoSegurar className="mt-btn mt-btn--perigo mt-btn--pequeno">Segure para excluir relato</BotaoSegurar>
+          <BotaoSegurar className="mt-btn mt-btn--perigo mt-btn--pequeno" />
         </form>
       )}
     </main>

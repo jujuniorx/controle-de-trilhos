@@ -54,9 +54,7 @@ export default async function ChecklistsAdmin({ searchParams }: { searchParams: 
               {x.id !== 'descarga' && (
                 <form action={apagarChecklistAction}>
                   <input type="hidden" name="id" value={x.id} />
-                  <BotaoSegurar className="btn h-10 !text-bad" rotuloAcessivel={`Apagar ${x.nome}`}>
-                    Segure para apagar
-                  </BotaoSegurar>
+                  <BotaoSegurar className="btn h-10 !text-bad" rotuloAcessivel={`Apagar ${x.nome}`} />
                 </form>
               )}
             </div>

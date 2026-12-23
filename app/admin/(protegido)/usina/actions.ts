@@ -174,9 +174,9 @@ export async function salvarManutencaoTrilheiroAction(_: ResultadoUsina | undefi
 }
 
 export async function apagarGiroAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  const sessao = await requireAdmin();
   const id = String(formData.get('id') ?? '');
-  if (id) await apagarGiroTrilheiro(id);
+  if (id) await apagarGiroTrilheiro(id, sessao.nome);
   atualizar();
 }
 
@@ -199,9 +199,9 @@ export async function salvarCargaGiroAction(_: ResultadoUsina | undefined, formD
 }
 
 export async function apagarManutencaoTrilheiroAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  const sessao = await requireAdmin();
   const id = String(formData.get('id') ?? '');
-  if (id) await apagarManutencaoTrilheiro(id);
+  if (id) await apagarManutencaoTrilheiro(id, sessao.nome);
   atualizar();
 }
 
