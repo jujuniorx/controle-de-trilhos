@@ -16,6 +16,7 @@ import { salvarComposicao, salvarComposicoesDias, salvarCaminhao, salvarTrilheir
 import { PERFIS } from '@/lib/validation/recebimento';
 import { ehIsoValido } from '@/lib/usina/periodo';
 import { salvarObservacaoSetor } from '@/lib/services/observacaoSetor';
+import { ensinar } from '@/lib/services/aprendizado';
 import { somarDias } from '@/lib/usina/diasUteis';
 import { hojeSaoPaulo } from '@/lib/domain/curvaAno';
 
@@ -593,5 +594,17 @@ export async function salvarDadosAmostraAction(_: { erro?: string; ok?: boolean 
     baixoRelevo: t('baixoRelevo', 40)?.toUpperCase() ?? null,
   });
   revalidatePath('/admin/usina');
+  return { ok: true };
+}
+
+/** Frase do relatório ajustada à mão: vale para essa e para as próximas observações iguais. null volta à automática. */
+export async function ensinarFraseAction(setor: string, observacao: string, frase: string | null): Promise<ResultadoUsina> {
+  const sessao = await requireAdmin();
+  const setores = ['estaleiro', 'geracao', 'serra', 'caminhao', 'trilheiros'] as const;
+  const alvo = setores.find((s) => s === setor);
+  const obs = String(observacao ?? '').trim().slice(0, 1000);
+  if (!alvo || !obs) return { ok: false, erro: 'Observação inválida.' };
+  await ensinar(alvo, obs, { frase: frase === null ? null : String(frase).replace(/\s+/g, ' ').trim().slice(0, 400) }, sessao.nome);
+  atualizar();
   return { ok: true };
 }

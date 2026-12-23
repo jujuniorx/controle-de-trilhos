@@ -1,7 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { FraseRelatorio } from '@/components/usina/FraseRelatorio';
+import type { SetorObs } from '@/lib/domain/aprendizado';
 import { OPCOES_OBSERVACAO, OUTRO, comporObservacao, decomporObservacao, type SetorObservacao } from '@/lib/domain/observacoesPadrao';
+
+const SETOR_FRASE: Record<SetorObservacao, SetorObs> = { caminhao: 'caminhao', geracao: 'geracao', recolhimento: 'serra', estaleiro: 'estaleiro', trilheiro: 'trilheiros' };
 
 /**
  * Observação padrão: escolhe uma opção da lista e, se quiser, completa com um texto.
@@ -62,6 +66,7 @@ export function SeletorObservacao({
           aria-label={`${livre ? 'Observação' : 'Complemento'}: ${rotulo}`}
         />
       )}
+      <FraseRelatorio setor={SETOR_FRASE[setor]} observacao={comporObservacao(opcao, complemento)} />
     </div>
   );
 }

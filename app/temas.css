@@ -1198,3 +1198,22 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .pend-usina strong { font-size: .98rem; color: var(--ink); }
 .pend-usina a > i { font-style: normal; color: var(--ink-muted); }
 @media (min-width: 640px) { .pend-usina li + li { border-top: 0; } }
+
+/* Frase do relatório embaixo da observação */
+.frase-rel { border: 1px solid var(--line); border-left: 3px solid var(--primary); border-radius: 10px; padding: 8px 12px; background: var(--surface-2); display: flex; flex-direction: column; gap: 4px; }
+.frase-rel.frase-original { border-left-color: var(--warn); }
+.frase-rel-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.frase-rel-rotulo { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-muted); }
+.frase-rel-selo { display: inline-flex; align-items: center; gap: 4px; font-size: .7rem; font-weight: 700; color: var(--ok); }
+.frase-rel-selo.conferir { color: var(--warn); }
+.frase-rel-texto { margin: 0; font-size: .9rem; line-height: 1.45; color: var(--ink); }
+.frase-rel-link { align-self: flex-start; min-height: 32px; font-size: .8rem; font-weight: 700; color: var(--primary); background: none; border: 0; padding: 0; cursor: pointer; }
+.frase-rel textarea { width: 100%; font-size: 1rem; line-height: 1.45; }
+.frase-rel-ajuda { margin: 0; font-size: .75rem; color: var(--ink-muted); }
+.frase-rel-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Aviso de dia antigo já preenchido */
+.trava-data { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--warn); background: var(--surface); }
+.trava-data b { display: block; color: var(--warn); }
+.trava-data span { font-size: .85rem; color: var(--ink-muted); }
+.lan-repetido { margin: 0; font-size: .8rem; color: var(--ink-muted); padding: 8px 10px; border: 1px dashed var(--line-2); border-radius: 8px; }

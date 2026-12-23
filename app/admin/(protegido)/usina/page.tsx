@@ -38,6 +38,10 @@ import { AmostrasLaboratorio } from '@/components/usina/AmostrasLaboratorio';
 import { PainelTrilheiros } from '@/components/usina/PainelTrilheiros';
 import { PendenciasUsina } from '@/components/usina/PendenciasUsina';
 import { CartaoLancamento } from '@/components/usina/CartaoLancamento';
+import { FrasesProvider } from '@/components/usina/FraseRelatorio';
+import { TravaDeData } from '@/components/usina/TravaDeData';
+import { frasesAprendidas } from '@/lib/services/aprendizado';
+import { ensinarFraseAction } from './actions';
 import { causaDoDia } from '@/lib/services/relatorioEstaleiro';
 import { lancamentoDoDia } from '@/lib/services/lancamentoDia';
 import { cadastros } from '@/lib/services/configuracao';
@@ -178,6 +182,9 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
     return { data: d.data, status: st };
   });
   const geracaoDoDia = geracaoSemana.find((d) => d.data === data);
+  const [fEst, fGer, fSerra, fCam, fTril] = await Promise.all((['estaleiro', 'geracao', 'serra', 'caminhao', 'trilheiros'] as const).map((x) => frasesAprendidas(x)));
+  const ontemIso = somarDiasPagina(hojeIso(), -1);
+  const diaAntigoPreenchido = data < ontemIso && !!statusSemana.find((d) => d.data === data)?.status;
   // Padrão das observações: uma por item em cada dia (W61/W62, cada caminhão, cada líder, cada trilheiro).
   // Só o Estaleiro, que não tem itens, usa a observação do dia do setor. Texto antigo de setor continua visível até ser passado para o item.
   const temObservacaoAntiga = (chave: string) => Object.entries(observacoesSemana).some(([k, v]) => k.endsWith(`|${chave}`) && v.trim() !== '');
@@ -234,6 +241,8 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
 
       <DiaUsina setor={setor} data={data} semana={statusSemana} hoje={hojeIso()} />
 
+      <FrasesProvider iniciais={{ estaleiro: fEst, geracao: fGer, serra: fSerra, caminhao: fCam, trilheiros: fTril }} ensinarAcao={ensinarFraseAction}>
+      <TravaDeData ativa={diaAntigoPreenchido} dia={br(data)} ontem={br(ontemIso)} hrefOntem={`/admin/usina?setor=${setor}&data=${ontemIso}`}>
       <FocoDia dias={diasSemana.map((d, i) => ({ data: d.data, nome: NOME_DIA[i].slice(0, 3), numero: d.data.slice(8) }))} inicial={data} hoje={hojeIso()} mostrarBarra={false}>
       <div className="space-y-8">
       {/* ── Estaleiro de solda ─────────────────────────────────────── */}
@@ -683,6 +692,8 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
       )}
       </div>
       </FocoDia>
+      </TravaDeData>
+      </FrasesProvider>
     </main>
   );
 }

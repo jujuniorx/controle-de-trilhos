@@ -5,6 +5,7 @@ import { IconeCheck } from '@/components/icones/Icones';
 import { CampoEstacao } from '@/components/ui/CampoEstacao';
 import { SeletorObservacao } from '@/components/usina/CampoObservacaoPadrao';
 import { CausaDoDia, type DadosCausa } from '@/components/usina/CausaEstaleiro';
+import { continuaNoDiaSeguinte } from '@/lib/domain/continuaSituacao';
 import { lerMotivoCaminhao, motivoCaminhao } from '@/lib/domain/caminhaoMotivos';
 import type { SetorObservacao } from '@/lib/domain/observacoesPadrao';
 
@@ -59,12 +60,14 @@ export function CartaoLancamento({
   /** Só no estaleiro: causa do dia abaixo da meta. */
   causa?: DadosCausa;
 }) {
-  const [valores, setValores] = useState<Record<string, string>>(() => Object.fromEntries(campos.map((c) => [c.nome, c.valor ?? ''])));
-  const [obs, setObs] = useState(observacao.valor ?? '');
+  // Dia ainda em branco e ontem em folga, manutenção ou aguardando: já vem preenchido, falta só conferir e salvar.
+  const [repetido] = useState(() => !lancado && !observacao.valor && campos.every((c) => !c.valor) && continuaNoDiaSeguinte(observacao.ontem));
+  const [valores, setValores] = useState<Record<string, string>>(() => Object.fromEntries(campos.map((c) => [c.nome, c.valor ?? (repetido && !c.naoRepetir && !c.producao ? (c.ontem ?? '') : '')])));
+  const [obs, setObs] = useState((repetido ? observacao.ontem : observacao.valor) ?? '');
   const [motivo, setMotivo] = useState<string>(causa?.gravado ?? '');
   // Trocar a observação por fora (situação rápida, repetir ontem) remonta o seletor com o texto novo.
   const [versaoObs, setVersaoObs] = useState(0);
-  const [sujo, setSujo] = useState(false);
+  const [sujo, setSujo] = useState(repetido);
   const [estado, enviar, pendente] = useActionState(async (e: Resultado | undefined, f: FormData) => {
     try {
       return await acao(e, f);
@@ -133,6 +136,8 @@ export function CartaoLancamento({
           ))}
         </div>
       )}
+
+      {repetido && !estado?.ok && <p className="lan-repetido">Repetido do dia anterior. Confira e salve.</p>}
 
       <div className="lan-campos">
         {campos
