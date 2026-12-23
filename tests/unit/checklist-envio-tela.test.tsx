@@ -31,14 +31,17 @@ describe('excluir com alvo por seletor', () => {
 });
 
 describe('checklist enviado', () => {
-  it('mostra os problemas primeiro, separados do que está certo, e deixa excluir', async () => {
-    render(await ChecklistAdmin({ params: Promise.resolve({ id: 'e1' }) }));
-    const problemas = screen.getByRole('region', { name: /Com problema/ });
-    expect(within(problemas).getByText('Comportas')).toBeTruthy();
-    expect(within(problemas).getByText('Comporta 3 travando')).toBeTruthy();
-    const certas = screen.getByRole('region', { name: /Tudo certo/ });
-    expect(within(certas).getByText('Roletes')).toBeTruthy();
-    expect(problemas.compareDocumentPosition(certas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  it('é uma folha com a marca da Rumo, o placar e os itens numerados, e deixa excluir', async () => {
+    const { container } = render(await ChecklistAdmin({ params: Promise.resolve({ id: 'e1' }) }));
+    expect(screen.getByRole('img', { name: 'Rumo' })).toBeTruthy();
+    expect(screen.getByText('Controle de Trilhos')).toBeTruthy();
+    expect(container.querySelector('.fc-placar')!.textContent).toMatch(/^\d+\/\d+.*1 precisa de atenção/);
+    const itens = [...container.querySelectorAll('.fc-itens li')];
+    const comportas = itens.find((l) => l.textContent?.includes('Comportas'))!;
+    expect(comportas.textContent).toContain('Comporta 3 travando');
+    expect(comportas.textContent).toContain('Problema');
+    const roletes = itens.find((l) => l.textContent?.includes('Roletes'))!;
+    expect(roletes.textContent).toContain('Conforme');
     expect(screen.getByRole('button', { name: /Excluir/ })).toBeTruthy();
   });
 });
