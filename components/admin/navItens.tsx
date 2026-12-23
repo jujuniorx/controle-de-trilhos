@@ -13,6 +13,7 @@ export const NAV_GRUPOS: { titulo?: string; itens: { href: string; label: string
       { href: '/admin/movimentacoes', label: 'Movimentações' },
       { href: '/admin/portaria', label: 'Portaria' },
       { href: '/admin/vagoes', label: 'Vagões' },
+      { href: '/admin/manutencao/checklists', label: 'Checklist de descarga' },
     ],
   },
   {
@@ -126,6 +127,11 @@ export const ICONES_NAV: Record<string, ReactNode> = {
   '/admin/manutencao': (
     <svg width="18" height="18" viewBox="0 0 24 24" {...tracos} aria-hidden="true">
       <path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.6 17.2a1.6 1.6 0 0 0 2.3 2.3l5.7-5.7a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.1-.4-.4-2.1z" />
+    </svg>
+  ),
+  '/admin/manutencao/checklists': (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...tracos} aria-hidden="true">
+      <path d="M9 4h6v3H9zM9 5H6v16h12V5h-3M9 12l2 2 4-4M9 18h6" />
     </svg>
   ),
   '/admin/lixeira': (

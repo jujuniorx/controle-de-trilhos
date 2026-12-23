@@ -24,7 +24,7 @@ export default async function PerguntasChecklist() {
     <main className="mx-auto w-full max-w-4xl space-y-6">
       <div>
         <Link href="/admin/manutencao/checklists" className="text-sm underline">
-          ← Checklists
+          ← Checklist de descarga
         </Link>
         <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Perguntas do checklist</h1>
         <p className="text-sm text-ink-muted">Mudanças valem para os próximos checklists. Os já enviados ficam como foram respondidos.</p>

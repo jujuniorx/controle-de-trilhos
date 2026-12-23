@@ -24,10 +24,7 @@ export default async function ChecklistsAdmin({ searchParams }: { searchParams: 
     <main className="mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href="/admin/manutencao" className="text-sm underline">
-            ← Manutenção dos trilheiros
-          </Link>
-          <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Checklists da descarga</h1>
+          <h1 className="font-condensed text-2xl font-bold uppercase tracking-wide text-ink">Checklist de descarga</h1>
           <p className="text-sm text-ink-muted">Preenchidos pela equipe do trilheiro no celular. O que tem problema e foi marcado para avisar já está na fila da manutenção.</p>
         </div>
         <Link href="/admin/manutencao/checklists/perguntas" className="btn h-11">

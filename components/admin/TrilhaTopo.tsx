@@ -18,6 +18,7 @@ const SECOES: Record<string, string> = {
   '/admin/estoque': 'Estoque',
   '/admin/locais': 'Locais',
   '/admin/manutencao': 'Manutenção',
+  '/admin/manutencao/checklists': 'Checklist de descarga',
   '/admin/configuracoes': 'Configurações',
   '/admin/usuarios': 'Usuários',
   '/admin/lixeira': 'Lixeira',
