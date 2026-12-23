@@ -1,8 +1,9 @@
+import { BotaoSegurar } from '@/components/BotaoSegurar';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { checklistCadastrado } from '@/lib/services/checklists';
 import { FormNomeChecklist } from '@/components/admin/FormChecklistCadastro';
-import { ligarChecklistAction } from '../../actions';
+import { apagarChecklistAction, ligarChecklistAction } from '../../actions';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { ID_DESCARGA, perguntasDoChecklist } from '@/lib/services/manutencaoExtras';
 import { FormPergunta, LinhaPergunta } from '@/components/admin/EditorPerguntas';
@@ -113,6 +114,11 @@ export default async function PerguntasChecklist({ searchParams }: { searchParam
             <button type="submit" className="btn h-11">
               {cadastro.ativo ? 'Desativar este checklist' : 'Ativar de novo'}
             </button>
+          </form>
+          <form action={apagarChecklistAction}>
+            <input type="hidden" name="id" value={cadastro.id} />
+            <BotaoSegurar>Segure para apagar este checklist</BotaoSegurar>
+            <p className="mt-2 text-xs text-ink-muted">Apaga o nome e as perguntas. O que já foi enviado continua guardado.</p>
           </form>
         </section>
       )}

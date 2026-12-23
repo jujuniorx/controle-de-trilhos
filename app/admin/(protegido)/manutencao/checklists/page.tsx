@@ -3,14 +3,15 @@ import { requireAdmin } from '@/lib/services/requireAdmin';
 import { listarChecklists } from '@/lib/services/manutencaoExtras';
 import { listarCadastro } from '@/lib/services/checklists';
 import { ehTrilheiro } from '@/lib/services/manutencaoTrilheiro';
-import { FormNomeChecklist } from '@/components/admin/FormChecklistCadastro';
+import { BotaoSegurar } from '@/components/BotaoSegurar';
+import { apagarChecklistAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
 
 const FUSO = 'America/Sao_Paulo';
 const quando = (d: Date) => d.toLocaleString('pt-BR', { timeZone: FUSO, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-/** Checklists da equipe do trilheiro: o Administrativo cria, edita as perguntas e vê o que chegou. */
+/** Checklists da equipe do trilheiro: o Administrativo edita as perguntas e vê o que chegou. */
 export default async function ChecklistsAdmin({ searchParams }: { searchParams: Promise<{ c?: string; t?: string; p?: string }> }) {
   await requireAdmin();
   const { c, t, p } = await searchParams;
@@ -50,17 +51,18 @@ export default async function ChecklistsAdmin({ searchParams }: { searchParams: 
               <Link href={`/admin/manutencao/checklists?c=${x.id}`} className="btn h-10">
                 Ver envios
               </Link>
+              {x.id !== 'descarga' && (
+                <form action={apagarChecklistAction}>
+                  <input type="hidden" name="id" value={x.id} />
+                  <BotaoSegurar className="btn h-10 !text-bad" rotuloAcessivel={`Apagar ${x.nome}`}>
+                    Segure para apagar
+                  </BotaoSegurar>
+                </form>
+              )}
             </div>
           </li>
         ))}
       </ul>
-
-      <details className="card p-4">
-        <summary className="cursor-pointer font-condensed text-lg font-bold uppercase tracking-wide">Novo checklist</summary>
-        <div className="pt-3">
-          <FormNomeChecklist />
-        </div>
-      </details>
 
       <section className="space-y-3" aria-labelledby="envios">
         <h2 id="envios" className="font-condensed text-lg font-bold uppercase tracking-wide">

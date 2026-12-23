@@ -1,5 +1,6 @@
 'use client';
 
+import { BotaoSegurar } from '@/components/BotaoSegurar';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { excluirMovimentacaoAction } from '@/app/admin/(protegido)/actions-excluir';
@@ -40,11 +41,10 @@ export function BotaoExcluirMovimentacao({ id, rotulo, aposExcluir }: { id: stri
         <button type="button" className="btn btn-ghost btn-sm" disabled={pendente} onClick={() => setAberto(false)}>
           Cancelar
         </button>
-        <button
-          type="button"
-          className="btn btn-sm text-bad"
+        <BotaoSegurar
+          className="btn btn-sm border border-bad/40 !text-bad"
           disabled={pendente || motivo.trim().length < 10}
-          onClick={() =>
+          onConfirmar={() =>
             iniciar(async () => {
               setErro('');
               try {
@@ -58,8 +58,8 @@ export function BotaoExcluirMovimentacao({ id, rotulo, aposExcluir }: { id: stri
             })
           }
         >
-          {pendente ? 'Excluindo...' : 'Excluir'}
-        </button>
+          {pendente ? 'Excluindo...' : 'Segure para excluir'}
+        </BotaoSegurar>
       </div>
     </div>
   );

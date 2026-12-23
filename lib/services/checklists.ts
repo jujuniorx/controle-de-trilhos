@@ -47,3 +47,8 @@ export async function renomearChecklist(id: string, nome: string): Promise<{ ok:
 export async function ligarChecklist(id: string, ativo: boolean): Promise<void> {
   await prisma.checklist.update({ where: { id }, data: { ativo } });
 }
+
+/** Apaga o checklist e as perguntas dele. Os envios já recebidos continuam guardados. */
+export async function apagarChecklist(id: string): Promise<void> {
+  await prisma.$transaction([prisma.checklistPergunta.deleteMany({ where: { checklistId: id } }), prisma.checklist.deleteMany({ where: { id } })]);
+}

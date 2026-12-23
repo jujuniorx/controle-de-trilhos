@@ -1,5 +1,6 @@
 'use client';
 
+import { BotaoSegurar } from '@/components/BotaoSegurar';
 import { useState, useTransition, type FormEvent } from 'react';
 import { validarGrupo, validarItem, limparDetalhe, type GrupoEscala, type ItemEscala, type LinhasEscala as Linhas } from '@/lib/usina/escala';
 import type { PedidoLinhas } from '@/lib/services/linhasEscala';
@@ -104,10 +105,7 @@ export function LinhasEscala({ linhas, usadas, acao, onFechar }: { linhas: Linha
                 {itens.length === 0 && (
                   <Apagar
                     nome={g.nome}
-                    confirmando={confirmar === `grupo:${g.id}`}
                     pendente={pendente}
-                    onPedir={() => setConfirmar(`grupo:${g.id}`)}
-                    onCancelar={() => setConfirmar(null)}
                     onApagar={() => rodar({ tipo: 'grupo', op: 'apagar', id: g.id }, `Grupo ${g.nome} apagado.`)}
                   />
                 )}
@@ -156,10 +154,7 @@ export function LinhasEscala({ linhas, usadas, acao, onFechar }: { linhas: Linha
                       {!usada && (
                         <Apagar
                           nome={it.rotulo}
-                          confirmando={confirmar === `item:${it.id}`}
                           pendente={pendente}
-                          onPedir={() => setConfirmar(`item:${it.id}`)}
-                          onCancelar={() => setConfirmar(null)}
                           onApagar={() => rodar({ tipo: 'item', op: 'apagar', id: it.id }, `${it.rotulo} apagada.`)}
                         />
                       )}
@@ -207,23 +202,11 @@ function Ordem({ nome, primeiro, ultimo, pendente, onMover }: { nome: string; pr
   );
 }
 
-function Apagar({ nome, confirmando, pendente, onPedir, onCancelar, onApagar }: { nome: string; confirmando: boolean; pendente: boolean; onPedir: () => void; onCancelar: () => void; onApagar: () => void }) {
-  if (confirmando) {
-    return (
-      <>
-        <button type="button" className="btn btn-danger h-10 px-3 text-sm" disabled={pendente} onClick={onApagar}>
-          Apagar de vez
-        </button>
-        <button type="button" className="btn btn-ghost h-10 px-3 text-sm" onClick={onCancelar}>
-          Cancelar
-        </button>
-      </>
-    );
-  }
+function Apagar({ nome, pendente, onApagar }: { nome: string; pendente: boolean; onApagar: () => void }) {
   return (
-    <button type="button" className={BTN} disabled={pendente} onClick={onPedir} aria-label={`Apagar ${nome}`}>
-      <IconeLixeira /> Apagar
-    </button>
+    <BotaoSegurar className={`${BTN} !text-bad`} disabled={pendente} onConfirmar={onApagar} rotuloAcessivel={`Apagar ${nome}`}>
+      <IconeLixeira /> Segure para apagar
+    </BotaoSegurar>
   );
 }
 

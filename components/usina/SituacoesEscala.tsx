@@ -1,5 +1,6 @@
 'use client';
 
+import { BotaoSegurar } from '@/components/BotaoSegurar';
 import { useState, useTransition, type FormEvent } from 'react';
 import { PALETA, estiloSituacao, limparLetra, sugerirLetra, validarSituacao, type Situacao } from '@/lib/usina/escala';
 import { IconeEditar, IconeMais, IconeLixeira } from '@/components/icones/Icones';
@@ -18,7 +19,6 @@ interface Acoes {
  */
 export function SituacoesEscala({ situacoes, emUso, acoes, onFechar }: { situacoes: Situacao[]; emUso: string[]; acoes: Acoes; onFechar: () => void }) {
   const [editando, setEditando] = useState<string | 'nova' | null>(null);
-  const [confirmarApagar, setConfirmarApagar] = useState<string | null>(null);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [pendente, iniciar] = useTransition();
@@ -33,8 +33,7 @@ export function SituacoesEscala({ situacoes, emUso, acoes, onFechar }: { situaco
         if (r.ok) {
           setAviso(okTexto);
           setEditando(null);
-          setConfirmarApagar(null);
-        } else setErro(r.erro ?? 'Não foi possível salvar.');
+          } else setErro(r.erro ?? 'Não foi possível salvar.');
       } catch {
         setErro('Não foi salvo: esta tela está desatualizada. Recarregue a página.');
       }
@@ -88,7 +87,7 @@ export function SituacoesEscala({ situacoes, emUso, acoes, onFechar }: { situaco
                 </span>
               </span>
               <span className="flex flex-wrap justify-end gap-1">
-                <button type="button" className="btn btn-ghost h-10 px-3 text-sm inline-flex items-center gap-1" disabled={pendente} onClick={() => { setEditando(s.codigo); setErro(''); setAviso(''); setConfirmarApagar(null); }}>
+                <button type="button" className="btn btn-ghost h-10 px-3 text-sm inline-flex items-center gap-1" disabled={pendente} onClick={() => { setEditando(s.codigo); setErro(''); setAviso(''); }}>
                   <IconeEditar /> Editar
                 </button>
                 {!s.fixa && (
@@ -101,21 +100,11 @@ export function SituacoesEscala({ situacoes, emUso, acoes, onFechar }: { situaco
                     {s.ativa ? 'Desativar' : 'Reativar'}
                   </button>
                 )}
-                {podeApagar &&
-                  (confirmarApagar === s.codigo ? (
-                    <>
-                      <button type="button" className="btn btn-danger h-10 px-3 text-sm" disabled={pendente} onClick={() => rodar(() => acoes.apagar(s.codigo), `${s.nome} apagada.`)}>
-                        Apagar de vez
-                      </button>
-                      <button type="button" className="btn btn-ghost h-10 px-3 text-sm" onClick={() => setConfirmarApagar(null)}>
-                        Cancelar
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" className="btn btn-ghost h-10 px-3 text-sm inline-flex items-center gap-1" disabled={pendente} onClick={() => setConfirmarApagar(s.codigo)} aria-label={`Apagar ${s.nome}`}>
-                      <IconeLixeira /> Apagar
-                    </button>
-                  ))}
+                {podeApagar && (
+                  <BotaoSegurar className="btn btn-ghost h-10 px-3 text-sm inline-flex items-center gap-1 !text-bad" disabled={pendente} onConfirmar={() => rodar(() => acoes.apagar(s.codigo), `${s.nome} apagada.`)} rotuloAcessivel={`Apagar ${s.nome}`}>
+                    <IconeLixeira /> Segure para apagar
+                  </BotaoSegurar>
+                )}
               </span>
             </li>
           );

@@ -1,3 +1,4 @@
+import { BotaoSegurar } from '@/components/BotaoSegurar';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AtualizarAuto } from '@/components/AtualizarAuto';
@@ -123,9 +124,9 @@ export default async function PaginaTrilheiro({ params }: { params: Promise<{ co
                   </div>
                   <form action={desativarPlanoAction}>
                     <input type="hidden" name="id" value={p.id} />
-                    <button type="submit" className="mt-btn mt-btn--perigo mt-btn--pequeno" aria-label={`Remover a preventiva ${p.nome}`}>
-                      Remover
-                    </button>
+                    <BotaoSegurar className="mt-btn mt-btn--perigo mt-btn--pequeno" rotuloAcessivel={`Remover a preventiva ${p.nome}`}>
+                      Segure para remover
+                    </BotaoSegurar>
                   </form>
                 </div>
               </div>

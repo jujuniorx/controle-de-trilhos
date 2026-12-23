@@ -6,7 +6,7 @@ import { requireAdmin } from '@/lib/services/requireAdmin';
 import { ID_DESCARGA, ativarPergunta, moverPergunta, salvarPergunta } from '@/lib/services/manutencaoExtras';
 import { ITENS_LOBSTER, PARTES_TRILHEIRO } from '@/lib/domain/manutencaoTrilheiro';
 import { GRUPOS_CHECKLIST, TIPOS_PERGUNTA } from '@/lib/domain/manutencaoExtras';
-import { criarChecklist, ligarChecklist, renomearChecklist } from '@/lib/services/checklists';
+import { criarChecklist, apagarChecklist, ligarChecklist, renomearChecklist } from '@/lib/services/checklists';
 import { redirect } from 'next/navigation';
 
 export type ResultadoPergunta = { ok: boolean; erro?: string; mensagem?: string; quando?: number };
@@ -112,4 +112,13 @@ export async function ligarChecklistAction(f: FormData): Promise<void> {
   if (!id || id === ID_DESCARGA) return;
   await ligarChecklist(id, f.get('ativo') === '1');
   atualizar();
+}
+
+export async function apagarChecklistAction(f: FormData): Promise<void> {
+  await requireAdmin();
+  const id = String(f.get('id') ?? '');
+  if (!id || id === ID_DESCARGA) return;
+  await apagarChecklist(id);
+  atualizar();
+  redirect('/admin/manutencao/checklists');
 }

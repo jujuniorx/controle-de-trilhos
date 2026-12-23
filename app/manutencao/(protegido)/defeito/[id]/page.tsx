@@ -1,3 +1,4 @@
+import { BotaoSegurar } from '@/components/BotaoSegurar';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AtualizarAuto } from '@/components/AtualizarAuto';
@@ -216,9 +217,7 @@ export default async function PaginaDefeito({ params, searchParams }: { params: 
       {podeApagar && (
         <form action={apagarDefeitoAction}>
           <input type="hidden" name="id" value={d.id} />
-          <button type="submit" className="mt-btn mt-btn--perigo mt-btn--pequeno">
-            Excluir relato
-          </button>
+          <BotaoSegurar className="mt-btn mt-btn--perigo mt-btn--pequeno">Segure para excluir relato</BotaoSegurar>
         </form>
       )}
     </main>

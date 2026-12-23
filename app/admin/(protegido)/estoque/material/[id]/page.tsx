@@ -240,7 +240,7 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
           {!m.excluido && (
             <div className="mt-4 border-t border-line pt-3 text-right">
               {m.quantidade === 0 ? (
-                <BotaoApagarRegistro acao={apagarMaterialEstoqueAction} campos={{ materialId: m.id, areaId: m.areaId }} rotulo="Mandar para a lixeira" rotuloConfirmar="Toque de novo para mandar para a lixeira" />
+                <BotaoApagarRegistro acao={apagarMaterialEstoqueAction} campos={{ materialId: m.id, areaId: m.areaId }} rotulo="Mandar para a lixeira" />
               ) : (
                 <p className="text-xs text-ink-muted">Para apagar, zere o saldo com um ajuste.</p>
               )}

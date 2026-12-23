@@ -1,5 +1,6 @@
 'use client';
 
+import { BotaoSegurar } from '@/components/BotaoSegurar';
 import { useActionState, useState } from 'react';
 import { criarReservaAction, mexerReservaAction, type ResultadoManut } from '@/app/manutencao/(protegido)/actions';
 import { IconeMais } from '@/components/icones/Icones';
@@ -119,17 +120,10 @@ export function CartaoReserva({ r }: { r: ReservaTela }) {
           <button type="button" className="mt-chip-btn" onClick={() => setModo('MINIMO')}>
             Alterar mínimo
           </button>
-          <form
-            action={acao}
-            onSubmit={(e) => {
-              if (!window.confirm(`Remover ${r.nome} da lista de peças reserva?`)) e.preventDefault();
-            }}
-          >
+          <form action={acao}>
             <input type="hidden" name="id" value={r.id} />
             <input type="hidden" name="tipo" value="TIRAR" />
-            <button type="submit" className="mt-chip-btn">
-              Remover da lista
-            </button>
+            <BotaoSegurar className="mt-chip-btn">Segure para remover</BotaoSegurar>
           </form>
         </div>
       )}

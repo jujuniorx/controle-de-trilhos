@@ -1,5 +1,6 @@
 'use client';
 
+import { BotaoSegurar } from '@/components/BotaoSegurar';
 import { CampoLocais } from '@/components/ui/CampoLocais';
 import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useState, useTransition } from 'react';
@@ -29,7 +30,6 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
   const [aberto, setAberto] = useState(item.estado === 'AGUARDANDO_LIBERACAO' && !item.placaCarreta && !item.placaCavalo);
-  const [confirmaCancelar, setConfirmaCancelar] = useState(false);
   const [resultado, setResultado] = useState<ResultadoPortaria | null>(null);
   const [tambemCarrega, setTambemCarrega] = useState(false);
   const [v, setV] = useState({
@@ -262,21 +262,10 @@ export function CartaoChegada({ item, origens = [] }: { item: ItemChegada; orige
           {/* Apagar: só dentro do cartão aberto, em vermelho e discreto. Nunca no cartão fechado. */}
           {(rascunho || chegou) && (
             <div className="border-t border-line pt-3">
-              {!confirmaCancelar ? (
-                <button type="button" className="text-sm font-semibold text-bad underline underline-offset-4" onClick={() => setConfirmaCancelar(true)}>
-                  Apagar chegada
-                </button>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg bg-bad/10 px-3 py-2 text-sm">
-                  <span>Apagar esta chegada? Ela some das telas da Portaria e do Pátio e não pode ser desfeita pela Portaria.</span>
-                  <button type="button" className="btn btn-primary btn-sm" disabled={pendente} onClick={() => executar(() => cancelarChegadaAction(item.id))}>
-                    {pendente ? 'Aguarde...' : 'Sim, apagar'}
-                  </button>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmaCancelar(false)}>
-                    Não
-                  </button>
-                </div>
-              )}
+              <BotaoSegurar disabled={pendente} onConfirmar={() => executar(() => cancelarChegadaAction(item.id))}>
+                {pendente ? 'Aguarde...' : 'Segure para apagar chegada'}
+              </BotaoSegurar>
+              <p className="mt-2 text-xs text-ink-muted">Ela some das telas da Portaria e do Pátio e não pode ser desfeita pela Portaria.</p>
             </div>
           )}
         </form>

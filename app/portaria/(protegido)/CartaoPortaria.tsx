@@ -1,5 +1,6 @@
 'use client';
 
+import { BotaoSegurar } from '@/components/BotaoSegurar';
 import { CampoLocais } from '@/components/ui/CampoLocais';
 import { CampoLocal } from '@/components/ui/CampoLocal';
 import { useState, useTransition } from 'react';
@@ -29,7 +30,6 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
   const [pendente, iniciar] = useTransition();
   const [aberto, setAberto] = useState(false);
   const [resultado, setResultado] = useState<ResultadoPortaria | null>(null);
-  const [confirmaApagar, setConfirmaApagar] = useState(false);
   const [v, setV] = useState({
     transportadora: item.transportadora ?? '',
     motoristaNome: item.motoristaNome ?? '',
@@ -199,21 +199,10 @@ export function CartaoPortaria({ item, origens = [] }: { item: ItemPortaria; ori
           {/* Apagar fica escondido no fim do cartão aberto, em vermelho e discreto: não pode ser o botão mais visível. */}
           {chegou && (
             <div className="border-t border-line pt-3">
-              {!confirmaApagar ? (
-                <button type="button" className="text-sm font-semibold text-bad underline underline-offset-4" onClick={() => setConfirmaApagar(true)} disabled={pendente}>
-                  Apagar carreta
-                </button>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg bg-bad/10 px-3 py-2 text-sm">
-                  <span>Apagar esta carreta? Ela some das telas da Portaria e do Pátio. Qualquer admin consegue restaurar pela lixeira.</span>
-                  <button type="button" className="btn btn-primary btn-sm" disabled={pendente} onClick={() => executar(() => apagarCarretaAction(item.id))}>
-                    {pendente ? 'Aguarde...' : 'Sim, apagar'}
-                  </button>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmaApagar(false)}>
-                    Não
-                  </button>
-                </div>
-              )}
+              <BotaoSegurar disabled={pendente} onConfirmar={() => executar(() => apagarCarretaAction(item.id))}>
+                {pendente ? 'Aguarde...' : 'Segure para apagar carreta'}
+              </BotaoSegurar>
+              <p className="mt-2 text-xs text-ink-muted">Ela some das telas da Portaria e do Pátio. Qualquer admin consegue restaurar pela lixeira.</p>
             </div>
           )}
         </form>
