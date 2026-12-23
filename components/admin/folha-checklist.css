@@ -9,9 +9,9 @@ html .folha-checklist .fc-capa small { font-size: 1rem; opacity: .75; }
 html .folha-checklist .fc-titulo { margin-top: 4px; max-width: 9em; font-family: var(--font-barlow-cond), sans-serif; font-size: 3rem; font-weight: 800; line-height: .98; color: #fff; overflow-wrap: anywhere; }
 html .folha-checklist .fc-trilheiro { font-family: var(--font-barlow-cond), sans-serif; font-size: 5rem; font-weight: 800; line-height: .82; white-space: nowrap; }
 html .folha-checklist .fc-corpo { padding: 0 36px 28px; }
-html .folha-checklist .fc-dados { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; margin: 0; padding: 18px 0; border-bottom: 1px solid var(--fc-linha); }
+html .folha-checklist .fc-dados { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 20px; margin: 0; padding: 18px 0; border-bottom: 1px solid var(--fc-linha); }
 html .folha-checklist .fc-dados dt { font-size: .8rem; color: var(--fc-leve); }
-html .folha-checklist .fc-dados dd { margin: 0; font-size: 1.1rem; font-weight: 700; }
+html .folha-checklist .fc-dados dd { margin: 0; font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
 html .folha-checklist .fc-placar { display: flex; align-items: center; gap: 18px; margin-top: 22px; }
 html .folha-checklist .fc-placar > b { font-family: var(--font-barlow-cond), sans-serif; font-size: 3.4rem; font-weight: 800; line-height: 1; color: var(--fc-rumo); }
 html .folha-checklist .fc-placar > div { flex: 1; min-width: 0; font-weight: 700; }
@@ -21,7 +21,7 @@ html .folha-checklist .fc-placar u.fc-u-ruim { background: var(--fc-ruim); }
 html .folha-checklist .fc-placar u.fc-u-vazio { background: #cbd5e1; }
 html .folha-checklist h2 { margin: 28px 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--fc-tinta); font-family: var(--font-barlow-cond), sans-serif; font-size: 1.05rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--fc-leve); }
 html .folha-checklist .fc-itens { list-style: none; margin: 0; padding: 0; }
-html .folha-checklist .fc-itens li { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--fc-linha); font-weight: 500; }
+html .folha-checklist .fc-itens li { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--fc-linha); font-weight: 500; }
 html .folha-checklist .fc-itens s { width: 1.6rem; flex: none; text-decoration: none; font-family: var(--font-barlow-cond), sans-serif; font-size: 1.2rem; font-weight: 700; color: #9aa8ba; }
 html .folha-checklist .fc-itens li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 html .folha-checklist .fc-itens small { display: block; margin-top: 2px; font-size: .9rem; color: var(--fc-ruim-texto); }
@@ -35,9 +35,6 @@ html .folha-checklist .fc-ruim .fc-sinal { background: var(--fc-ruim); color: #f
 html .folha-checklist .fc-obs { margin-top: 26px; padding-left: 16px; border-left: 4px solid var(--fc-rumo); }
 html .folha-checklist .fc-obs span { font-size: .8rem; color: var(--fc-leve); }
 html .folha-checklist .fc-obs p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-html .folha-checklist .fc-assinaturas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-top: 52px; }
-html .folha-checklist .fc-assinaturas > div { border-top: 1.5px solid #9aa8ba; padding-top: 6px; text-align: center; font-size: .85rem; color: var(--fc-leve); }
-html .folha-checklist .fc-assinaturas b { display: block; font-size: 1rem; color: var(--fc-tinta); }
 html .folha-checklist .fc-rodape { margin: 24px 0 0; text-align: center; font-size: .75rem; color: #8a97a8; }
 @media (max-width: 560px) {
   html .folha-checklist .fc-faixa { padding: 20px 16px 22px; }
@@ -63,7 +60,6 @@ html .folha-checklist .fc-rodape { margin: 24px 0 0; text-align: center; font-si
   html .folha-checklist .fc-itens li { padding-block: 8px; }
   html .folha-checklist .fc-itens li.fc-ruim { padding-block: 9px; }
   html .folha-checklist .fc-obs { margin-top: 16px; }
-  html .folha-checklist .fc-assinaturas { margin-top: 36px; }
   html .folha-checklist .fc-rodape { margin-top: 14px; }
-  html .folha-checklist li, html .folha-checklist .fc-obs, html .folha-checklist .fc-assinaturas { break-inside: avoid; }
+  html .folha-checklist li, html .folha-checklist .fc-obs { break-inside: avoid; }
 }

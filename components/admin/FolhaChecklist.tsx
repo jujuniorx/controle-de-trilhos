@@ -88,14 +88,6 @@ export function FolhaChecklist({ dados: d }: { dados: DadosImagemChecklist }) {
           <span>Observações</span>
           <p>{d.observacoes || 'Sem observações.'}</p>
         </div>
-        <div className="fc-assinaturas">
-          {r.assinaturas.map(([cargo, nome]) => (
-            <div key={cargo}>
-              <b>{nome}</b>
-              {cargo}
-            </div>
-          ))}
-        </div>
         <p className="fc-rodape">Controle de Trilhos · Usina de Trilhos ZTP · Bauru</p>
       </div>
     </div>

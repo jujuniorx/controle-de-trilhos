@@ -122,16 +122,17 @@ function desenhar(ctx: CanvasRenderingContext2D, d: DadosImagemChecklist, f: Fam
   texto(d.trilheiro, L - M, faixa - 98, titulo(150), '#ffffff', 'right');
   let y = faixa;
 
-  // Data, hora, camada e quem enviou, espalhados na largura.
-  const larguras = resumo.dados.map(([rotulo, valor]) => Math.max(medir(rotulo, fonte(23)), medir(valor, fonte(34, 700))));
-  const sobra = resumo.dados.length > 1 ? (W - larguras.reduce((a, b) => a + b, 0)) / (resumo.dados.length - 1) : 0;
-  let x = M;
-  resumo.dados.forEach(([rotulo, valor], i) => {
-    texto(rotulo, x, y + 46, fonte(23), LEVE);
-    texto(valor, x, y + 88, fonte(34, 700), TINTA);
-    x += larguras[i] + sobra;
-  });
-  y += 128;
+  // Dados em três colunas: data, hora, camada, quem enviou e os operadores.
+  const coluna = W / 3;
+  for (let i = 0; i < resumo.dados.length; i += 3) {
+    const linha = resumo.dados.slice(i, i + 3).map(([rotulo, valor]) => ({ rotulo, linhas: linhasDe(valor, fonte(34, 700), coluna - 24) }));
+    linha.forEach((c, j) => {
+      texto(c.rotulo, M + j * coluna, y + 40, fonte(23), LEVE);
+      c.linhas.forEach((l, k) => texto(l, M + j * coluna, y + 80 + k * 40, fonte(34, 700), TINTA));
+    });
+    y += 60 + 40 * Math.max(...linha.map((c) => c.linhas.length));
+  }
+  y += 28;
   caixa(M, y, W, 2, LINHA);
   y += 34;
 
@@ -140,11 +141,13 @@ function desenhar(ctx: CanvasRenderingContext2D, d: DadosImagemChecklist, f: Fam
     const placar = `${resumo.conformes}/${total}`;
     const xf = M + medir(placar, titulo(104)) + 34;
     texto(placar, M, y + 52, titulo(104), RUMO);
-    texto(resumo.frase, xf, y + 32, fonte(32, 700), TINTA);
+    const frase = linhasDe(resumo.frase, fonte(32, 700), L - M - xf);
+    frase.forEach((l, i) => texto(l, xf, y + 32 + i * 40, fonte(32, 700), TINTA));
+    const abaixo = (frase.length - 1) * 40;
     const vao = Math.min(8, (L - M - xf) / total / 4);
     const passo = (L - M - xf + vao) / total;
-    resumo.avaliados.forEach((v, i) => caixa(xf + i * passo, y + 64, passo - vao, 16, v === 'OK' ? '#16a34a' : v === 'PROBLEMA' ? RUIM : '#cbd5e1', 8));
-    y += 112;
+    resumo.avaliados.forEach((v, i) => caixa(xf + i * passo, y + 64 + abaixo, passo - vao, 16, v === 'OK' ? '#16a34a' : v === 'PROBLEMA' ? RUIM : '#cbd5e1', 8));
+    y += 112 + abaixo;
   }
 
   let numero = 0;
@@ -168,7 +171,7 @@ function desenhar(ctx: CanvasRenderingContext2D, d: DadosImagemChecklist, f: Fam
       const nomes = linhasDe(r.texto, fonte(32), direita - largEstado - 28 - xTexto);
       const detalhe = r.detalhe ? linhasDe(r.detalhe, fonte(27), direita - xTexto - 180) : [];
       const conteudo = Math.max(nomes.length * 42 + detalhe.length * 36, estados.length * 34);
-      const alto = Math.max(92, conteudo + 44);
+      const alto = Math.max(84, conteudo + 36);
       if (ruim) {
         y += 10;
         caixa(M - 22, y, W + 44, alto, '#fff4e5', 18);
@@ -192,17 +195,8 @@ function desenhar(ctx: CanvasRenderingContext2D, d: DadosImagemChecklist, f: Fam
   caixa(M, y, 6, altoObs, RUMO);
   texto('Observações', M + 28, y + 16, fonte(23), LEVE);
   obs.forEach((l, i) => texto(l, M + 28, y + 62 + i * 42, fonte(30), TINTA));
-  y += altoObs + 100;
+  y += altoObs + 64;
 
-  const meia = (W - 72) / 2;
-  resumo.assinaturas.forEach(([cargo, quem], i) => {
-    const xa = M + i * (meia + 72);
-    caixa(xa, y, meia, 2, '#9aa8ba');
-    const linhas = linhasDe(quem, fonte(30, 700), meia);
-    linhas.forEach((l, k) => texto(l, xa + meia / 2, y + 32 + k * 36, fonte(30, 700), TINTA, 'center'));
-    texto(cargo, xa + meia / 2, y + 32 + linhas.length * 36, fonte(25), LEVE, 'center');
-  });
-  y += 150;
   texto('Controle de Trilhos · Usina de Trilhos ZTP · Bauru', L / 2, y, fonte(22), '#8a97a8', 'center');
   return y + 56;
 }

@@ -35,7 +35,11 @@ describe('checklist enviado', () => {
     const { container } = render(await ChecklistAdmin({ params: Promise.resolve({ id: 'e1' }) }));
     expect(screen.getByRole('img', { name: 'Rumo' })).toBeTruthy();
     expect(screen.getByText('Controle de Trilhos')).toBeTruthy();
-    expect(container.querySelector('.fc-placar')!.textContent).toMatch(/^\d+\/\d+.*1 precisa de atenção/);
+    expect(container.querySelector('.fc-placar')!.textContent).toMatch(/^\d+\/\d+.*1 precisa de atenção: Comportas/);
+    const dados = container.querySelector('.fc-dados')!.textContent;
+    expect(dados).toContain('Operador da Lobster');
+    expect(dados).toContain('Operador Rumo');
+    expect(container.querySelector('.fc-assinaturas')).toBeNull();
     const itens = [...container.querySelectorAll('.fc-itens li')];
     const comportas = itens.find((l) => l.textContent?.includes('Comportas'))!;
     expect(comportas.textContent).toContain('Comporta 3 travando');
