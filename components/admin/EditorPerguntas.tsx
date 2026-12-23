@@ -129,11 +129,12 @@ export function LinhaPergunta({ pergunta, resumo, children, checklistId }: { per
     <li className="space-y-3 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`badge ${pergunta.grupo === 'LOBSTER' ? '' : 'badge-ok'} !text-xs`}>{pergunta.grupo === 'LOBSTER' ? 'Lobster' : 'Trilheiro'}</span>
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <b>{pergunta.texto}</b>
           <span className="block text-xs text-ink-muted">{resumo}</span>
         </span>
-        <span className="flex flex-wrap gap-1">
+        {/* No celular os botões ficam numa fileira própria, para a pergunta usar a largura toda. */}
+        <span className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.5fr)] gap-1 sm:flex sm:w-auto [&_.btn]:w-full max-sm:[&_.btn]:min-w-0 max-sm:[&_.btn]:px-2">
           {children}
           <button type="button" className="btn h-10" onClick={() => setEditando((v) => !v)} aria-expanded={editando}>
             Editar
