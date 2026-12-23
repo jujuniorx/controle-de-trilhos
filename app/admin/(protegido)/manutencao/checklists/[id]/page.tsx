@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/services/requireAdmin';
 import { checklistPorId } from '@/lib/services/manutencaoExtras';
 import { ImprimirBotao } from '@/components/usina/ImprimirBotao';
+import { BaixarImagemChecklist } from '@/components/admin/BaixarImagemChecklist';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,22 @@ export default async function ChecklistAdmin({ params }: { params: Promise<{ id:
         <Link href="/admin/manutencao/checklists" className="text-sm underline">
           ← Checklists
         </Link>
-        <ImprimirBotao />
+        <div className="flex flex-wrap gap-2">
+          <BaixarImagemChecklist
+            nomeArquivo={`checklist-${c.trilheiro}-${c.enviadoEm.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })}.png`}
+            dados={{
+              trilheiro: c.trilheiro,
+              camada: c.camada,
+              quando,
+              enviadoPor: c.enviadoPorNome,
+              operadorLobster: c.operadorLobster,
+              operadorRumo: c.operadorRumo,
+              observacoes: c.observacoes,
+              respostas: c.respostas.map(({ texto, grupo, tipo, valor, detalhe }) => ({ texto, grupo, tipo, valor, detalhe })),
+            }}
+          />
+          <ImprimirBotao />
+        </div>
       </div>
       <div className="card space-y-4 p-5">
         <div>
