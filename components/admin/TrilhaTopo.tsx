@@ -39,6 +39,8 @@ type Passo = { rotulo: string; href?: string };
 function montarTrilha(pathname: string): Passo[] {
   const limpo = pathname.replace(/\/$/, '') || '/admin';
   if (SECOES[limpo]) return [{ rotulo: SECOES[limpo] }];
+  const checklists = '/admin/manutencao/checklists';
+  if (limpo.startsWith(`${checklists}/`)) return [{ rotulo: SECOES[checklists], href: checklists }];
 
   const partes = limpo.split('/').filter(Boolean); // ['admin', 'usina', 'relatorio-gerencial']
   const base = `/admin/${partes[1] ?? ''}`;
@@ -67,7 +69,7 @@ export function TrilhaTopo() {
     <nav aria-label="Você está em" className="trilha-topo">
       <ol>
         {passos.map((p, i) => {
-          const ultimo = i === passos.length - 1;
+          const ultimo = i === passos.length - 1 && !(passos.length === 1 && p.href);
           return (
             <li key={`${p.rotulo}-${i}`}>
               {p.href && !ultimo ? (
