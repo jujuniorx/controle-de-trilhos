@@ -1,3 +1,4 @@
+import { diasTrilheiroSemMotivo } from '@/lib/services/motivosTrilheiro';
 import { diasCaminhaoSemMotivo } from '@/lib/services/relatorioCaminhoes';
 import { diasGeracaoSemMotivo } from '@/lib/services/relatorioGeracao';
 import { diasSemCausa } from '@/lib/services/relatorioEstaleiro';
@@ -70,7 +71,7 @@ export default async function AdminInicioPage() {
   })();
 
   // Dias do estaleiro abaixo da meta sem causa: sem isso o relatório fica com perda em apuração.
-  const [semCausa, semMotivo, semMotivoCw] = await Promise.all([diasSemCausa(hojeSP()).catch(() => null), diasGeracaoSemMotivo(hojeSP()).catch(() => null), diasCaminhaoSemMotivo(hojeSP()).catch(() => null)]);
+  const [semCausa, semMotivo, semMotivoCw, semMotivoTr] = await Promise.all([diasSemCausa(hojeSP()).catch(() => null), diasGeracaoSemMotivo(hojeSP()).catch(() => null), diasCaminhaoSemMotivo(hojeSP()).catch(() => null), diasTrilheiroSemMotivo(hojeSP()).catch(() => null)]);
 
   const linhas = dia?.linhas ?? [];
   const horas = new Set(horasDoDia(hoje));
@@ -105,6 +106,7 @@ export default async function AdminInicioPage() {
     ...(movimentacoes.length ? [{ href: '/admin/pendencias', texto: `${n(movimentacoes.length, 'movimentação', 'movimentações')} para conferir`, botao: 'Conferir' }] : []),
     ...(semCausa?.quantos ? [{ href: `/admin/relatorios/setor/estaleiro?ano=${semCausa.mes!.slice(0, 4)}`, texto: `${n(semCausa.quantos, 'dia do estaleiro sem causa', 'dias do estaleiro sem causa')}`, botao: 'Informar' }] : []),
     ...(semMotivo?.quantos ? [{ href: `/admin/relatorios/setor/geracao?ano=${semMotivo.ano}`, texto: `${n(semMotivo.quantos, 'dia da geração sem motivo', 'dias da geração sem motivo')}`, botao: 'Informar' }] : []),
+    ...(semMotivoTr?.quantos ? [{ href: `/admin/usina?setor=trilheiros&data=${semMotivoTr.data}`, texto: `${n(semMotivoTr.quantos, 'dia sem motivo nos trilheiros', 'dias sem motivo nos trilheiros')}`, botao: 'Informar' }] : []),
     ...(semMotivoCw?.quantos ? [{ href: `/admin/relatorios/setor/caminhoes?ano=${semMotivoCw.ano}`, texto: `${n(semMotivoCw.quantos, 'dia sem solda sem motivo nos caminhões', 'dias sem solda sem motivo nos caminhões')}`, botao: 'Informar' }] : []),
     ...(preventivasPendentes ? [{ href: '/admin/manutencao', texto: `${n(preventivasPendentes, 'preventiva pendente', 'preventivas pendentes')}`, botao: 'Ver' }] : []),
   ];

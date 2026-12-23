@@ -1121,6 +1121,10 @@ tfoot .escala-nome { border-top: 1px solid var(--ln2); }
 .cau-mais { cursor: pointer; font-weight: 600; padding: 10px 0; }
 .cau-sub { margin: 8px 0 0; font-size: .9rem; font-weight: 600; }
 @media (min-width: 900px) { .cau-linha { grid-template-columns: 150px minmax(0, 1fr) 300px; align-items: center; gap: 16px; } }
+/* Motivo lido da observação: uma linha só; a escolha abre quando não deu para identificar ou ao tocar em Trocar. */
+.trp-motivo-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-size: .85rem; color: var(--ink-muted); }
+.trp-motivo-linha b { color: var(--ink); }
+.trp-motivo-trocar { flex: none; min-height: 44px; padding: 0 8px; font-size: .8rem; font-weight: 600; color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
 .trp-fatores { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .trp-fatores-tit { font-size: .75rem; color: var(--ink-muted); }
 .trp-fator { min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); font-size: .78rem; font-weight: 600; color: var(--ink); cursor: pointer; }

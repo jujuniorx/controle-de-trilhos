@@ -4,7 +4,7 @@ import { useActionState, useEffect, useMemo, useState } from 'react';
 import { IconeCheck, IconeLocal } from '@/components/icones/Icones';
 import { SeletorObservacao } from '@/components/usina/CampoObservacaoPadrao';
 import { MotivoDoDia } from '@/components/usina/MotivoDoDia';
-import { ajustarCiclo, situacaoTrilheiro } from '@/lib/domain/cicloTrilheiro';
+import { ajustarCiclo, localDoTrilheiro, situacaoTrilheiro } from '@/lib/domain/cicloTrilheiro';
 import type { PainelTrilheiro } from '@/lib/services/usina';
 import { CampoEstacao } from '@/components/ui/CampoEstacao';
 
@@ -170,6 +170,8 @@ function Cartao({ t, data, acao }: { t: PainelTrilheiro; data: string; acao: (e:
         trilheiro={t.trilheiro}
         data={data}
         observacao={obs}
+        local={localDoTrilheiro(local)}
+        liberado={!!ciclo.bo && !ciclo.partida}
         barrasDoDia={(() => { const n = num(barras[data] ?? ''); return n !== null && !Number.isNaN(n) ? n : null; })()}
         inicial={{ motivo: t.motivo, fatores: t.fatores, auto: t.motivoAuto }}
         aoMudar={() => setSujo(true)}

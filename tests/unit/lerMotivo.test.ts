@@ -18,7 +18,7 @@ describe('lerMotivo: o que a equipe escreve vira motivo', () => {
   });
 
   it('"descarga programada para D+1" não é descarga do dia', () => {
-    expect(ler('Programado descarga de 12 TLSs em D+1').motivo).toBeNull();
+    expect(ler('Programado descarga de 12 TLSs em D+1').motivo).toBe('SEM_PROGRAMACAO');
   });
 
   it('sem faixa sozinho é CCO', () => {
@@ -69,6 +69,36 @@ describe('lerMotivo: o que a equipe escreve vira motivo', () => {
     expect(ler('sem programação', SABADO).motivo).toBe('SEM_INTERVALO_FIM_SEMANA');
     expect(ler('sem programação', '2026-09-07').motivo).toBe('SEM_INTERVALO_FIM_SEMANA');
     expect(ler('Sem intervalo do PCM').motivo).toBe('SEM_PROGRAMACAO');
+  });
+
+  it('o jeito que se escreve hoje no lançamento', () => {
+    const casos: [string, string][] = [
+      ['Em deslocamento', 'DESLOCAMENTO_TRILHEIRO'],
+      ['Em deslocamento: para ZTP', 'DESLOCAMENTO_TRILHEIRO'],
+      ['Deslocamento para ZTP', 'DESLOCAMENTO_TRILHEIRO'],
+      ['Aguardando chegada em ZTP', 'DESLOCAMENTO_TRILHEIRO'],
+      ['Equipe em deslocamento.', 'DESLOCAMENTO_EQUIPE'],
+      ['Deslocamento para folga', 'DESLOCAMENTO_EQUIPE'],
+      ['Sem boletim devido à ocorrência ZAC.', 'MANUTENCAO_VIA'],
+      ['Sem boletim', 'FAIXA_NEGADA_CCO'],
+      ['Sem equipe disponível. Previsão de execução para D+1.', 'SEM_MAQUINISTA'],
+      ['Equipe de via indisponível', 'SEM_EQUIPE_VIA'],
+      ['Sem equipe de via', 'SEM_EQUIPE_VIA'],
+      ['Equipe alocada em outro trilheiro', 'EQUIPE_OUTRO_TRILHEIRO'],
+      ['Permanece em ZXP', 'SEM_PROGRAMACAO'],
+      ['Descarga programada para D+1', 'SEM_PROGRAMACAO'],
+      ['Descarga realizada', 'DESCARGA_REALIZADA'],
+    ];
+    for (const [t, m] of casos) expect([t, ler(t).motivo]).toEqual([t, m]);
+  });
+
+  it('quando o texto não diz, vale o local', () => {
+    const em = (t: string, local: string, liberado = false) => lerMotivo(t, { data: UTIL, barrasDoDia: null, local, liberado }).motivo;
+    expect(em('Posicionado em ZTP.', 'ZTP')).toBe('MANUTENCAO_TRILHEIRO');
+    expect(em('Posicionado em ZTP.', 'ZTP', true)).toBe('AGUARDANDO_PARTIDA');
+    expect(em('', 'Em deslocamento')).toBe('DESLOCAMENTO_TRILHEIRO');
+    expect(em('Folga', 'Em deslocamento')).toBe('FOLGA_EQUIPE');
+    expect(em('', 'ZTP')).toBeNull();
   });
 
   it('texto vazio ou sem nada reconhecível não inventa motivo', () => {
