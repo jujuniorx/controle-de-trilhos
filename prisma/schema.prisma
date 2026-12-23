@@ -1297,3 +1297,16 @@ model ChecklistEnvio {
   @@index([trilheiro, enviadoEm])
   @@index([enviadoEm])
 }
+
+/// O que foi ensinado sobre uma observação de campo: a frase gerencial corrigida e o motivo escolhido à mão.
+model ObservacaoAprendida {
+  setor         String
+  chave         String
+  frase         String?
+  motivo        String?
+  manutencao    String?
+  atualizadoPor String?
+  atualizadoEm  DateTime @default(now()) @updatedAt
+
+  @@id([setor, chave])
+}

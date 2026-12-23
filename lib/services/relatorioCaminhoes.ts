@@ -1,3 +1,5 @@
+import { aprendidoDoSetor, ensinar } from '@/lib/services/aprendizado';
+import { chaveObservacao } from '@/lib/domain/fraseGerencial';
 import { prisma } from '@/lib/db';
 import { ehMotivoCaminhao, lerMotivoCaminhao, type MotivoCaminhao } from '@/lib/domain/caminhaoMotivos';
 import { montarRelatorioCaminhoes, type RelatorioCaminhoes } from '@/lib/domain/relatorioCaminhoes';
@@ -29,11 +31,12 @@ async function diasDosCaminhoes(inicio: string, fim: string): Promise<DiaMotivoC
   if (fim < inicio) return [];
   const faixa = { gte: dataBanco(inicio), lte: dataBanco(fim) };
   const anos = [...new Set([inicio, fim].map((d) => Number(d.slice(0, 4))))];
-  const [lancados, gravados, cad, metas] = await Promise.all([
+  const [lancados, gravados, cad, metas, aprendido] = await Promise.all([
     prisma.caminhaoSoldaDia.findMany({ where: { data: faixa }, select: { data: true, caminhao: true, producaoDiaria: true, perdaDiaria: true, observacao: true } }),
     prisma.caminhaoMotivoDia.findMany({ where: { data: faixa }, select: { data: true, caminhao: true, motivo: true } }),
     cadastros(),
     Promise.all(anos.map((a) => metasDoAno(a))),
+    aprendidoDoSetor('caminhao'),
   ]);
   const doDia = new Map(lancados.map((l) => [`${iso(l.data)}|${l.caminhao}`, l]));
   const escolha = new Map(gravados.map((g) => [`${iso(g.data)}|${g.caminhao}`, g.motivo]));
@@ -49,7 +52,8 @@ async function diasDosCaminhoes(inicio: string, fim: string): Promise<DiaMotivoC
       if (historico ? g === undefined && !l?.producaoDiaria : !c.ativo && !conta && !l) continue;
       const soldas = l?.producaoDiaria ?? 0;
       const gravado = ehMotivoCaminhao(g) ? g : null;
-      const motivo = soldas > 0 ? null : (gravado ?? (historico ? null : lerMotivoCaminhao(l?.observacao ?? null)));
+      const ensinado = aprendido.get(chaveObservacao(l?.observacao ?? ''))?.motivo;
+      const motivo = soldas > 0 ? null : (gravado ?? (historico ? null : ehMotivoCaminhao(ensinado) ? ensinado : lerMotivoCaminhao(l?.observacao ?? null)));
       saida.push({
         data: d,
         caminhao: c.codigo,
@@ -101,9 +105,13 @@ export async function diasCaminhaoSemMotivo(hoje: string): Promise<{ quantos: nu
 /** Grava o motivo escolhido. null volta para a leitura do lançamento. */
 export async function salvarMotivoCaminhao(data: string, caminhao: string, motivo: MotivoCaminhao | null, autor: string): Promise<void> {
   if (!motivo) {
+    const antes = await prisma.caminhaoSoldaDia.findMany({ where: { data: dataBanco(data) }, select: { caminhao: true, observacao: true } });
+    await ensinar('caminhao', antes.find((l) => l.caminhao === caminhao)?.observacao, { motivo: null }, autor);
     await prisma.caminhaoMotivoDia.deleteMany({ where: { data: dataBanco(data), caminhao } });
     return;
   }
+  const dia = await prisma.caminhaoSoldaDia.findMany({ where: { data: dataBanco(data) }, select: { caminhao: true, observacao: true } });
+  await ensinar('caminhao', dia.find((l) => l.caminhao === caminhao)?.observacao, { motivo }, autor);
   await prisma.caminhaoMotivoDia.upsert({
     where: { data_caminhao: { data: dataBanco(data), caminhao } },
     update: { motivo, fonte: 'ESCOLHA', atualizadoPor: autor },

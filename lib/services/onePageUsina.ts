@@ -15,6 +15,8 @@ import { seriesDaSemana } from '@/lib/services/usinaGraficos';
 import { prisma } from '@/lib/db';
 import { intervaloDoPeriodo, rotuloDoDia, desdeValido, diasDaFaixa, linhasPorDia, rotuloFaixaCurta, separarObservacoes, localValido, motivoDoDia, type EntradaObservacao } from '@/lib/usina/periodo';
 import { observacoesDoPeriodo } from '@/lib/services/observacaoSetor';
+import { frasesAprendidas } from '@/lib/services/aprendizado';
+import { fraseDoRelatorio, type SetorObs } from '@/lib/domain/aprendizado';
 import { observacaoComCarregamento, textoCarregamento } from '@/lib/domain/carregamentoGeracao';
 import { somarDias } from '@/lib/usina/diasUteis';
 import { METROS_POR_BARRA } from '@/lib/domain/informativo';
@@ -134,8 +136,14 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
     where: { data: { gte: new Date(`${desde}T00:00:00Z`), lte: new Date(`${data}T00:00:00Z`) } },
     select: { data: true, lider: true, observacao: true, local: true, carretas: { select: { carregamentoM: true, sub: true, km: true }, orderBy: { ordem: 'asc' } } },
   });
+  // O relatório mostra a versão gerencial de cada observação (a original fica no lançamento). Os avisos de rotina que viram
+  // etiqueta no gráfico (Folga, Feriado) continuam como foram escritos.
+  const SETORES: SetorObs[] = ['estaleiro', 'geracao', 'serra', 'caminhao'];
+  const aprendidas = Object.fromEntries(await Promise.all(SETORES.map(async (s) => [s, await frasesAprendidas(s)] as const)));
+  const ger = (setor: string, texto: string | null | undefined) =>
+    !texto?.trim() ? '' : motivoDoDia(texto) ? texto.trim() : (fraseDoRelatorio(texto, aprendidas[setor]).frase ?? '');
   // Observação da equipe com o sub e o km do carregamento no fim (papel "Dados do carregamento").
-  const obsEquipe = (e: (typeof equipesDia)[number]) => observacaoComCarregamento(e.observacao, textoCarregamento(e.carretas));
+  const obsEquipe = (e: (typeof equipesDia)[number]) => observacaoComCarregamento(ger('geracao', e.observacao) || null, textoCarregamento(e.carretas));
   const rotuloEquipe: Record<string, string> = { ALECIO: 'Equipe 1', BRUNO: 'Equipe 2', REGINALDO: 'Equipe 3' };
   // Ordem fixa do cadastro (Alécio, Bruno, Reginaldo). Cada equipe com lançamento no dia aparece com o local,
   // mesmo sem observação. Formato: "Nome (LOCAL): observação".
@@ -182,13 +190,13 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
     if (varios) {
       // Vários dias: a observação de cada dia, com o dia na frente.
       const linhas = linhasPorDia(
-        doCaminhao.filter((r) => naFaixa(iso(r.data)) && r.observacao?.trim()).map((r) => ({ data: iso(r.data), chave: cw, texto: r.observacao!.trim() })),
+        doCaminhao.filter((r) => naFaixa(iso(r.data))).map((r) => ({ data: iso(r.data), chave: cw, texto: ger('caminhao', r.observacao) })).filter((r) => r.texto),
         diasFaixa,
       );
       return { local: comLocal?.local ?? null, observacao: linhas.length ? linhas.join('\n') : null, horario: null };
     }
     const doDia = doCaminhao.find((r) => r.data.toISOString().slice(0, 10) === data);
-    return { local: comLocal?.local ?? null, observacao: doDia?.observacao ?? null, horario: horarioMacros(doDia?.inicioMacro1, doDia?.terminoMacro9) };
+    return { local: comLocal?.local ?? null, observacao: ger('caminhao', doDia?.observacao) || null, horario: horarioMacros(doDia?.inicioMacro1, doDia?.terminoMacro9) };
   };
   const [estD, estS, estM, gerD, gerS, camD, camS, serraSem, serraMesRows] = await Promise.all([
     estaleiroDoPeriodo(faixa, data),
@@ -211,7 +219,7 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
 
   // Serra (modelo do informativo): barras de W61 e W62 × 10,5 m, estimativa em metros.
   // Observação de cada composição no dia (W61 e W62), digitada no formulário da serra.
-  const obsSerraDoDia = serraSem.filter((r) => naFaixa(iso(r.data)) && r.observacao && r.observacao.trim());
+  const obsSerraDoDia = serraSem.filter((r) => naFaixa(iso(r.data))).map((r) => ({ ...r, observacao: ger('serra', r.observacao) })).filter((r) => r.observacao);
   const entradasSerra: EntradaObservacao[] = obsSerraDoDia.map((r) => ({ data: iso(r.data), rotulo: r.ativo, texto: r.observacao!.trim() }));
   const observacoesSerra = varios
     ? []
@@ -238,7 +246,8 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
   const geraDia = (f: (l: (typeof gerD.porLider)[number]) => number) => soma(gerD.porLider, f);
   const geraSem = (f: (l: (typeof gerS.porLider)[number]) => number) => soma(gerS.porLider, f);
 
-  const observacoes = await observacoesDoPeriodo(desde < inicio ? desde : inicio, somarDias(inicio, 6));
+  const lancadas = await observacoesDoPeriodo(desde < inicio ? desde : inicio, somarDias(inicio, 6));
+  const observacoes = Object.fromEntries(Object.entries(lancadas).map(([chave, texto]) => [chave, ger(chave.split('|')[1], texto)]));
   // Estaleiro sem solda e sem corte (fim de semana, feriado): diz que ficou parado, em vez de só mostrar zeros.
   const estaleiroParado = estD.totais.soldas === 0 && estD.totais.cortes === 0;
   const avisoParado = estaleiroParado ? (varios ? `Sem produção no período (${rotuloFaixaCurta(desde, data)}).` : 'Sem produção no dia.') : null;
@@ -548,6 +557,8 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
   const varios = desde < data;
   const diasFaixa = diasDaFaixa(desde, data);
   const diaMs = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+  const aprendidas = await frasesAprendidas('trilheiros');
+  const ger = (texto: string | null | undefined) => (!texto?.trim() ? null : motivoDoDia(texto) ? texto.trim() : fraseDoRelatorio(texto, aprendidas).frase);
   const equipes: EquipeTrilheiro[] = await Promise.all(
     TRILHEIROS.map(async (t) => {
       const dataRel = new Date(`${data}T00:00:00Z`);
@@ -578,7 +589,7 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
                 where: { trilheiro: t, data: { gte: new Date(`${desde}T00:00:00Z`), lte: dataRel }, observacao: { not: null } },
                 orderBy: { data: 'asc' },
               })
-            ).map((x) => ({ data: iso(x.data), chave: t, texto: x.observacao ?? '' })),
+            ).map((x) => ({ data: iso(x.data), chave: t, texto: ger(x.observacao) ?? '' })).filter((x) => x.texto),
             diasFaixa,
           ).join('\n') || null
         : null;
@@ -612,7 +623,7 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
             partida: partidaNova,
             diasDesdePartida: partidaNova ? Math.round((diaMs(data) - diaMs(partidaNova)) / 86400000) : null,
             local: comLocal?.local || null,
-            observacao: varios ? obsFaixa : doDia?.observacao ?? null,
+            observacao: varios ? obsFaixa : ger(doDia?.observacao),
             total: atual.total ?? BARRAS_POR_TRILHEIRO,
             descarregadas: 0,
             descarregadasDia: 0,
@@ -631,7 +642,7 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
           partida: null,
           diasDesdePartida: null,
           local: comLocal?.local || null,
-          observacao: varios ? obsFaixa : doDia?.observacao ?? null,
+          observacao: varios ? obsFaixa : ger(doDia?.observacao),
           total: 0,
           descarregadas: 0,
           descarregadasDia: 0,
@@ -656,7 +667,7 @@ export async function montarTrilheirosRelatorio(data: string, desdePedido?: stri
         partida,
         diasDesdePartida,
         local: comLocal?.local || null,
-        observacao: varios ? obsFaixa : doDia?.observacao ?? null,
+        observacao: varios ? obsFaixa : ger(doDia?.observacao),
         total,
         descarregadas,
         // "Do dia" só vale se houve lançamento na própria data do relatório; senão mostra zero, e não o último dia lançado.

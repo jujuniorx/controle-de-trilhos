@@ -1,3 +1,5 @@
+import { aprendidoDoSetor, ensinar } from '@/lib/services/aprendizado';
+import { chaveObservacao } from '@/lib/domain/fraseGerencial';
 // Relatório da usina — leitura e gravação dos lançamentos. Datas sempre como 'AAAA-MM-DD'.
 import { acumularDescargas, ajustarCiclo, descargasDoDia, levarCicloAdiante, levarLocalAdiante, semLocal, situacaoTrilheiro, type Situacao } from '@/lib/domain/cicloTrilheiro';
 import { metasDoAno, parametros } from '@/lib/services/configuracao';
@@ -785,7 +787,12 @@ export async function salvarTrilheiroDoDia(
   }
   for (const dia of levarLocalAdiante(local, anterior?.local ?? null, dias)) mudancas.set(dia.id, { ...mudancas.get(dia.id), local });
   for (const [id, dados] of mudancas) ops.push(prisma.trilheiroDia.update({ where: { id }, data: dados }));
-  // Motivo do dia, na tabela própria: vazio apaga o que havia.
+  // Motivo do dia, na tabela própria: vazio apaga o que havia. Escolha à mão ensina; leitura automática usa o ensinado.
+  if (v.motivo?.motivo && v.motivo.auto === false) await ensinar('trilheiros', v.observacao, { motivo: v.motivo.motivo }, 'painel');
+  else if (v.motivo?.auto) {
+    const ensinado = (await aprendidoDoSetor('trilheiros')).get(chaveObservacao(v.observacao ?? ''))?.motivo;
+    if (ensinado) v.motivo = { ...v.motivo, motivo: ensinado };
+  }
   if (v.motivo) {
     const chave = { data_trilheiro: { data: dataBanco(data), trilheiro } };
     if (v.motivo.motivo) {

@@ -1,3 +1,5 @@
+import { aprendidoDoSetor, ensinar } from '@/lib/services/aprendizado';
+import { chaveObservacao } from '@/lib/domain/fraseGerencial';
 import { prisma } from '@/lib/db';
 import { ehCausaEstaleiro, type CausaEstaleiro, type Manutencao, type Parada } from '@/lib/domain/estaleiroCausas';
 import { ehFeriadoNacional } from '@/lib/domain/lerMotivo';
@@ -20,11 +22,12 @@ function lerParadas(json: string): Parada[] {
 
 async function lancamentos(inicio: string, fim: string): Promise<DiaLancado[]> {
   const faixa = { gte: dataBanco(inicio), lte: dataBanco(fim) };
-  const [estaleiro, observacoes, producao, gravados] = await Promise.all([
+  const [estaleiro, observacoes, producao, gravados, aprendido] = await Promise.all([
     prisma.estaleiroDia.findMany({ where: { data: faixa }, select: { data: true, soldas: true, cortes: true } }),
     prisma.observacaoSetorDia.findMany({ where: { data: faixa, setor: 'estaleiro' }, select: { data: true, texto: true } }),
     prisma.producaoDia.findMany({ where: { data: faixa }, select: { data: true, linhas: { select: { paradas: true } } } }),
     prisma.estaleiroMotivoDia.findMany({ where: { data: faixa }, select: { data: true, motivo: true, manutencao: true } }),
+    aprendidoDoSetor('estaleiro'),
   ]);
   const mapa = new Map<string, DiaLancado>();
   const pegar = (d: Date) => {
@@ -41,6 +44,12 @@ async function lancamentos(inicio: string, fim: string): Promise<DiaLancado[]> {
       motivo: ehCausaEstaleiro(g.motivo) ? g.motivo : null,
       manutencao: g.manutencao === 'PROGRAMADA' || g.manutencao === 'CORRETIVA' ? (g.manutencao as Manutencao) : null,
     };
+  }
+  // Sem escolha no dia, vale o que foi ensinado para a mesma observação.
+  for (const dia of mapa.values()) {
+    const a = aprendido.get(chaveObservacao(dia.observacao ?? ''));
+    if (!a || dia.gravado?.motivo || !ehCausaEstaleiro(a.motivo)) continue;
+    dia.gravado = { motivo: a.motivo, manutencao: dia.gravado?.manutencao ?? null };
   }
   return [...mapa.values()];
 }
@@ -100,6 +109,8 @@ export async function causaDoDia(data: string) {
 /** Grava a causa escolhida. `null` volta para a leitura automática. */
 export async function salvarCausaEstaleiro(data: string, motivo: CausaEstaleiro | null, autor: string): Promise<void> {
   const d = dataBanco(data);
+  const obs = await prisma.observacaoSetorDia.findMany({ where: { data: d, setor: 'estaleiro' }, select: { texto: true } });
+  await ensinar('estaleiro', obs[0]?.texto, { motivo }, autor);
   await prisma.estaleiroMotivoDia.upsert({
     where: { data: d },
     update: { motivo, fonte: 'ESCOLHA', atualizadoPor: autor },

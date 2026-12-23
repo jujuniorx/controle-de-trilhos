@@ -1,3 +1,5 @@
+import { aprendidoDoSetor, ensinar } from '@/lib/services/aprendizado';
+import { chaveObservacao } from '@/lib/domain/fraseGerencial';
 import { prisma } from '@/lib/db';
 import { EQUIPES_GERACAO, ehMotivoGeracao, equipeDoLider, identificarEquipes, lerMotivoGeracao, type CargaLancada } from '@/lib/domain/geracaoMotivos';
 import { mesesDasCargas, montarPerdasGeracao, montarRelatorioGeracao, type CargaGeracao, type MotivoGeracao, type PerdasGeracao, type RelatorioGeracao } from '@/lib/domain/relatorioGeracao';
@@ -36,9 +38,10 @@ export interface RecebimentoSemEquipe {
 async function motivosDosDias(inicio: string, fim: string): Promise<DiaMotivoGeracao[]> {
   if (fim < inicio) return [];
   const faixa = { gte: dataBanco(inicio), lte: dataBanco(fim) };
-  const [lancados, gravados] = await Promise.all([
+  const [lancados, gravados, aprendido] = await Promise.all([
     prisma.geracaoDia.findMany({ where: { data: faixa }, select: { data: true, lider: true, corteM: true, observacao: true, carretas: { select: { carregamentoM: true, deixadaViaM: true } } } }),
     prisma.geracaoMotivoDia.findMany({ where: { data: faixa }, select: { data: true, equipe: true, motivo: true } }),
+    aprendidoDoSetor('geracao'),
   ]);
   const doDia = new Map(lancados.map((l) => [`${iso(l.data)}|${equipeDoLider(l.lider)}`, l]));
   const escolha = new Map(gravados.map((g) => [`${iso(g.data)}|${g.equipe}`, g.motivo]));
@@ -50,7 +53,9 @@ async function motivosDosDias(inicio: string, fim: string): Promise<DiaMotivoGer
       const soma = (k: 'carregamentoM' | 'deixadaViaM') => (l?.carretas ?? []).reduce((a, c) => a + Number(c[k] ?? 0), 0);
       const base = { data: d, equipe, observacao: l?.observacao ?? null, corteM: Number(l?.corteM ?? 0), carregadoM: soma('carregamentoM'), viaM: soma('deixadaViaM') };
       const gravado = ehMotivoGeracao(g) ? g : null;
-      const motivo = gravado ?? lerMotivoGeracao(base);
+      // Ordem: escolha do dia, o que foi ensinado para essa observação, leitura pelas palavras.
+      const ensinado = aprendido.get(chaveObservacao(base.observacao ?? ''))?.motivo;
+      const motivo = gravado ?? (ehMotivoGeracao(ensinado) && base.carregadoM === 0 ? ensinado : lerMotivoGeracao(base));
       saida.push({ ...base, motivo, origem: gravado ? 'conferido' : motivo ? 'lancamento' : null });
     }
   }
@@ -174,8 +179,12 @@ export async function diasGeracaoSemMotivo(hoje: string): Promise<{ quantos: num
 export async function salvarMotivoGeracao(data: string, equipe: string, motivo: MotivoGeracao | null, autor: string): Promise<void> {
   const chave = { data_equipe: { data: dataBanco(data), equipe } };
   if (!motivo) {
+    const antes = await prisma.geracaoDia.findMany({ where: { data: dataBanco(data) }, select: { lider: true, observacao: true } });
+    await ensinar('geracao', antes.find((l) => equipeDoLider(l.lider) === equipe)?.observacao, { motivo: null }, autor);
     await prisma.geracaoMotivoDia.deleteMany({ where: { data: dataBanco(data), equipe } });
     return;
   }
+  const lancados = await prisma.geracaoDia.findMany({ where: { data: dataBanco(data) }, select: { lider: true, observacao: true } });
+  await ensinar('geracao', lancados.find((l) => equipeDoLider(l.lider) === equipe)?.observacao, { motivo }, autor);
   await prisma.geracaoMotivoDia.upsert({ where: chave, update: { motivo, fonte: 'ESCOLHA', atualizadoPor: autor }, create: { data: dataBanco(data), equipe, motivo, fonte: 'ESCOLHA', atualizadoPor: autor } });
 }
