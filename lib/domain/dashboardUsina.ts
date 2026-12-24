@@ -33,6 +33,18 @@ export function motivoNaObservacao(texto: string | null | undefined) {
   return achados.length === 1 ? achados[0] : null;
 }
 
+/** Até que dia vai a imagem: o último dia de trabalho antes de hoje, tenha produzido ou não. */
+export function diaDeReferencia(hoje: string, ultimoComSolda: string | null, diaDeTrabalho: (iso: string) => boolean) {
+  const d = new Date(`${hoje}T12:00:00Z`);
+  let dia = hoje;
+  for (let i = 0; i < 31; i++) {
+    d.setUTCDate(d.getUTCDate() - 1);
+    dia = d.toISOString().slice(0, 10);
+    if (diaDeTrabalho(dia)) break;
+  }
+  return ultimoComSolda && ultimoComSolda > dia ? ultimoComSolda : dia;
+}
+
 const taxa = (cortes: number, soldas: number) => (soldas > 0 ? cortes / soldas : 0);
 const soma = (l: readonly DiaDoDashboard[], k: 'soldas' | 'cortes') => l.reduce((a, d) => a + d[k], 0);
 

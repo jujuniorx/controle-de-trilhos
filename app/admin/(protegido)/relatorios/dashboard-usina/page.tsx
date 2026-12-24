@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/services/requireAdmin';
-import { dashboardUsina, ultimoDiaComProducao, type CorteDoMes } from '@/lib/services/dashboardUsina';
+import { dashboardUsina, diaPadraoDoDashboard, type CorteDoMes } from '@/lib/services/dashboardUsina';
 import { desenharDashboard, motivoDeCorte, MOTIVOS_CORTE } from '@/lib/domain/dashboardUsina';
 import { BaixarImagemSerra } from '@/components/relatorios/BaixarImagemSerra';
 import { salvarMotivosAction } from './actions';
@@ -34,8 +34,8 @@ export default async function DashboardUsinaPage({ searchParams }: { searchParam
   await requireAdmin();
   const { ate: pedido } = await searchParams;
   const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  const ultimo = (await ultimoDiaComProducao(hoje)) ?? hoje;
-  const ate = /^\d{4}-\d{2}-\d{2}$/.test(pedido ?? '') && pedido! <= hoje ? pedido! : ultimo;
+  const padrao = await diaPadraoDoDashboard(hoje);
+  const ate = /^\d{4}-\d{2}-\d{2}$/.test(pedido ?? '') && pedido! <= hoje ? pedido! : padrao;
   const { dados, cortes } = await dashboardUsina(ate);
 
   return (

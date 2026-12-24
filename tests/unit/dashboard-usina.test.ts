@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { montarDashboard, desenharDashboard, motivoDeCorte, motivoNaObservacao, type DiaDoDashboard } from '@/lib/domain/dashboardUsina';
+import { montarDashboard, desenharDashboard, motivoDeCorte, motivoNaObservacao, diaDeReferencia, type DiaDoDashboard } from '@/lib/domain/dashboardUsina';
 
 const dia = (data: string, soldas: number, cortes: number, trabalho = true, meta = 25, desafio = 30): DiaDoDashboard => ({ data, soldas, cortes, trabalho, meta, desafio });
 const dias = [dia('2026-11-30', 40, 2), dia('2026-12-01', 50, 1), dia('2026-12-02', 0, 0, false, 0, 0), dia('2026-12-03', 30, 3), dia('2026-12-04', 10, 0)];
@@ -46,5 +46,13 @@ describe('dashboard da usina', () => {
     expect(motivoNaObservacao('Falha na máquina pela manhã. Produção normal.')).toBeNull();
     expect(motivoNaObservacao('2 cortes: 1 por alinhamento e 1 por amostra.')).toBeNull();
     expect(motivoNaObservacao(null)).toBeNull();
+  });
+  it('vai até o último dia de trabalho antes de hoje, mesmo parado', () => {
+    const trabalha = (d: string) => !['2026-12-19', '2026-12-20'].includes(d);
+    expect(diaDeReferencia('2026-12-24', '2026-12-14', trabalha)).toBe('2026-12-23');
+    expect(diaDeReferencia('2026-12-21', '2026-12-14', trabalha)).toBe('2026-12-18');
+    // Sábado com solda conta, mesmo fora da escala.
+    expect(diaDeReferencia('2026-12-21', '2026-12-19', trabalha)).toBe('2026-12-19');
+    expect(diaDeReferencia('2026-12-24', null, trabalha)).toBe('2026-12-23');
   });
 });
