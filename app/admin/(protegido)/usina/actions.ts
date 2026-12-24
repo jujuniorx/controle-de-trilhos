@@ -1,6 +1,7 @@
 'use server';
 
 import { apagarTrilhoInfra, lancarTrilhoInfra } from '@/lib/services/trilhoInfra';
+import { erroInfra } from '@/lib/domain/trilhoInfra';
 import { ehMotivoTrilheiro } from '@/lib/domain/motivosTrilheiro';
 
 import { CARGAS_GIRO, TRILHEIROS_GIRO, salvarCargaGiro, type TrilheiroGiroCod } from '@/lib/services/relatorioTrilheiros';
@@ -414,11 +415,15 @@ export async function salvarGeracaoSemanaAction(_: ResultadoUsina | undefined, f
         const carregamentoM = decimal(String(c.carregamentoM ?? ''));
         const deixadaViaM = decimal(String(c.deixadaViaM ?? ''));
         if (quantidade === 'invalido' || carregamentoM === 'invalido' || deixadaViaM === 'invalido') return erroNumero;
+        const infra = c.infra === true;
+        const problema = erroInfra({ infra, quantidade, carregamentoM, deixadaViaM });
+        if (problema) return { ok: false, erro: `${l.rotulo}, ${d.data.slice(8)}/${d.data.slice(5, 7)}: ${problema}` };
         // Sub e km de onde saiu o carregamento: só valem quando a carreta tem metragem carregada.
-        const sub = carregamentoM != null ? texto(String(c.sub ?? ''), 20) : null;
-        const km = carregamentoM != null ? texto(String(c.km ?? '').replace(/\s*\/\s*/g, '/'), 60) : null;
+        const comLocal = carregamentoM != null || infra;
+        const sub = comLocal ? texto(String(c.sub ?? ''), 20) : null;
+        const km = comLocal ? texto(String(c.km ?? '').replace(/\s*\/\s*/g, '/'), 60) : null;
         const vazia = perfis.length === 0 && quantidade == null && carregamentoM == null && deixadaViaM == null;
-        if (!vazia) carretas.push({ perfis, quantidade, carregamentoM, deixadaViaM, sub, km });
+        if (!vazia) carretas.push({ perfis, quantidade, carregamentoM, deixadaViaM, infra, sub, km });
       }
       gravar.push({ data: d.data, lider: l.valor, local: texto(String(item.local ?? ''), 120), corteM, sub: texto(String(item.sub ?? ''), 20), km: texto(String(item.km ?? '').replace(/\s*\/\s*/g, '/'), 60), observacao: texto(String(item.observacao ?? ''), 500), carretas });
     }
@@ -614,12 +619,15 @@ export async function ensinarFraseAction(setor: string, observacao: string, fras
 export async function lancarTrilhoInfraAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
   await requireAdmin();
   const data = dataDoForm(formData.get('data'));
-  const ativo = String(formData.get('ativo') ?? '') as (typeof COMPOSICOES)[number];
+  const escolhida = String(formData.get('ativo') ?? '');
+  const ativo = escolhida ? (escolhida as (typeof COMPOSICOES)[number]) : null;
+  const metros = decimal(formData.get('metros'));
   const barras = inteiro(formData.get('barras'));
   if (!data) return { ok: false, erro: 'Data inválida.' };
-  if (!COMPOSICOES.includes(ativo)) return { ok: false, erro: 'Escolha W61 ou W62.' };
+  if (ativo !== null && !COMPOSICOES.includes(ativo)) return { ok: false, erro: 'Composição inválida.' };
+  if (metros === 'invalido' || metros === 0) return { ok: false, erro: 'Metros inválidos.' };
   if (barras === 'invalido' || barras === null || barras === 0) return { ok: false, erro: 'Informe a quantidade de barras.' };
-  await lancarTrilhoInfra({ data, ativo, barras, trecho: texto(formData.get('trecho'), 60), observacao: texto(formData.get('observacao')) });
+  await lancarTrilhoInfra({ data, ativo, barras, metros, trecho: texto(formData.get('trecho'), 60), observacao: texto(formData.get('observacao')) });
   revalidatePath('/admin/informativo');
   atualizar();
   return { ok: true };

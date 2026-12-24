@@ -1,3 +1,4 @@
+import { lancamentosInfra } from '@/lib/services/trilhoInfra';
 import {
   estaleiroDoPeriodo,
   geracaoDoPeriodo,
@@ -217,16 +218,15 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
       select: { data: true, ativo: true, barras: true },
     }),
     // Trilho infra: do começo do mês ou da faixa (o que vier antes) até o fim da semana.
-    prisma.trilhoInfra.findMany({
-      where: { data: { gte: new Date(`${[mes.inicio, desde, inicio].sort()[0]}T00:00:00Z`), lte: new Date(`${fim}T00:00:00Z`) } },
-      select: { data: true, barras: true, observacao: true },
-    }),
+    lancamentosInfra(new Date(`${[mes.inicio, desde, inicio].sort()[0]}T00:00:00Z`), new Date(`${fim}T00:00:00Z`)),
   ]);
   // O trilho infra entra na serra como uma linha a mais (azul), só quando há lançamento no período mostrado.
-  const infra = infraRows.map((r) => ({ data: r.data, ativo: INFRA, barras: r.barras, observacao: r.observacao }));
+  const infra = infraRows.map((r) => ({ data: new Date(`${r.data}T00:00:00Z`), ativo: INFRA, barras: r.barras, metros: r.metros as number | undefined, observacao: r.observacao }));
   const inicioSemana = desde < inicio ? desde : inicio;
-  const serraSem = [...composicaoSem, ...infra.filter((r) => iso(r.data) >= inicioSemana && iso(r.data) <= fim)];
-  const serraMesRows = [...composicaoMes, ...infra.filter((r) => iso(r.data) >= mes.inicio && iso(r.data) <= data)];
+  // Composições: barras × 10,5 m. Trilho infra: metros medidos.
+  const comMetros = (l: typeof composicaoSem) => l.map((r) => ({ ...r, metros: undefined as number | undefined }));
+  const serraSem = [...comMetros(composicaoSem), ...infra.filter((r) => iso(r.data) >= inicioSemana && iso(r.data) <= fim)];
+  const serraMesRows = [...composicaoMes.map((r) => ({ ...r, metros: undefined as number | undefined })), ...infra.filter((r) => iso(r.data) >= mes.inicio && iso(r.data) <= data)];
   const temInfra = serraSem.length > composicaoSem.length || serraMesRows.length > composicaoMes.length;
   const partesSerra: string[] = temInfra ? [...COMPOSICOES, INFRA] : [...COMPOSICOES];
   const corSerra = (a: string) => (a === INFRA ? '#2563eb' : a === COMPOSICOES[0] ? '#7c3aed' : '#0d9488');
@@ -244,19 +244,32 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
   const barrasSemana = (ativo: string) => serraSem.filter((r) => r.ativo === ativo && naSemana(iso(r.data))).reduce((t, r) => t + (r.barras ?? 0), 0);
   const barrasMes = (ativo: string) => serraMesRows.filter((r) => r.ativo === ativo).reduce((t, r) => t + (r.barras ?? 0), 0);
   const metrosDeBarras = (b: number) => Math.round(b * METROS_POR_BARRA * 100) / 100;
+  const metrosDaLinha = (r: { barras: number | null; metros?: number }) => r.metros ?? metrosDeBarras(r.barras ?? 0);
+  const somaMetros = (linhas: { barras: number | null; metros?: number }[]) => Math.round(linhas.reduce((t, r) => t + metrosDaLinha(r), 0) * 100) / 100;
+  const metrosDiaDe = (a: string) => somaMetros(serraSem.filter((r) => r.ativo === a && naFaixa(iso(r.data))));
+  const metrosSemanaDe = (a: string) => somaMetros(serraSem.filter((r) => r.ativo === a && naSemana(iso(r.data))));
+  const metrosMesDe = (a: string) => somaMetros(serraMesRows.filter((r) => r.ativo === a));
+  const barrasSerie = (ativo: string) => {
+    const valores = new Array<number>(dias).fill(0);
+    for (const r of serraSem) {
+      const i = Math.round((Date.parse(`${iso(r.data)}T00:00:00Z`) - Date.parse(`${inicio}T00:00:00Z`)) / 86400000);
+      if (r.ativo === ativo && i >= 0 && i < dias) valores[i] += r.barras ?? 0;
+    }
+    return valores;
+  };
   const serraDiaSerie = (ativo: string) => {
     const valores = new Array<number>(dias).fill(0);
     for (const r of serraSem) {
       const i = Math.round((Date.parse(`${iso(r.data)}T00:00:00Z`) - Date.parse(`${inicio}T00:00:00Z`)) / 86400000);
-      if (r.ativo === ativo && i >= 0 && i < dias) valores[i] += metrosDeBarras(r.barras ?? 0);
+      if (r.ativo === ativo && i >= 0 && i < dias) valores[i] += metrosDaLinha(r);
     }
     return valores;
   };
   // Cor de cada linha da serra: a mesma usada no gráfico (W61 roxo, W62 verde-água, trilho infra azul).
   const COR_COMPOSICAO = partesSerra.map(corSerra);
-  const serraTotalDia = partesSerra.reduce((t, a) => t + metrosDeBarras(barrasDia(a)), 0);
-  const serraTotalSemana = partesSerra.reduce((t, a) => t + metrosDeBarras(barrasSemana(a)), 0);
-  const serraTotalMes = partesSerra.reduce((t, a) => t + metrosDeBarras(barrasMes(a)), 0);
+  const serraTotalDia = somaMetros(serraSem.filter((r) => naFaixa(iso(r.data))));
+  const serraTotalSemana = somaMetros(serraSem.filter((r) => naSemana(iso(r.data))));
+  const serraTotalMes = somaMetros(serraMesRows);
 
   const geraDia = (f: (l: (typeof gerD.porLider)[number]) => number) => soma(gerD.porLider, f);
   const geraSem = (f: (l: (typeof gerS.porLider)[number]) => number) => soma(gerS.porLider, f);
@@ -412,9 +425,9 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
           linhas: partesSerra.map((a) => ({
             ativo: a,
             cor: corSerra(a),
-            dia: { barras: barrasDia(a), metros: metrosDeBarras(barrasDia(a)) },
-            semana: { barras: barrasSemana(a), metros: metrosDeBarras(barrasSemana(a)) },
-            mes: { barras: barrasMes(a), metros: metrosDeBarras(barrasMes(a)) },
+            dia: { barras: barrasDia(a), metros: metrosDiaDe(a) },
+            semana: { barras: barrasSemana(a), metros: metrosSemanaDe(a) },
+            mes: { barras: barrasMes(a), metros: metrosMesDe(a) },
           })),
           total: {
             dia: { barras: partesSerra.reduce((t, a) => t + barrasDia(a), 0), metros: serraTotalDia },
@@ -424,12 +437,12 @@ export async function montarDadosRelatorio(data: string, desdePedido?: string | 
         },
         linhas: [
           // Uma linha por medida, com as composições na mesma célula (W61 / W62): a tabela não cresce com novas composições.
-          { rotulo: `Barras (${nomesSerra}), nessa ordem`, dia: partesSerra.map((a) => barrasDia(a)).join(' / '), semana: partesSerra.map((a) => barrasSemana(a)).join(' / '), mes: partesSerra.map((a) => barrasMes(a)).join(' / '), porDia: Array.from({ length: dias }, (_, i) => partesSerra.map((a) => serraDiaSerie(a)[i] ? Math.round(serraDiaSerie(a)[i]! / METROS_POR_BARRA) : 0).join(' / ')), cores: COR_COMPOSICAO },
-          { rotulo: `Metros estimados (${nomesSerra}), nessa ordem`, dia: partesSerra.map((a) => fmtMetros(metrosDeBarras(barrasDia(a)))).join(' / '), semana: partesSerra.map((a) => fmtMetros(metrosDeBarras(barrasSemana(a)))).join(' / '), mes: partesSerra.map((a) => fmtMetros(metrosDeBarras(barrasMes(a)))).join(' / '), porDia: Array.from({ length: dias }, (_, i) => partesSerra.map((a) => fmtMetros(serraDiaSerie(a)[i] ?? 0)).join(' / ')), cores: COR_COMPOSICAO },
+          { rotulo: `Barras (${nomesSerra}), nessa ordem`, dia: partesSerra.map((a) => barrasDia(a)).join(' / '), semana: partesSerra.map((a) => barrasSemana(a)).join(' / '), mes: partesSerra.map((a) => barrasMes(a)).join(' / '), porDia: Array.from({ length: dias }, (_, i) => partesSerra.map((a) => barrasSerie(a)[i] ?? 0).join(' / ')), cores: COR_COMPOSICAO },
+          { rotulo: `Metros estimados (${nomesSerra}), nessa ordem`, dia: partesSerra.map((a) => fmtMetros(metrosDiaDe(a))).join(' / '), semana: partesSerra.map((a) => fmtMetros(metrosSemanaDe(a))).join(' / '), mes: partesSerra.map((a) => fmtMetros(metrosMesDe(a))).join(' / '), porDia: Array.from({ length: dias }, (_, i) => partesSerra.map((a) => fmtMetros(serraDiaSerie(a)[i] ?? 0)).join(' / ')), cores: COR_COMPOSICAO },
           { rotulo: 'Total estimado (m)', dia: metros(serraTotalDia), semana: metros(serraTotalSemana), mes: metros(serraTotalMes) },
         ],
         grafico: {
-          titulo: `Metros por dia: ${nomesSerra} (barras × 10,5 m)`,
+          titulo: `Metros por dia: ${nomesSerra} (barras × 10,5 m${temInfra ? '; infra medido' : ''})`,
           etiquetas: etiquetasSerra,
           series: partesSerra.map((a) => ({
             nome: a,

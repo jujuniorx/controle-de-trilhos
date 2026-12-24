@@ -675,6 +675,8 @@ model GeracaoCarreta {
   /// Onde os trilhos carregados estavam (papel "Dados do carregamento"): subdivisão e km, ex.: 71 e "243+900/244+600".
   sub           String?
   km            String?
+  /// Trilho infra: deixado no trecho a pedido da via. Conta na meta de recolhimento e não na geração.
+  infra         Boolean    @default(false)
   ordem         Int        @default(0)
   criadoEm      DateTime   @default(now())
 
@@ -699,9 +701,11 @@ model ComposicaoDia {
 model TrilhoInfra {
   id         String          @id @default(cuid())
   data       DateTime        @db.Date
-  ativo      ComposicaoAtiva
+  ativo      ComposicaoAtiva?
   trecho     String?
   barras     Int
+  /// Metros medidos; vazio = barras × tamanho padrão.
+  metros     Decimal?        @db.Decimal(12, 2)
   observacao String?
   criadoEm   DateTime        @default(now())
 

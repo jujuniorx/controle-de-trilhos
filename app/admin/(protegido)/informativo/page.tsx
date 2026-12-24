@@ -94,7 +94,7 @@ export default async function InformativoPage({ searchParams }: { searchParams: 
   const linhasQuadro = [
     { rotulo: 'W61', cor: '#e8a33d', destaque: false, dia: { principal: `${barras(r.doDia.w61)} barras`, secundario: `${fmtMetros(r.doDia.w61)} m` }, mes: { principal: `${barras(r.acumMes.w61)} barras`, secundario: `${fmtMetros(r.acumMes.w61)} m` } },
     { rotulo: 'W62', cor: '#16a34a', destaque: false, dia: { principal: `${barras(r.doDia.w62)} barras`, secundario: `${fmtMetros(r.doDia.w62)} m` }, mes: { principal: `${barras(r.acumMes.w62)} barras`, secundario: `${fmtMetros(r.acumMes.w62)} m` } },
-    { rotulo: 'Trilho infra', cor: '#2563eb', destaque: false, dia: { principal: `${barras(r.doDia.infra)} barras`, secundario: `${fmtMetros(r.doDia.infra)} m` }, mes: { principal: `${barras(r.acumMes.infra)} barras`, secundario: `${fmtMetros(r.acumMes.infra)} m` } },
+    { rotulo: 'Trilho infra', cor: '#2563eb', destaque: false, dia: { principal: `${r.doDia.infraBarras.toLocaleString('pt-BR')} barras`, secundario: `${fmtMetros(r.doDia.infra)} m` }, mes: { principal: `${r.acumMes.infraBarras.toLocaleString('pt-BR')} barras`, secundario: `${fmtMetros(r.acumMes.infra)} m` } },
     { rotulo: 'Geração', cor: '#8b93a7', destaque: false, dia: m(r.doDia.geracao), mes: m(r.acumMes.geracao) },
     { rotulo: 'Recolhido (W61 + W62 + infra)', cor: '#16a34a', destaque: true, dia: m(r.doDia.recolhido), mes: m(r.acumMes.recolhido) },
     { rotulo: 'Ainda não chegou', cor: '#e5484d', destaque: true, dia: m(r.doDia.naoChegou), mes: m(r.acumMes.naoChegou) },
@@ -174,9 +174,9 @@ export default async function InformativoPage({ searchParams }: { searchParams: 
           {visiveis.pendente && (<div className="inf-cartao" style={{ animationDelay: '240ms' }}><p className="text-xs uppercase text-ink-muted">Pendente (sobra)</p><p className="text-lg font-semibold text-warn">{fmtMetros(pendente)} m</p></div>)}
           {visiveis.w61 && (<div className="inf-cartao" style={{ animationDelay: '360ms' }}><p className="text-xs uppercase text-ink-muted">Recolhido W61</p><p className="text-lg font-semibold" style={{ color: '#e8a33d' }}>{barras(r.acumAno.w61)} barras</p><p className="text-xs text-ink-muted">{fmtMetros(r.acumAno.w61)} m</p></div>)}
           {visiveis.w62 && (<div className="inf-cartao" style={{ animationDelay: '480ms' }}><p className="text-xs uppercase text-ink-muted">Recolhido W62</p><p className="text-lg font-semibold" style={{ color: '#16a34a' }}>{barras(r.acumAno.w62)} barras</p><p className="text-xs text-ink-muted">{fmtMetros(r.acumAno.w62)} m</p></div>)}
-          {visiveis.infra && (<div className="inf-cartao" style={{ animationDelay: '600ms' }}><p className="text-xs uppercase text-ink-muted">Trilho infra</p><p className="text-lg font-semibold" style={{ color: '#3b82f6' }}>{barras(r.acumAno.infra)} barras</p><p className="text-xs text-ink-muted">{fmtMetros(r.acumAno.infra)} m</p></div>)}
+          {visiveis.infra && (<div className="inf-cartao" style={{ animationDelay: '600ms' }}><p className="text-xs uppercase text-ink-muted">Trilho infra</p><p className="text-lg font-semibold" style={{ color: '#3b82f6' }}>{r.acumAno.infraBarras.toLocaleString('pt-BR')} barras</p><p className="text-xs text-ink-muted">{fmtMetros(r.acumAno.infra)} m</p></div>)}
         </div>
-        <p className="text-xs text-ink-muted">Barras × {METROS_POR_BARRA.toLocaleString('pt-BR')} m. Pendente = meta - recolhido. Trilho infra fica na serra e conta na meta.</p>
+        <p className="text-xs text-ink-muted">W61 e W62: barras × {METROS_POR_BARRA.toLocaleString('pt-BR')} m; trilho infra pela metragem medida. Pendente = meta - recolhido. Trilho infra fica na serra e conta na meta.</p>
       </section>
 
       <section className="card" aria-label="Quadro do dia">

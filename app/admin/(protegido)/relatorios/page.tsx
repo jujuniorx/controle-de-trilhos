@@ -74,6 +74,13 @@ export default async function RelatoriosPage({
       formato: 'PNG',
     },
     {
+      chave: 'trilho-infra',
+      grupo: 'planilha' as const,
+      titulo: 'Trilho infra',
+      descricao: 'Trilhos que não serão recolhidos na serra, por dia e km.',
+      formato: 'PNG',
+    },
+    {
       chave: 'serra',
       grupo: 'planilha' as const,
       titulo: 'Relatório da serra',

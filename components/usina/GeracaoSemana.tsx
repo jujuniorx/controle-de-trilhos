@@ -17,6 +17,7 @@ export interface CarretaSemana {
   deixadaViaM: number | null;
   sub: string | null;
   km: string | null;
+  infra?: boolean;
 }
 
 export interface LiderSemana {
@@ -43,6 +44,8 @@ interface CarretaEditavel {
   /** De onde os trilhos foram carregados: subdivisão e km (papel "Dados do carregamento"). */
   sub: string;
   km: string;
+  /** Trilho infra: deixado no trecho a pedido da via; não conta na geração. */
+  infra: boolean;
 }
 
 interface DiaEditavel {
@@ -75,6 +78,8 @@ function hojeLocal(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+const ehInfra = (c: CarretaEditavel) => c.infra && c.deixadaViaM.trim() !== '';
 
 /** Dia sem nada lançado (nem local, nem corte, nem carreta com algum valor). */
 function diaVazio(x: DiaEditavel): boolean {
@@ -120,6 +125,7 @@ export function GeracaoSemana({
             deixadaViaM: texto(c.deixadaViaM),
             sub: c.sub ?? '',
             km: c.km ?? '',
+            infra: c.infra ?? false,
           })),
         };
       }
@@ -160,7 +166,7 @@ export function GeracaoSemana({
       const perfis = d.carretas.length > 0 ? [...d.carretas[d.carretas.length - 1].perfis] : [];
       // A carreta nova costuma vir da mesma subdivisão da anterior; o km muda.
       const sub = d.carretas.length > 0 ? d.carretas[d.carretas.length - 1].sub : d.sub;
-      const nova: CarretaEditavel = { chave, perfis, quantidade: '', carregamentoM: '', deixadaViaM: '', sub, km: '' };
+      const nova: CarretaEditavel = { chave, perfis, quantidade: '', carregamentoM: '', deixadaViaM: '', sub, km: '', infra: false };
       return { ...atual, [data]: { ...atual[data], [l]: { ...d, carretas: [...d.carretas, nova] } } };
     });
   }
@@ -183,7 +189,7 @@ export function GeracaoSemana({
       const carretas =
         d.carretas.length > 0
           ? d.carretas
-          : anterior.carretas.map((c) => ({ chave: novaChave(), perfis: [...c.perfis], quantidade: '', carregamentoM: '', deixadaViaM: '', sub: c.sub, km: '' }));
+          : anterior.carretas.map((c) => ({ chave: novaChave(), perfis: [...c.perfis], quantidade: '', carregamentoM: '', deixadaViaM: '', sub: c.sub, km: '', infra: false }));
       return { ...atual, [data]: { ...atual[data], [l]: { ...d, local: d.local.trim() ? d.local : anterior.local, sub: d.sub.trim() ? d.sub : anterior.sub, carretas } } };
     });
   }
@@ -203,7 +209,10 @@ export function GeracaoSemana({
               sub: x.sub,
               km: x.km,
               observacao: x.observacao,
-              carretas: x.carretas.map(({ perfis, quantidade, carregamentoM, deixadaViaM, sub, km }) => ({ perfis, quantidade, carregamentoM, deixadaViaM, sub, km })),
+              carretas: x.carretas.map(({ perfis, quantidade, carregamentoM, deixadaViaM, sub, km, infra }) => ({
+                perfis, quantidade, carregamentoM, deixadaViaM, sub, km,
+                infra: infra && deixadaViaM.trim() !== '',
+              })),
             },
           ];
         }),
@@ -219,12 +228,18 @@ export function GeracaoSemana({
   }, [estado, dias, lideres, opcoesPerfis]);
   const outrosPerfis = opcoesPerfis.filter((p) => !maisUsados.includes(p));
 
-  const totaisDia = (x: DiaEditavel) => ({
-    carretas: x.carretas.length,
-    barras: somar(x.carretas.map((c) => c.quantidade)),
-    carregado: somar(x.carretas.map((c) => c.carregamentoM)),
-    deixado: somar(x.carretas.map((c) => c.deixadaViaM)),
-  });
+  const totaisDia = (x: DiaEditavel) => {
+    const conta = x.carretas.filter((c) => !ehInfra(c));
+    const infra = x.carretas.filter(ehInfra);
+    return {
+      carretas: conta.length,
+      barras: somar(conta.map((c) => c.quantidade)),
+      carregado: somar(conta.map((c) => c.carregamentoM)),
+      deixado: somar(conta.map((c) => c.deixadaViaM)),
+      infraM: somar(infra.map((c) => c.deixadaViaM)),
+      infraBarras: somar(infra.map((c) => c.quantidade)),
+    };
+  };
 
   const totaisSemana = (l: string) =>
     dias.reduce(
@@ -286,7 +301,7 @@ export function GeracaoSemana({
             >
               <span className="ger-dia-sigla">{SIGLA_DIA[i] ?? ''}</span>
               <span className="ger-dia-num">{d.data.slice(8, 10)}</span>
-              <span className="ger-dia-tot">{vazio ? 'Vazio' : `${fmtInt(t.carregado + t.deixado)} m`}</span>
+              <span className="ger-dia-tot">{vazio ? 'Vazio' : t.carregado + t.deixado === 0 && t.infraM > 0 ? 'Infra' : `${fmtInt(t.carregado + t.deixado)} m`}</span>
             </button>
           );
         })}
@@ -367,9 +382,15 @@ export function GeracaoSemana({
                   <IconeFechar size={16} />
                 </button>
               </div>
-              {c.carregamentoM.trim() !== '' && (
-                <div className="ger-carga" role="group" aria-label={`Dados do carregamento da carreta ${idx + 1}`}>
-                  <span className="ger-carga-tit">Carregamento</span>
+              {c.deixadaViaM.trim() !== '' && c.carregamentoM.trim() === '' && (
+                <label className="flex min-h-11 items-center gap-2 px-1 text-sm">
+                  <input type="checkbox" className="h-5 w-5" checked={c.infra} onChange={(e) => alterarCarreta(diaAtual.data, liderAtual.valor, c.chave, { infra: e.target.checked })} />
+                  <span>É trilho infra (a via pediu para deixar; não conta na geração)</span>
+                </label>
+              )}
+              {(c.carregamentoM.trim() !== '' || ehInfra(c)) && (
+                <div className="ger-carga" role="group" aria-label={`Dados do local da carreta ${idx + 1}`}>
+                  <span className="ger-carga-tit">{ehInfra(c) ? 'Trilho infra' : 'Carregamento'}</span>
                   <label className="field">
                     <span>Sub</span>
                     <input
@@ -383,7 +404,7 @@ export function GeracaoSemana({
                     />
                   </label>
                   <label className="field">
-                    <span>Km dos trilhos carregados</span>
+                    <span>{ehInfra(c) ? 'Km dos trilhos' : 'Km dos trilhos carregados'}</span>
                     <input
                       value={c.km}
                       onChange={(e) => alterarCarreta(diaAtual.data, liderAtual.valor, c.chave, { km: e.target.value })}
@@ -440,6 +461,7 @@ export function GeracaoSemana({
 
         <p className="ger-rodape">
           Dia: <b>{tot.carretas} {tot.carretas === 1 ? 'carreta' : 'carretas'} · {fmtInt(tot.barras)} barras · {fmt(tot.carregado)} m carregados · {fmt(tot.deixado)} m na via</b>
+          {tot.infraM > 0 && <span className="block">Trilho infra (não conta na geração): {fmtInt(tot.infraBarras)} barras · {fmt(tot.infraM)} m</span>}
         </p>
       </div>
     </div>

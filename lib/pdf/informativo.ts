@@ -92,7 +92,7 @@ export function gerarInformativoPdf(d: DadosInformativoPdf): Buffer {
     cy -= d.cartoes.length > 4 ? 68 : 80;
   }
 
-  p.texto('Barras × 10,5 m. Pendente = meta - recolhido. Trilho infra fica na serra e conta na meta.', MARGEM, 36, 8, 'normal', pal.muda);
+  p.texto('W61 e W62: barras × 10,5 m; trilho infra pela metragem medida. Pendente = meta - recolhido. Trilho infra conta na meta.', MARGEM, 36, 8, 'normal', pal.muda);
   const emitido = `Emitido em ${d.emitidoEm.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}`;
   p.texto(emitido, L - MARGEM - emitido.length * 4.2, 36, 8, 'normal', pal.muda);
 

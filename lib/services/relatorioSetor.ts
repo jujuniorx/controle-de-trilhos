@@ -1,3 +1,4 @@
+import { lancamentosInfra } from '@/lib/services/trilhoInfra';
 import { prisma } from '@/lib/db';
 import { dataQueVale, filtroDataQueVale } from '@/lib/domain/dataQueVale';
 import { buscarMovimentacoesRelatorio, pesoMovimentacao } from '@/lib/services/relatorio';
@@ -186,14 +187,15 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
         where: { data: faixa(inicio, fim) },
         select: { data: true, barras: true, ativo: true },
       });
-      const infra = await prisma.trilhoInfra.findMany({ where: { data: faixa(inicio, fim) }, select: { data: true, barras: true } });
+      const { gte, lte } = faixa(inicio, fim);
+      const infra = await lancamentosInfra(gte, lte);
       const { metrosPorBarra } = await parametros();
       return [
         ...linhas.map((l) => {
           const barras = l.barras ?? 0;
           return { data: l.data, valores: [barras, barras * metrosPorBarra, l.ativo === 'W61' ? barras : 0, l.ativo === 'W62' ? barras : 0, 0] };
         }),
-        ...infra.map((i) => ({ data: i.data, valores: [i.barras, i.barras * metrosPorBarra, 0, 0, i.barras] })),
+        ...infra.map((i) => ({ data: new Date(`${i.data}T00:00:00Z`), valores: [i.barras, i.metros, 0, 0, i.barras] })),
       ];
     },
   },

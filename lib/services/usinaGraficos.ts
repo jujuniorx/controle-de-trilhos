@@ -1,3 +1,4 @@
+import { contaNaGeracao } from '@/lib/domain/trilhoInfra';
 // Séries diárias do mês para os gráficos da one page da usina. Datas 'AAAA-MM-DD', sem fuso.
 import { prisma } from '@/lib/db';
 import { inicioDaSemana, intervaloDoPeriodo } from '@/lib/usina/periodo';
@@ -35,9 +36,9 @@ export async function seriesDaSemana(data: string) {
     const i = indice(g.data);
     if (i < 0) continue;
     geraCorte[i] += num(g.corteM);
-    for (const c of g.carretas) {
-      geraCarregado[i] += num(c.carregamentoM);
-      geraDeixado[i] += num(c.deixadaViaM);
+    for (const c of g.carretas.map(contaNaGeracao)) {
+      geraCarregado[i] += c.carregamentoM;
+      geraDeixado[i] += c.deixadaViaM;
     }
   }
 

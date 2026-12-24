@@ -181,8 +181,12 @@ async function gravarItem(i: ItemImportado): Promise<string | null> {
     const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
     // Carretas da planilha substituem as do dia; sub e km digitados à mão continuam, na mesma ordem.
     const carretas = i.carretas.length
-      ? i.carretas.map((c, k) => ({ ...c, sub: a?.carretas[k]?.sub ?? null, km: a?.carretas[k]?.km ?? null }))
-      : (a?.carretas ?? []).map((c) => ({ perfis: c.perfis, quantidade: c.quantidade, carregamentoM: num(c.carregamentoM), deixadaViaM: num(c.deixadaViaM), sub: c.sub, km: c.km }));
+      ? i.carretas.map((c, k) => {
+          // A marca de trilho infra (com sub e km) acompanha a linha de mesma metragem deixada na via.
+          const infra = c.carregamentoM === null ? a?.carretas.find((x) => x.infra && num(x.deixadaViaM) === c.deixadaViaM) : undefined;
+          return infra ? { ...c, infra: true, sub: infra.sub, km: infra.km } : { ...c, sub: a?.carretas[k]?.sub ?? null, km: a?.carretas[k]?.km ?? null };
+        })
+      : (a?.carretas ?? []).map((c) => ({ perfis: c.perfis, quantidade: c.quantidade, carregamentoM: num(c.carregamentoM), deixadaViaM: num(c.deixadaViaM), sub: c.sub, km: c.km, infra: c.infra }));
     await salvarGeracaoDia(i.data, i.lider, { local: i.local ?? a?.local ?? null, corteM: i.corteM ?? num(a?.corteM), sub: a?.sub ?? null, km: a?.km ?? null, observacao: a?.observacao ?? i.observacao, carretas });
   } else {
     // O ciclo (chegada, B.O., partida, carregado) continua o do lançamento mais recente até o dia.

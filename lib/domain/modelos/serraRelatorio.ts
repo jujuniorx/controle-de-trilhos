@@ -22,7 +22,7 @@ export function modeloRelatorioSerra(r: RelatorioSerra, id: string, ctx: Context
   let acum = 0;
   r.meses.forEach((m) => {
     const mes = Number(m.mes.slice(5, 7));
-    acum += (m.w61 + m.w62 + m.infra) * r.metrosPorBarra;
+    acum += (m.w61 + m.w62) * r.metrosPorBarra + m.infraM;
     real.push({ dia: mes === mesAte && anoAte === r.ano ? diaDoAno(r.ano, mes, diaAte) : fimDoMes(r.ano, mes), valor: acum });
   });
   const { topo, passo } = eixoDaCurva(Math.max(r.metaM, r.metros.total), 10000);
@@ -43,7 +43,7 @@ export function modeloRelatorioSerra(r: RelatorioSerra, id: string, ctx: Context
       { rotulo: 'Recolhido', valor: formatarNumero(r.metros.total, 1), unidade: 'm', detalhe: `${formatarNumero(r.percentualMeta, 1)}% da meta` },
       { rotulo: 'Pendente', valor: formatarNumero(r.pendenteM, 1), unidade: 'm', detalhe: 'meta menos recolhido' },
     ],
-    notaDestaques: '1 barra = 10,5 m',
+    notaDestaques: r.totalBarras.infra > 0 ? '1 barra = 10,5 m; trilho infra pela metragem medida' : '1 barra = 10,5 m',
     secao: {
       titulo: 'Barras recolhidas por composição',
       legenda: LEGENDA_SO_AZUL('Barras'),

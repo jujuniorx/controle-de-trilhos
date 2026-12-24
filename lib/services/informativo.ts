@@ -1,3 +1,5 @@
+import { metrosGeracao } from '@/lib/domain/trilhoInfra';
+import { lancamentosInfra } from '@/lib/services/trilhoInfra';
 import { prisma } from '@/lib/db';
 import { chaveLocal } from '@/lib/domain/local';
 
@@ -19,9 +21,9 @@ export function cidadeDaOrigem(origem: string | null | undefined): 'EVANGELISTA'
 }
 
 
-export interface Quadro { geracao: number; w61: number; w62: number; infra: number; recebido: number; recolhido: number; naoChegou: number }
+export interface Quadro { geracao: number; w61: number; w62: number; infra: number; infraBarras: number; recebido: number; recolhido: number; naoChegou: number }
 
-const vazio = (): Quadro => ({ geracao: 0, w61: 0, w62: 0, infra: 0, recebido: 0, recolhido: 0, naoChegou: 0 });
+const vazio = (): Quadro => ({ geracao: 0, w61: 0, w62: 0, infra: 0, infraBarras: 0, recebido: 0, recolhido: 0, naoChegou: 0 });
 
 export async function informativoDoAno(ano: number, dia: string) {
   const [metas, fatores] = await Promise.all([metasDoAno(ano), parametros()]);
@@ -33,11 +35,11 @@ export async function informativoDoAno(ano: number, dia: string) {
     // Os metros da geração estão nas carretas (GeracaoCarreta); as colunas do dia são legado e só valem sem carretas.
     prisma.geracaoDia.findMany({
       where: { data: { gte: inicio, lt: fim } },
-      select: { data: true, carregamentoM: true, deixadaViaM: true, carretas: { select: { carregamentoM: true, deixadaViaM: true } } },
+      select: { data: true, carregamentoM: true, deixadaViaM: true, carretas: { select: { carregamentoM: true, deixadaViaM: true, infra: true } } },
     }),
     prisma.composicaoDia.findMany({ where: { data: { gte: inicio, lt: fim } }, select: { data: true, ativo: true, barras: true } }),
     prisma.recolhimentoSerra.findMany({ where: { data: { gte: inicio, lt: fim } }, select: { data: true, unidades: true } }),
-    prisma.trilhoInfra.findMany({ where: { data: { gte: inicio, lt: fim } }, select: { data: true, barras: true } }),
+    lancamentosInfra(inicio, new Date(fim.getTime() - 86_400_000)),
     prisma.grupo.findMany({
       where: { movimentacao: { tipo: 'RECEBIMENTO', origem: { not: null } } },
       select: { metrosTotal: true, movimentacao: { select: { origem: true, dataMovimentacao: true } } },
@@ -67,7 +69,7 @@ export async function informativoDoAno(ano: number, dia: string) {
 
   for (const g of geracoes) {
     const v = g.carretas.length > 0
-      ? g.carretas.reduce((t, c) => t + Number(c.carregamentoM ?? 0) + Number(c.deixadaViaM ?? 0), 0)
+      ? metrosGeracao(g.carretas)
       : Number(g.carregamentoM ?? 0) + Number(g.deixadaViaM ?? 0);
     meses[mesDe(g.data)].geracao += v;
     tocar(g.data).geracao += v;
@@ -84,9 +86,11 @@ export async function informativoDoAno(ano: number, dia: string) {
     tocar(r.data).recolhido += m;
   }
   for (const i of infra) {
-    const m = i.barras * METROS_POR_BARRA;
-    meses[mesDe(i.data)].infra += m;
-    tocar(i.data).infra += m;
+    const data = new Date(`${i.data}T00:00:00Z`);
+    for (const q of [meses[mesDe(data)], tocar(data)]) {
+      q.infra += i.metros;
+      q.infraBarras += i.barras;
+    }
   }
   for (const g of recebidosSistema) {
     if (!cidadeDaOrigem(g.movimentacao.origem)) continue;
@@ -106,7 +110,7 @@ export async function informativoDoAno(ano: number, dia: string) {
   for (const q of [...meses, ...porDia.values()]) fecharRecolhido(q);
 
   const somar = (lista: Quadro[]): Quadro =>
-    lista.reduce((t, q) => ({ geracao: t.geracao + q.geracao, w61: t.w61 + q.w61, w62: t.w62 + q.w62, infra: t.infra + q.infra, recebido: t.recebido + q.recebido, recolhido: t.recolhido + q.recolhido, naoChegou: t.naoChegou + q.naoChegou }), vazio());
+    lista.reduce((t, q) => ({ geracao: t.geracao + q.geracao, w61: t.w61 + q.w61, w62: t.w62 + q.w62, infra: t.infra + q.infra, infraBarras: t.infraBarras + q.infraBarras, recebido: t.recebido + q.recebido, recolhido: t.recolhido + q.recolhido, naoChegou: t.naoChegou + q.naoChegou }), vazio());
 
   const doDia = porDia.get(dia) ?? vazio();
   const prefixo = dia.slice(0, 7);

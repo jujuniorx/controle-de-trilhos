@@ -38,8 +38,8 @@ describe('trilho infra no informativo', () => {
   it('é uma série própria, azul, e vem marcada por padrão', () => {
     expect(parseSeries(undefined)).toEqual(['w61', 'w62', 'infra']);
     expect(rotuloFiltro(['w61', 'w62', 'infra'])).toBe('Total');
-    const vazio = { geracao: 0, w61: 0, w62: 0, infra: 0, recebido: 0, recolhido: 0, naoChegou: 0 };
-    const meses = Array.from({ length: 12 }, (_, i) => (i === 11 ? { ...vazio, infra: 105 } : { ...vazio }));
+    const vazio = { geracao: 0, w61: 0, w62: 0, infra: 0, infraBarras: 0, recebido: 0, recolhido: 0, naoChegou: 0 };
+    const meses = Array.from({ length: 12 }, (_, i) => (i === 11 ? { ...vazio, infra: 105, infraBarras: 10 } : { ...vazio }));
     const g = montarGrafico(meses, ['infra'], 'barras');
     expect(g.indices).toEqual([11]);
     expect(g.series[0]).toMatchObject({ rotulo: 'Trilho infra', cor: '#2563eb', valores: [10] });

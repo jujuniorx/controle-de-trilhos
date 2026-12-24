@@ -39,12 +39,14 @@ export function rotuloFiltro(chaves: ChaveSerie[]): string {
 export function montarGrafico(meses: Quadro[], chaves: ChaveSerie[], unidade: Unidade): { indices: number[]; series: SerieGrafico[] } {
   const fator = unidade === 'barras' ? 1 / METROS_POR_BARRA : 1;
   const valorDe = (m: Quadro, c: ChaveSerie) => m[c];
+  // Em barras, o trilho infra usa as barras contadas no romaneio (não são de 10,5 m).
+  const naUnidade = (m: Quadro, c: ChaveSerie) => (c === 'infra' && unidade === 'barras' ? m.infraBarras : valorDe(m, c) * fator);
   const indices = meses.map((_, i) => i).filter((i) => chaves.some((c) => valorDe(meses[i], c) > 0));
   const series: SerieGrafico[] = chaves.map((chave) => ({
     chave,
     rotulo: ROTULOS[chave],
     cor: CORES[chave],
-    valores: indices.map((i) => valorDe(meses[i], chave) * fator),
+    valores: indices.map((i) => naUnidade(meses[i], chave)),
   }));
   return { indices, series };
 }

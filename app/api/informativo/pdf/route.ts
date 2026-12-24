@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
       ...(visiveis.meta ? [{ rotulo: 'Meta de recolhimento', valor: `${fmtMetros(META_RECOLHIMENTO_M)} m`, cor }] : []),
       ...(visiveis.w61 ? [{ rotulo: 'Recolhido W61', valor: `${barras(r.acumAno.w61)} barras`, detalhe: `${fmtMetros(r.acumAno.w61)} m`, cor: '#e8a33d' }] : []),
       ...(visiveis.w62 ? [{ rotulo: 'Recolhido W62', valor: `${barras(r.acumAno.w62)} barras`, detalhe: `${fmtMetros(r.acumAno.w62)} m`, cor: '#16a34a' }] : []),
-      ...(visiveis.infra ? [{ rotulo: 'Trilho infra', valor: `${barras(r.acumAno.infra)} barras`, detalhe: `${fmtMetros(r.acumAno.infra)} m`, cor: '#2563eb' }] : []),
+      ...(visiveis.infra ? [{ rotulo: 'Trilho infra', valor: `${r.acumAno.infraBarras.toLocaleString('pt-BR')} barras`, detalhe: `${fmtMetros(r.acumAno.infra)} m`, cor: '#2563eb' }] : []),
       ...(visiveis.pendente ? [{ rotulo: 'Pendente (sobra)', valor: `${fmtMetros(pendente)} m`, cor: '#f59e0b' }] : []),
     ],
   });

@@ -19,7 +19,7 @@ export const BASE_RELATORIO_ANTERIOR: { mes: string; ativo: Composicao; barras: 
 export const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 export const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
-export interface MesSerra { mes: string; rotulo: string; w61: number; w62: number; infra: number }
+export interface MesSerra { mes: string; rotulo: string; w61: number; w62: number; infra: number; /** Metros medidos do trilho infra no mês. */ infraM: number }
 
 export interface RelatorioSerra {
   ano: number;
@@ -56,7 +56,7 @@ export function montarRelatorioSerra(
   linhas: LinhaComposicao[],
   ate: string,
   base = BASE_RELATORIO_ANTERIOR,
-  opcoes: { metaM?: number; metrosPorBarra?: number; infra?: { data: string; barras: number }[] } = {},
+  opcoes: { metaM?: number; metrosPorBarra?: number; infra?: { data: string; barras: number; metros?: number }[] } = {},
 ): RelatorioSerra {
   const META = opcoes.metaM ?? META_RECOLHIMENTO_M;
   const M_BARRA = opcoes.metrosPorBarra ?? METROS_POR_BARRA;
@@ -78,10 +78,13 @@ export function montarRelatorioSerra(
     soma.set(k, b.barras);
     usouBase = true;
   }
+  // O trilho infra guarda os metros medidos no romaneio; sem eles, vale barras × tamanho padrão.
+  const metrosInfra = new Map<string, number>();
   for (const l of opcoes.infra ?? []) {
     if (!l.data.startsWith(String(ano)) || l.data > ate) continue;
-    const k = `${l.data.slice(0, 7)}|infra`;
-    soma.set(k, (soma.get(k) ?? 0) + l.barras);
+    const mes = l.data.slice(0, 7);
+    soma.set(`${mes}|infra`, (soma.get(`${mes}|infra`) ?? 0) + l.barras);
+    metrosInfra.set(mes, Math.round(((metrosInfra.get(mes) ?? 0) + (l.metros ?? l.barras * M_BARRA)) * 100) / 100);
   }
   const valor = (mes: string, a: Composicao | 'infra') => soma.get(`${mes}|${a}`) ?? 0;
 
@@ -89,10 +92,10 @@ export function montarRelatorioSerra(
   const todos = Array.from({ length: Number(mesAte.slice(5, 7)) }, (_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`);
   const primeiro = todos.findIndex((m) => valor(m, 'W61') > 0 || valor(m, 'W62') > 0 || valor(m, 'infra') > 0);
   const lista = primeiro < 0 ? [] : todos.slice(primeiro);
-  const meses = lista.map((mes) => ({ mes, rotulo: MESES_CURTOS[Number(mes.slice(5, 7)) - 1], w61: valor(mes, 'W61'), w62: valor(mes, 'W62'), infra: valor(mes, 'infra') }));
+  const meses = lista.map((mes) => ({ mes, rotulo: MESES_CURTOS[Number(mes.slice(5, 7)) - 1], w61: valor(mes, 'W61'), w62: valor(mes, 'W62'), infra: valor(mes, 'infra'), infraM: metrosInfra.get(mes) ?? 0 }));
 
   const totalBarras = { w61: meses.reduce((t, m) => t + m.w61, 0), w62: meses.reduce((t, m) => t + m.w62, 0), infra: meses.reduce((t, m) => t + m.infra, 0) };
-  const metros = { w61: totalBarras.w61 * M_BARRA, w62: totalBarras.w62 * M_BARRA, infra: totalBarras.infra * M_BARRA, total: 0 };
+  const metros = { w61: totalBarras.w61 * M_BARRA, w62: totalBarras.w62 * M_BARRA, infra: Math.round(meses.reduce((t, m) => t + m.infraM, 0) * 100) / 100, total: 0 };
   metros.total = metros.w61 + metros.w62 + metros.infra;
   const mes0 = Number(mesAte.slice(5, 7)) - 1;
   const fechou = Number(ate.slice(8, 10)) >= ultimoDiaDoMes(ano, mes0);

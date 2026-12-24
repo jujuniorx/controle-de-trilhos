@@ -116,7 +116,7 @@ export function GraficoSerra({ r, id }: { r: RelatorioSerra; id?: string }) {
 
       {/* rodapé */}
       <text x={96} y={883} fontSize={18} fill={COR.texto}>{linha1}</text>
-      <text x={96} y={908} fontSize={18} fill={COR.texto}>1 barra = 10,5 m · pendente = meta − recolhido</text>
+      <text x={96} y={908} fontSize={18} fill={COR.texto}>1 barra = 10,5 m{temInfra ? ' (trilho infra pela metragem medida)' : ''} · pendente = meta − recolhido</text>
       <text x={96} y={933} fontSize={15} fill={COR.muda}>{fonte}</text>
     </svg>
   );

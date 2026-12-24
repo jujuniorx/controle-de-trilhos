@@ -1,3 +1,5 @@
+import { contaNaGeracao, metrosGeracao } from '@/lib/domain/trilhoInfra';
+import { lancamentosInfra } from '@/lib/services/trilhoInfra';
 import { guardarNaLixeira } from '@/lib/services/descarte';
 import { aprendidoDoSetor, ensinar } from '@/lib/services/aprendizado';
 import { chaveObservacao } from '@/lib/domain/fraseGerencial';
@@ -223,7 +225,9 @@ export async function geracaoDoPeriodo(periodo: Periodo | Faixa, data: string) {
   const soma = (lista: typeof dias, lider: LiderValor) => {
     const do_ = lista.filter((x) => x.lider === lider);
     const carretas = do_.flatMap((x) => x.carretas);
-    const numC = (f: (c: (typeof carretas)[number]) => unknown) => carretas.reduce((acc, c) => acc + Number(f(c) ?? 0), 0);
+    // O trilho infra (linha marcada) não conta na geração.
+    const contadas = carretas.map(contaNaGeracao);
+    const numC = (f: (c: (typeof contadas)[number]) => number) => contadas.reduce((acc, c) => acc + f(c), 0);
     return {
       corteM: round2(do_.reduce((acc, x) => acc + Number(x.corteM ?? 0), 0)),
       carregamentoM: round2(numC((c) => c.carregamentoM)),
@@ -257,6 +261,8 @@ export interface CarretaGeracaoValor {
   /** Subdivisão e km de onde os trilhos foram carregados (só quando há carregamento). */
   sub: string | null;
   km: string | null;
+  /** Trilho infra: fica no trecho a pedido da via; conta na meta de recolhimento e não na geração. */
+  infra?: boolean;
 }
 
 /**
@@ -292,10 +298,11 @@ export async function geracaoDaSemana(semana: string) {
               deixadaViaM: c.deixadaViaM != null ? Number(c.deixadaViaM) : null,
               sub: c.sub ?? null,
               km: c.km ?? null,
+              infra: c.infra,
             })),
-            carregamentoM: round2(soma((c) => c.carregamentoM)),
-            deixadaViaM: round2(soma((c) => c.deixadaViaM)),
-            quantidade: soma((c) => c.quantidade),
+            carregamentoM: round2(soma((c) => contaNaGeracao(c).carregamentoM)),
+            deixadaViaM: round2(soma((c) => contaNaGeracao(c).deixadaViaM)),
+            quantidade: soma((c) => contaNaGeracao(c).quantidade),
           },
         ];
       }),
@@ -968,12 +975,11 @@ export async function totaisDoAnoAte(data: string) {
     prisma.geracaoDia.findMany({ where: { data: faixa }, include: { carretas: true } }),
     prisma.composicaoDia.findMany({ where: { data: faixa }, select: { ativo: true, barras: true } }),
     prisma.caminhaoSoldaDia.findMany({ where: { data: faixa }, select: { caminhao: true, producaoDiaria: true } }),
-    prisma.trilhoInfra.aggregate({ where: { data: faixa }, _sum: { barras: true } }),
+    lancamentosInfra(faixa.gte, faixa.lte),
   ]);
-  const metrosGeracao = round2(
-    ger.reduce((t, x) => t + x.carretas.reduce((a, c) => a + Number(c.carregamentoM ?? 0) + Number(c.deixadaViaM ?? 0), 0), 0),
-  );
-  const barrasSerra = serra.reduce((t, x) => t + (x.barras ?? 0), 0) + (infra._sum.barras ?? 0);
+  const geracaoM = metrosGeracao(ger.flatMap((x) => x.carretas));
+  const barrasSerra = serra.reduce((t, x) => t + (x.barras ?? 0), 0);
+  const metrosInfra = infra.reduce((t, x) => t + x.metros, 0);
   const producaoCaminhao = (c: string) => cam.filter((x) => x.caminhao === c).reduce((t, x) => t + (x.producaoDiaria ?? 0), 0);
   return {
     ano,
@@ -981,8 +987,8 @@ export async function totaisDoAnoAte(data: string) {
     fim: data,
     soldas: est._sum.soldas ?? 0,
     cortes: est._sum.cortes ?? 0,
-    metrosGeracao,
-    metrosSerra: round2(barrasSerra * METROS_POR_BARRA),
+    metrosGeracao: geracaoM,
+    metrosSerra: round2(barrasSerra * METROS_POR_BARRA + metrosInfra),
     caminhoes: CAMINHOES_ATIVOS.map((c) => ({ caminhao: c, soldas: producaoCaminhao(c) })),
   };
 }
