@@ -103,7 +103,7 @@ export function modeloSerra(r: RelatorioSetor, id: string, ctx: ContextoModelo):
   const { topo, passo } = eixoDaCurva(Math.max(META_RECOLHIMENTO_M, totM), 10000);
   const ano = r.periodo.ano;
   return {
-    ...base(r, id, ctx, 'Controle de Trilhos, recolhimento da serra lançado na Usina (W61 e W62)'),
+    ...base(r, id, ctx, `Controle de Trilhos, recolhimento da serra lançado na Usina (W61${composicoes.length > 2 ? ', W62 e trilho infra' : ' e W62'})`),
     destaques,
     secao: {
       titulo: 'Barras recolhidas por composição',
@@ -113,7 +113,7 @@ export function modeloSerra(r: RelatorioSetor, id: string, ctx: ContextoModelo):
       casas: 0,
     },
     observacao: ctx.observacao,
-    calor: calorDeVolume(r, porMes ? 'Barras por mês' : 'Barras por dia', composicoes.map((c) => ({ nome: c.nome, valor: (i) => r.linhas[i].valores[c.col] ?? 0 })), 'barras'),
+    calor: calorDeVolume(r, porMes ? 'Barras por mês' : 'Barras por dia', composicoes.map((c) => ({ nome: c.col === 4 ? 'Infra' : c.nome, valor: (i) => r.linhas[i].valores[c.col] ?? 0 })), 'barras'),
     curva: porMes
       ? {
           titulo: 'Curva do ano: recolhido x meta',
