@@ -67,6 +67,13 @@ export default async function RelatoriosPage({
       formato: 'PNG',
     },
     {
+      chave: 'dashboard-usina',
+      grupo: 'planilha' as const,
+      titulo: 'Dashboard da usina',
+      descricao: 'A imagem do e-mail diário: produção, produtividade e retrabalho.',
+      formato: 'PNG',
+    },
+    {
       chave: 'serra',
       grupo: 'planilha' as const,
       titulo: 'Relatório da serra',

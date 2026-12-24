@@ -54,7 +54,7 @@ async function lancamentos(inicio: string, fim: string): Promise<DiaLancado[]> {
   return [...mapa.values()];
 }
 
-async function apurar(ano: number, inicio: string, fim: string): Promise<DiaApurado[]> {
+export async function apurar(ano: number, inicio: string, fim: string): Promise<DiaApurado[]> {
   const [lancados, metas] = await Promise.all([lancamentos(inicio, fim), metasDoAno(ano)]);
   const feriados = conjuntoFeriados();
   return apurarDias(ano, lancados, { meses: metas.estaleiro.meses, desafio: metas.estaleiro.desafioMeses }, (d) => ehDiaUtil(d, feriados) && !ehFeriadoNacional(d));

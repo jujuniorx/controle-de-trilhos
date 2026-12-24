@@ -51,10 +51,10 @@ export function CentralRelatorios({ relatorios, anos, hoje }: { relatorios: Rela
   const painel = atual && (
     <div className="painel-gerar" aria-live="polite">
       <p className="field-label">{atual.titulo} · período</p>
-      {atual.chave === 'serra' || atual.chave === 'estoque' || atual.chave === 'rde' ? (
+      {atual.chave === 'serra' || atual.chave === 'estoque' || atual.chave === 'rde' || atual.chave === 'dashboard-usina' ? (
         <div className="painel-gerar-campos">
           <label className="flex flex-col gap-1">
-            <span className="field-label">{atual.chave === 'serra' ? 'Até o dia' : 'Posição em'}</span>
+            <span className="field-label">{atual.chave === 'serra' || atual.chave === 'dashboard-usina' ? 'Até o dia' : 'Posição em'}</span>
             <input type="date" value={atual.chave === 'rde' && ate > ontem ? ontem : ate} max={atual.chave === 'rde' ? ontem : hoje} onChange={(e) => setAte(e.target.value || hoje)} className="h-11" />
           </label>
           <Link href={`/admin/relatorios/${atual.chave}?ate=${atual.chave === 'rde' && ate > ontem ? ontem : ate}`} className="btn btn-primary h-11">
