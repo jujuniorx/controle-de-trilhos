@@ -178,17 +178,23 @@ const DEFINICOES: Record<SetorSlug, DefinicaoSetor> = {
       // 2-3: barras de cada composição.
       { rotulo: 'Barras W61', casas: 0, unidade: 'und' },
       { rotulo: 'Barras W62', casas: 0, unidade: 'und' },
+      // 4: trilho infra (fica na serra, conta na meta).
+      { rotulo: 'Barras trilho infra', casas: 0, unidade: 'und' },
     ],
     coletar: async (inicio, fim) => {
       const linhas = await prisma.composicaoDia.findMany({
         where: { data: faixa(inicio, fim) },
         select: { data: true, barras: true, ativo: true },
       });
+      const infra = await prisma.trilhoInfra.findMany({ where: { data: faixa(inicio, fim) }, select: { data: true, barras: true } });
       const { metrosPorBarra } = await parametros();
-      return linhas.map((l) => {
-        const barras = l.barras ?? 0;
-        return { data: l.data, valores: [barras, barras * metrosPorBarra, l.ativo === 'W61' ? barras : 0, l.ativo === 'W62' ? barras : 0] };
-      });
+      return [
+        ...linhas.map((l) => {
+          const barras = l.barras ?? 0;
+          return { data: l.data, valores: [barras, barras * metrosPorBarra, l.ativo === 'W61' ? barras : 0, l.ativo === 'W62' ? barras : 0, 0] };
+        }),
+        ...infra.map((i) => ({ data: i.data, valores: [i.barras, i.barras * metrosPorBarra, 0, 0, i.barras] })),
+      ];
     },
   },
 

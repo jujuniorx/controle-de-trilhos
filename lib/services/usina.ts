@@ -963,16 +963,17 @@ export async function salvarEscalaDoMes(
 export async function totaisDoAnoAte(data: string) {
   const ano = data.slice(0, 4);
   const faixa = { gte: dataBanco(`${ano}-01-01`), lte: dataBanco(data) };
-  const [est, ger, serra, cam] = await Promise.all([
+  const [est, ger, serra, cam, infra] = await Promise.all([
     prisma.estaleiroDia.aggregate({ where: { data: faixa }, _sum: { soldas: true, cortes: true } }),
     prisma.geracaoDia.findMany({ where: { data: faixa }, include: { carretas: true } }),
     prisma.composicaoDia.findMany({ where: { data: faixa }, select: { ativo: true, barras: true } }),
     prisma.caminhaoSoldaDia.findMany({ where: { data: faixa }, select: { caminhao: true, producaoDiaria: true } }),
+    prisma.trilhoInfra.aggregate({ where: { data: faixa }, _sum: { barras: true } }),
   ]);
   const metrosGeracao = round2(
     ger.reduce((t, x) => t + x.carretas.reduce((a, c) => a + Number(c.carregamentoM ?? 0) + Number(c.deixadaViaM ?? 0), 0), 0),
   );
-  const barrasSerra = serra.reduce((t, x) => t + (x.barras ?? 0), 0);
+  const barrasSerra = serra.reduce((t, x) => t + (x.barras ?? 0), 0) + (infra._sum.barras ?? 0);
   const producaoCaminhao = (c: string) => cam.filter((x) => x.caminhao === c).reduce((t, x) => t + (x.producaoDiaria ?? 0), 0);
   return {
     ano,

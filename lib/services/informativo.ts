@@ -8,6 +8,7 @@ import { chaveLocal } from '@/lib/domain/local';
  */
 
 export { METROS_POR_UNIDADE, METROS_POR_BARRA, META_RECOLHIMENTO_M } from '@/lib/domain/informativo';
+import { fecharRecolhido } from '@/lib/domain/informativo';
 import { metasDoAno, parametros } from '@/lib/services/configuracao';
 /** Cidade da serra a partir da origem gravada (aceita variações como "EVANGELISTA DE SOUZA"). */
 export function cidadeDaOrigem(origem: string | null | undefined): 'EVANGELISTA' | 'PARATINGA' | null {
@@ -18,9 +19,9 @@ export function cidadeDaOrigem(origem: string | null | undefined): 'EVANGELISTA'
 }
 
 
-export interface Quadro { geracao: number; w61: number; w62: number; recebido: number; recolhido: number; naoChegou: number }
+export interface Quadro { geracao: number; w61: number; w62: number; infra: number; recebido: number; recolhido: number; naoChegou: number }
 
-const vazio = (): Quadro => ({ geracao: 0, w61: 0, w62: 0, recebido: 0, recolhido: 0, naoChegou: 0 });
+const vazio = (): Quadro => ({ geracao: 0, w61: 0, w62: 0, infra: 0, recebido: 0, recolhido: 0, naoChegou: 0 });
 
 export async function informativoDoAno(ano: number, dia: string) {
   const [metas, fatores] = await Promise.all([metasDoAno(ano), parametros()]);
@@ -28,7 +29,7 @@ export async function informativoDoAno(ano: number, dia: string) {
   const { metrosPorBarra: METROS_POR_BARRA, metrosPorUnidade: METROS_POR_UNIDADE } = fatores;
   const inicio = new Date(Date.UTC(ano, 0, 1));
   const fim = new Date(Date.UTC(ano + 1, 0, 1));
-  const [geracoes, composicoes, recolhidos, recebidosSistema, historico, movs] = await Promise.all([
+  const [geracoes, composicoes, recolhidos, infra, recebidosSistema, historico, movs] = await Promise.all([
     // Os metros da geração estão nas carretas (GeracaoCarreta); as colunas do dia são legado e só valem sem carretas.
     prisma.geracaoDia.findMany({
       where: { data: { gte: inicio, lt: fim } },
@@ -36,6 +37,7 @@ export async function informativoDoAno(ano: number, dia: string) {
     }),
     prisma.composicaoDia.findMany({ where: { data: { gte: inicio, lt: fim } }, select: { data: true, ativo: true, barras: true } }),
     prisma.recolhimentoSerra.findMany({ where: { data: { gte: inicio, lt: fim } }, select: { data: true, unidades: true } }),
+    prisma.trilhoInfra.findMany({ where: { data: { gte: inicio, lt: fim } }, select: { data: true, barras: true } }),
     prisma.grupo.findMany({
       where: { movimentacao: { tipo: 'RECEBIMENTO', origem: { not: null } } },
       select: { metrosTotal: true, movimentacao: { select: { origem: true, dataMovimentacao: true } } },
@@ -81,6 +83,11 @@ export async function informativoDoAno(ano: number, dia: string) {
     meses[mesDe(r.data)].recolhido += m;
     tocar(r.data).recolhido += m;
   }
+  for (const i of infra) {
+    const m = i.barras * METROS_POR_BARRA;
+    meses[mesDe(i.data)].infra += m;
+    tocar(i.data).infra += m;
+  }
   for (const g of recebidosSistema) {
     if (!cidadeDaOrigem(g.movimentacao.origem)) continue;
     const data = g.movimentacao.dataMovimentacao;
@@ -95,14 +102,11 @@ export async function informativoDoAno(ano: number, dia: string) {
     meses[mesDe(h.data)].recebido += m;
     tocar(h.data).recebido += m;
   }
-  // Recolhido = W61 + W62 (composição diária). A planilha da serra não tem recolhimento de 2026.
-  for (const q of [...meses, ...porDia.values()]) {
-    q.recolhido = q.w61 + q.w62;
-    q.naoChegou = Math.max(q.recolhido - q.recebido, 0);
-  }
+  // Recolhido = W61 + W62 (composição diária) + trilho infra. A planilha da serra não tem recolhimento de 2026.
+  for (const q of [...meses, ...porDia.values()]) fecharRecolhido(q);
 
   const somar = (lista: Quadro[]): Quadro =>
-    lista.reduce((t, q) => ({ geracao: t.geracao + q.geracao, w61: t.w61 + q.w61, w62: t.w62 + q.w62, recebido: t.recebido + q.recebido, recolhido: t.recolhido + q.recolhido, naoChegou: t.naoChegou + q.naoChegou }), vazio());
+    lista.reduce((t, q) => ({ geracao: t.geracao + q.geracao, w61: t.w61 + q.w61, w62: t.w62 + q.w62, infra: t.infra + q.infra, recebido: t.recebido + q.recebido, recolhido: t.recolhido + q.recolhido, naoChegou: t.naoChegou + q.naoChegou }), vazio());
 
   const doDia = porDia.get(dia) ?? vazio();
   const prefixo = dia.slice(0, 7);

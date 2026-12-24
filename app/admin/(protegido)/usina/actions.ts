@@ -1,5 +1,6 @@
 'use server';
 
+import { apagarTrilhoInfra, lancarTrilhoInfra } from '@/lib/services/trilhoInfra';
 import { ehMotivoTrilheiro } from '@/lib/domain/motivosTrilheiro';
 
 import { CARGAS_GIRO, TRILHEIROS_GIRO, salvarCargaGiro, type TrilheiroGiroCod } from '@/lib/services/relatorioTrilheiros';
@@ -607,4 +608,26 @@ export async function ensinarFraseAction(setor: string, observacao: string, fras
   await ensinar(alvo, obs, { frase: frase === null ? null : String(frase).replace(/\s+/g, ' ').trim().slice(0, 400) }, sessao.nome);
   atualizar();
   return { ok: true };
+}
+
+/** Trilho da serra que a via pediu para deixar no local. Conta na meta de recolhimento. */
+export async function lancarTrilhoInfraAction(_: ResultadoUsina | undefined, formData: FormData): Promise<ResultadoUsina> {
+  await requireAdmin();
+  const data = dataDoForm(formData.get('data'));
+  const ativo = String(formData.get('ativo') ?? '') as (typeof COMPOSICOES)[number];
+  const barras = inteiro(formData.get('barras'));
+  if (!data) return { ok: false, erro: 'Data inválida.' };
+  if (!COMPOSICOES.includes(ativo)) return { ok: false, erro: 'Escolha W61 ou W62.' };
+  if (barras === 'invalido' || barras === null || barras === 0) return { ok: false, erro: 'Informe a quantidade de barras.' };
+  await lancarTrilhoInfra({ data, ativo, barras, trecho: texto(formData.get('trecho'), 60), observacao: texto(formData.get('observacao')) });
+  revalidatePath('/admin/informativo');
+  atualizar();
+  return { ok: true };
+}
+
+export async function apagarTrilhoInfraAction(formData: FormData): Promise<void> {
+  const eu = await requireAdmin();
+  await apagarTrilhoInfra(String(formData.get('id') ?? ''), eu.nome);
+  revalidatePath('/admin/informativo');
+  atualizar();
 }

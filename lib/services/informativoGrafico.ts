@@ -5,12 +5,12 @@ import type { Quadro } from '@/lib/services/informativo';
 export type Unidade = 'barras' | 'metros';
 export const UNIDADES: readonly Unidade[] = ['barras', 'metros'];
 
-export const CHAVES_SERIE = ['w61', 'w62'] as const;
+export const CHAVES_SERIE = ['w61', 'w62', 'infra'] as const;
 export type ChaveSerie = (typeof CHAVES_SERIE)[number];
-export const ROTULO_CURTO: Record<ChaveSerie, string> = { w61: 'W61', w62: 'W62' };
+export const ROTULO_CURTO: Record<ChaveSerie, string> = { w61: 'W61', w62: 'W62', infra: 'Trilho infra' };
 
-export const CORES = { w61: '#e8a33d', w62: '#16a34a' } as const;
-export const ROTULOS = { w61: 'Recolhido W61', w62: 'Recolhido W62' } as const;
+export const CORES = { w61: '#e8a33d', w62: '#16a34a', infra: '#2563eb' } as const;
+export const ROTULOS = { w61: 'Recolhido W61', w62: 'Recolhido W62', infra: 'Trilho infra' } as const;
 
 export interface SerieGrafico {
   chave: ChaveSerie;
@@ -38,7 +38,7 @@ export function rotuloFiltro(chaves: ChaveSerie[]): string {
  */
 export function montarGrafico(meses: Quadro[], chaves: ChaveSerie[], unidade: Unidade): { indices: number[]; series: SerieGrafico[] } {
   const fator = unidade === 'barras' ? 1 / METROS_POR_BARRA : 1;
-  const valorDe = (m: Quadro, c: ChaveSerie) => (c === 'w61' ? m.w61 : m.w62);
+  const valorDe = (m: Quadro, c: ChaveSerie) => m[c];
   const indices = meses.map((_, i) => i).filter((i) => chaves.some((c) => valorDe(meses[i], c) > 0));
   const series: SerieGrafico[] = chaves.map((chave) => ({
     chave,
@@ -61,12 +61,13 @@ export function niceEixo(topo: number): { max: number; passo: number } {
 }
 
 /** Quais cartões aparecem para o filtro escolhido: só o que o filtro mostra. */
-export function cartoesDoFiltro(chaves: ChaveSerie[]): { meta: boolean; w61: boolean; w62: boolean; pendente: boolean } {
+export function cartoesDoFiltro(chaves: ChaveSerie[]): { meta: boolean; w61: boolean; w62: boolean; infra: boolean; pendente: boolean } {
   const tem = (c: ChaveSerie) => chaves.includes(c);
   return {
-    meta: tem('w61') || tem('w62'),
+    meta: chaves.length > 0,
     w61: tem('w61'),
     w62: tem('w62'),
+    infra: tem('infra'),
     pendente: tem('w61') && tem('w62'), // a sobra precisa das duas séries de recolhimento
   };
 }

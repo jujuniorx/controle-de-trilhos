@@ -13,6 +13,7 @@ import {
 import { PERFIS_ESCOLHA } from '@/lib/validation/recebimento';
 import { GeracaoSemana } from '@/components/usina/GeracaoSemana';
 import { BotaoApagarRegistro } from '@/components/usina/BotaoApagarRegistro';
+import { trilhosInfraDoAno } from '@/lib/services/trilhoInfra';
 import { IconeImprimir, IconeEnviar } from '@/components/icones/Icones';
 import { CabecalhoSemana } from '@/components/usina/CabecalhoSemana';
 import { br, somarDiasPagina } from '@/lib/usina/formatoData';
@@ -55,6 +56,8 @@ import {
   salvarEstaleiroDoDiaAction,
   salvarManutencaoTrilheiroAction,
   salvarEstaleiroSemanaAction,
+  lancarTrilhoInfraAction,
+  apagarTrilhoInfraAction,
   salvarSerraSemanaAction,
   salvarCaminhoesSemanaAction,
   salvarGeracaoSemanaAction,
@@ -181,6 +184,8 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
     if (setor === 'trilheiros') st = situacao(TRILHEIROS.filter((t) => trilheirosSemana[i].trilheiros[t].observacao || trilheirosSemana[i].trilheiros[t].noDia != null).length, TRILHEIROS.length);
     return { data: d.data, status: st };
   });
+  const infraDoAno = setor === 'composicoes' ? await trilhosInfraDoAno(data) : [];
+  const barrasInfraAno = infraDoAno.reduce((t, i) => t + i.barras, 0);
   const geracaoDoDia = geracaoSemana.find((d) => d.data === data);
   const [fEst, fGer, fSerra, fCam, fTril] = await Promise.all((['estaleiro', 'geracao', 'serra', 'caminhao', 'trilheiros'] as const).map((x) => frasesAprendidas(x)));
   const ontemIso = somarDiasPagina(hojeIso(), -1);
@@ -444,6 +449,35 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
               acao={salvarSerraDoDiaAction}
             />
           ))}
+        </div>
+        <div className="card space-y-3" aria-labelledby="trilho-infra" style={{ borderTop: '3px solid #2563eb' }}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 id="trilho-infra" className="text-base font-semibold" style={{ color: '#3b82f6' }}>Trilho infra</h3>
+            <p className="text-sm text-ink-muted">{barrasInfraAno.toLocaleString('pt-BR')} barras no ano</p>
+          </div>
+          <p className="text-sm text-ink-muted">Trilho que a via pediu para deixar na serra. Conta na meta de recolhimento e não entra nas barras da W61 e W62.</p>
+          <FormularioUsina acao={lancarTrilhoInfraAction} rotuloBotao="Lançar trilho infra">
+            <div className="grid gap-3 sm:grid-cols-4">
+              <label className="flex flex-col gap-1"><span className="field-label">Data</span><input type="date" name="data" defaultValue={data} key={data} className="h-11" required /></label>
+              <label className="flex flex-col gap-1"><span className="field-label">Composição</span><select name="ativo" className="h-11" defaultValue="" required><option value="" disabled>Escolha</option>{COMPOSICOES.map((a) => <option key={a} value={a}>{a}</option>)}</select></label>
+              <label className="flex flex-col gap-1"><span className="field-label">Local ou km</span><input name="trecho" maxLength={60} className="h-11" placeholder="070+600" /></label>
+              <label className="flex flex-col gap-1"><span className="field-label">Barras</span><input name="barras" inputMode="numeric" className="h-11" required /></label>
+            </div>
+            <label className="flex flex-col gap-1"><span className="field-label">Observação</span><input name="observacao" maxLength={300} className="h-11" placeholder="Muro de contenção" /></label>
+          </FormularioUsina>
+          {infraDoAno.length > 0 && (
+            <ul className="divide-y divide-line">
+              {infraDoAno.map((i) => (
+                <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <span>
+                    <strong>{br(i.data)}</strong> · {i.ativo} · {i.barras} barras{i.trecho ? ` · ${i.trecho}` : ''}
+                    {i.observacao && <span className="block text-ink-muted">{i.observacao}</span>}
+                  </span>
+                  <BotaoApagarRegistro acao={apagarTrilhoInfraAction} campos={{ id: i.id }} />
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <details className="card lan-semana-tabela">
           <summary>Ver a semana em tabela</summary>

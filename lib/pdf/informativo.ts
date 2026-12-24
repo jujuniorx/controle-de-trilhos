@@ -89,10 +89,10 @@ export function gerarInformativoPdf(d: DadosInformativoPdf): Buffer {
     p.texto(c.rotulo.toUpperCase(), cx, cy, 8, 'negrito', pal.muda);
     p.texto(c.valor, cx, cy - 22, 15, 'negrito', hexParaCor(c.cor));
     if (c.detalhe) p.texto(c.detalhe, cx, cy - 36, 9, 'normal', pal.muda);
-    cy -= 80;
+    cy -= d.cartoes.length > 4 ? 68 : 80;
   }
 
-  p.texto('W61 e W62: barras × 10,5 m. Pendente = meta - recolhido.', MARGEM, 36, 8, 'normal', pal.muda);
+  p.texto('Barras × 10,5 m. Pendente = meta - recolhido. Trilho infra fica na serra e conta na meta.', MARGEM, 36, 8, 'normal', pal.muda);
   const emitido = `Emitido em ${d.emitidoEm.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}`;
   p.texto(emitido, L - MARGEM - emitido.length * 4.2, 36, 8, 'normal', pal.muda);
 

@@ -79,7 +79,7 @@ export function modeloPatio(r: RelatorioSetor, id: string, ctx: ContextoModelo):
 }
 
 // ─── Serra ───────────────────────────────────────────────────────────────────────────────────────
-// Colunas: 0 barras; 1 metros; 2 barras W61; 3 barras W62.
+// Colunas: 0 barras; 1 metros; 2 barras W61; 3 barras W62; 4 barras de trilho infra.
 export function modeloSerra(r: RelatorioSetor, id: string, ctx: ContextoModelo): ModeloRelatorio {
   const porMes = porMesDe(r);
   const metros = (i: number) => r.linhas[i].valores[1] ?? 0;
@@ -99,7 +99,7 @@ export function modeloSerra(r: RelatorioSetor, id: string, ctx: ContextoModelo):
       : { rotulo: 'Barras no período', valor: formatarNumero(r.totais[0] ?? 0, 0), unidade: 'und', detalhe: `1 barra = ${formatarNumero(r.parametros?.metrosPorBarra ?? 10.5, 1)} m` },
     { rotulo: 'Melhor período', valor: nomeDoMelhor(r, melhor?.i), detalhe: melhor ? `${formatarNumero(melhor.v, 1)} m` : 'sem recolhimento' },
   ];
-  const composicoes = [{ nome: 'W61', col: 2 }, { nome: 'W62', col: 3 }];
+  const composicoes = [{ nome: 'W61', col: 2 }, { nome: 'W62', col: 3 }, ...((r.totais[4] ?? 0) > 0 ? [{ nome: 'Trilho infra', col: 4 }] : [])];
   const { topo, passo } = eixoDaCurva(Math.max(META_RECOLHIMENTO_M, totM), 10000);
   const ano = r.periodo.ano;
   return {

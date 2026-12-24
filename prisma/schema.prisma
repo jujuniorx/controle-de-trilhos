@@ -694,6 +694,20 @@ model ComposicaoDia {
   @@unique([data, ativo])
 }
 
+// Trilho da serra que a via pediu para deixar no local (muros de contenção). Conta na meta de recolhimento,
+// mas não vem para a usina. Separado do "deixado na via" da geração.
+model TrilhoInfra {
+  id         String          @id @default(cuid())
+  data       DateTime        @db.Date
+  ativo      ComposicaoAtiva
+  trecho     String?
+  barras     Int
+  observacao String?
+  criadoEm   DateTime        @default(now())
+
+  @@index([data])
+}
+
 // Trilheiro: um giro completo (do B.O. até o retorno). O tempo na usina é
 // chegadaUsinaEm -> partidaEm, em dias úteis.
 model TrilheiroGiro {

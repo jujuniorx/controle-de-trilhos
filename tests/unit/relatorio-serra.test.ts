@@ -27,7 +27,7 @@ describe('relatório da serra', () => {
     expect(r.metros.total).toBe(17514);
     expect(r.pendenteM).toBe(30111);
     expect(r.percentualMeta).toBeCloseTo(36.775, 2);
-    expect(r.periodo).toEqual({ w61: 'AGO A NOV', w62: 'OUT E NOV' });
+    expect(r.periodo).toEqual({ w61: 'AGO A NOV', w62: 'OUT E NOV', infra: '' });
     expect(r.usouBase).toBe(true);
     expect(r.parcialAte).toBe('novembro até 13/11');
   });
