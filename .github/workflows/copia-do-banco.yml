@@ -1,0 +1,40 @@
+name: copia-do-banco
+# Cópia diária do banco, fora do Neon. Precisa dos segredos COPIA_DATABASE_URL (conexão direta,
+# sem "-pooler") e COPIA_SENHA. Como restaurar: docs/COPIA-DO-BANCO.md
+on:
+  schedule:
+    - cron: '17 5 * * *' # 02:17 em Brasília
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  copia:
+    runs-on: ubuntu-24.04
+    services:
+      conferencia:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: conferencia
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar o cliente do PostgreSQL 18
+        run: |
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - name: Copiar, conferir e cifrar
+        env:
+          COPIA_DATABASE_URL: ${{ secrets.COPIA_DATABASE_URL }}
+          COPIA_SENHA: ${{ secrets.COPIA_SENHA }}
+          CONFERENCIA_URL: postgresql://postgres:conferencia@localhost:5432/postgres
+        run: bash scripts/copia-do-banco.sh "banco-$(date -u +%F).dump.gpg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: copia-do-banco
+          path: banco-*.dump.gpg
+          retention-days: 14
+          if-no-files-found: error
