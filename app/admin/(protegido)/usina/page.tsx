@@ -256,7 +256,10 @@ export default async function UsinaPage({ searchParams }: { searchParams: Promis
       {/* ── Estaleiro de solda ─────────────────────────────────────── */}
       {setor === 'estaleiro' && (
       <section className="space-y-4" aria-labelledby="estaleiro">
-        <h2 id="estaleiro" className="section-title scroll-mt-24">Estaleiro de solda</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="estaleiro" className="section-title scroll-mt-24">Estaleiro de solda</h2>
+          <a href={`/admin/relatorios/dashboard-usina?ate=${data}`} className="btn btn-secondary h-11">Dashboard do e-mail</a>
+        </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <Cartao rotulo="Soldas" valor={est.totais.soldas} />
           <Cartao rotulo="Cortes" valor={est.totais.cortes} />
