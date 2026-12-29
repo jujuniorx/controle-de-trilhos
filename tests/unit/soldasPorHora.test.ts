@@ -19,8 +19,7 @@ describe('soldas por hora', () => {
     expect(r.barras.map((b) => b.rotulo)).toEqual(['Jan', 'Fev']);
   });
 
-  it('agrupa por semana e por dia dentro do mês', () => {
-    expect(soldasPorHora(dias, { ...todas, mes: 1, por: 'semana' }).barras.map((b) => b.rotulo)).toEqual(['05/01']);
+  it('agrupa por dia dentro do mês', () => {
     expect(soldasPorHora(dias, { ...todas, mes: 1, por: 'dia' }).barras.map((b) => b.rotulo)).toEqual(['05/01', '09/01']);
   });
 

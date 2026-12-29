@@ -6,8 +6,8 @@ import { HORAS_TURNO, MESES, soldasPorHora, type Agrupamento, type DiaSoldas, ty
 
 const num = (v: number, casas = 0) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 const hh = (h: number) => `${String(h).padStart(2, '0')}h`;
-const VER_POR: [Agrupamento, string][] = [['mes', 'Mês'], ['semana', 'Semana'], ['dia', 'Dia'], ['hora', 'Hora']];
-const NOME_POR: Record<Agrupamento, string> = { mes: 'por mês', semana: 'por semana', dia: 'por dia', hora: 'em cada hora do dia' };
+const VER_POR: [Agrupamento, string][] = [['mes', 'Mês'], ['dia', 'Dia'], ['hora', 'Hora']];
+const NOME_POR: Record<Agrupamento, string> = { mes: 'por mês', dia: 'por dia', hora: 'em cada hora do dia' };
 
 /** Filtros e o quadro de soldas por hora do estaleiro. */
 export function SoldasPorHora({ dias, ano, mesInicial }: { dias: DiaSoldas[]; ano: number; mesInicial: number }) {
@@ -86,7 +86,7 @@ export function SoldasPorHora({ dias, ano, mesInicial }: { dias: DiaSoldas[]; an
   );
 }
 
-/** Um quadro só, pronto para mandar: a média do que foi escolhido e uma barra por mês, semana, dia ou hora. */
+/** Um quadro só, pronto para mandar: a média do que foi escolhido e uma barra por mês, dia ou hora. */
 export function SoldasPorHoraSvg({ r, ano, mes, por, horas, id }: { r: Resumo; ano: number; mes: number; por: Agrupamento; horas: number[]; id: string }) {
   const n = Math.max(r.barras.length, 1);
   const maior = Math.max(...r.barras.map((b) => b.porHora), r.porHora ?? 0, 1);
@@ -122,7 +122,6 @@ export function SoldasPorHoraSvg({ r, ano, mes, por, horas, id }: { r: Resumo; a
         );
       })}
       <line x1="50" x2="1150" y1={base} y2={base} stroke="#cccccc" />
-      {por === 'semana' && <text x="50" y="515" fontSize="15" fill="#555555">Cada barra é uma semana, identificada pela segunda-feira.</text>}
       <text x="50" y="550" fontSize="15" fill="#555555">
         Só dias úteis com solda, sem o almoço. {r.usaHoraAHora ? 'Conta feita com o registro hora a hora.' : 'Turno de 9 horas (sexta 8).'} Linha tracejada: média.
       </text>
