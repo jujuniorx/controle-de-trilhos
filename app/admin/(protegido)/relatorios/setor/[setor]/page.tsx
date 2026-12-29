@@ -28,6 +28,8 @@ import { MotivosCaminhaoPainel } from './MotivosCaminhaoPainel';
 import { MotivosGeracaoPainel } from './MotivosGeracaoPainel';
 import { CausasEstaleiroPainel } from './CausasEstaleiroPainel';
 import { FiltroPeriodoRelatorio } from './FiltroPeriodoRelatorio';
+import { SoldasPorHora } from '@/components/relatorios/SoldasPorHora';
+import { diasDeSoldaDoAno } from '@/lib/services/soldasPorHora';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,6 +55,8 @@ export default async function RelatorioSetorPage({
   const justificativas = setor === 'trilheiros' ? await justificativasDoPeriodo(periodo.inicio, periodo.fim) : null;
   // Estaleiro: relatório gerencial com as causas lidas dos lançamentos (sem meta no ano, vale o modelo simples).
   const estaleiro = setor === 'estaleiro' ? await estaleiroDoPeriodo(periodo, hoje) : null;
+  // O quadro de soldas por hora tem os próprios filtros; recebe o ano inteiro.
+  const diasDeSolda = setor === 'estaleiro' ? await diasDeSoldaDoAno(periodo.ano, hoje) : null;
   const geracao = setor === 'geracao' ? await geracaoDoPeriodo(periodo, hoje) : null;
   const caminhoes = setor === 'caminhoes' ? await caminhoesDoPeriodo(periodo, hoje) : null;
   // Só a imagem dos caminhões de solda tem a faixa de observação.
@@ -143,6 +147,10 @@ export default async function RelatorioSetorPage({
       )}
 
       {temObservacao && <ObservacaoRelatorioPainel key={`${setor}-${periodo.ano}`} setor={setor} ano={periodo.ano} inicial={observacao ?? ''} />}
+
+      {diasDeSolda?.some((d) => d.soldas > 0) && (
+        <SoldasPorHora key={`${periodo.ano}-${periodo.mes ?? 0}`} dias={diasDeSolda} ano={periodo.ano} mesInicial={periodo.mes ?? 0} />
+      )}
 
       <p className="text-xs text-ink-dim">
         Total do período: {r.colunas.map((c, i) => `${c.rotulo} ${formatarNumero(r.totais[i] ?? 0, c.casas)} ${c.unidade}`).join(' · ')}
