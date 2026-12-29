@@ -50,7 +50,7 @@ export async function restaurarDescartadoAction(id: string): Promise<{ ok: boole
   const sessao = await requireAdmin();
   let rotulo: string;
   try {
-    rotulo = await restaurarDescartado(id);
+    rotulo = await restaurarDescartado(id, sessao);
   } catch (e) {
     if (e instanceof ErroRegraNegocio) return { ok: false, erro: e.message };
     console.error('Falha ao restaurar item', e);

@@ -1,4 +1,5 @@
 import { guardarNaLixeira } from '@/lib/services/descarte';
+import { calcularPeso, calcularPesoEstimado } from '@/lib/services/calculo';
 import { ErroRegraNegocio } from '@/lib/services/errors';
 import { prisma } from '@/lib/db';
 import { Decimal } from '@prisma/client/runtime/library';
@@ -8,11 +9,41 @@ interface UsuarioAcao {
   nome: string;
 }
 
-/** Recalcula a metragem do grupo somando as medições que sobraram. */
-export async function recalcularGrupo(tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0], grupoId: string) {
+/**
+ * Recalcula a metragem e o peso do grupo a partir das medições que ficaram.
+ * Mudou medida de recebimento já conferido: a conferência é reaberta (mesma regra das outras correções).
+ */
+export async function recalcularGrupo(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  grupoId: string,
+  autor: { userId: string; nome: string },
+) {
+  const grupo = await tx.grupo.findUniqueOrThrow({ where: { id: grupoId } });
   const medicoes = await tx.medicao.findMany({ where: { grupoId } });
-  const metrosTotal = medicoes.reduce((acc, m) => acc + Number(m.metros), 0);
-  await tx.grupo.update({ where: { id: grupoId }, data: { metrosTotal: new Decimal(Math.round(metrosTotal * 100) / 100) } });
+  const metrosTotal = Math.round(medicoes.reduce((acc, m) => acc + Number(m.metros), 0) * 100) / 100;
+  // Sucata é estimativa e não pode travar; nos demais, sem fator cadastrado não dá para calcular o peso.
+  const calcular = grupo.tipoMaterial === 'SUCATA' ? calcularPesoEstimado : calcularPeso;
+  // Diversos (TOCO) não tem fator: o peso dele só existe depois da pesagem.
+  const pesoCalculado = grupo.perfil === 'TOCO' ? null : await calcular(metrosTotal, grupo.perfil);
+  await tx.grupo.update({ where: { id: grupoId }, data: { metrosTotal: new Decimal(metrosTotal), pesoCalculado } });
+
+  const { count } = await tx.movimentacao.updateMany({
+    where: { id: grupo.movimentacaoId, status: 'CONFERIDO' },
+    data: { status: 'PENDENTE_CONFERENCIA', conferidoPorId: null, conferidoEm: null },
+  });
+  if (count > 0) {
+    await tx.historicoAlteracao.create({
+      data: {
+        movimentacaoId: grupo.movimentacaoId,
+        usuarioId: autor.userId,
+        usuarioNome: autor.nome,
+        acao: 'REABERTURA',
+        campo: 'status',
+        valorAntigo: 'CONFERIDO',
+        valorNovo: 'PENDENTE_CONFERENCIA',
+      },
+    });
+  }
 }
 
 /** Busca a medição garantindo que ela pertence ao recebimento informado. */
@@ -40,7 +71,7 @@ export async function editarMedicao(
       where: { id: medicaoId },
       data: { quantidade: novo.quantidade, comprimento: new Decimal(novo.comprimento), metros: new Decimal(metros) },
     });
-    await recalcularGrupo(tx, atual.grupoId);
+    await recalcularGrupo(tx, atual.grupoId, usuario);
     await tx.historicoAlteracao.create({
       data: { movimentacaoId, usuarioId: usuario.userId, usuarioNome: usuario.nome, acao: 'MEDICAO_EDITADA', campo: 'medição', valorAntigo: antes, valorNovo: depois },
     });
@@ -63,9 +94,39 @@ export async function removerMedicao(movimentacaoId: string, medicaoId: string, 
       ],
     });
     await tx.medicao.delete({ where: { id: medicaoId } });
-    await recalcularGrupo(tx, atual.grupoId);
+    await recalcularGrupo(tx, atual.grupoId, usuario);
     await tx.historicoAlteracao.create({
       data: { movimentacaoId, usuarioId: usuario.userId, usuarioNome: usuario.nome, acao: 'MEDICAO_REMOVIDA', campo: 'medição', valorAntigo: antes },
     });
+  });
+}
+
+/** Acrescenta uma medição a um grupo do recebimento. */
+export async function adicionarMedicao(
+  movimentacaoId: string,
+  usuario: UsuarioAcao,
+  nova: { grupoId: string; quantidade: number; comprimento: number },
+) {
+  const grupo = await prisma.grupo.findUnique({ where: { id: nova.grupoId }, select: { movimentacaoId: true } });
+  if (!grupo || grupo.movimentacaoId !== movimentacaoId) {
+    throw new ErroRegraNegocio('Grupo não encontrado ou não pertence a este recebimento');
+  }
+  const metros = Math.round(nova.quantidade * nova.comprimento * 100) / 100;
+  return prisma.$transaction(async (tx) => {
+    const medicao = await tx.medicao.create({
+      data: {
+        clientId: crypto.randomUUID(),
+        grupoId: nova.grupoId,
+        modo: 'INDIVIDUAL',
+        quantidade: nova.quantidade,
+        comprimento: new Decimal(nova.comprimento),
+        metros: new Decimal(metros),
+      },
+    });
+    await recalcularGrupo(tx, nova.grupoId, usuario);
+    await tx.historicoAlteracao.create({
+      data: { movimentacaoId, usuarioId: usuario.userId, usuarioNome: usuario.nome, acao: 'MEDICAO_ADICIONADA' },
+    });
+    return medicao;
   });
 }

@@ -39,7 +39,7 @@ export function listarDescartados() {
   });
 }
 
-export async function restaurarDescartado(id: string): Promise<string> {
+export async function restaurarDescartado(id: string, ator: { userId: string; nome: string }): Promise<string> {
   const item = await prisma.itemDescartado.findUnique({ where: { id } });
   if (!item || item.restauradoEm) throw new ErroRegraNegocio('Este item não está mais na lixeira.');
   try {
@@ -49,7 +49,7 @@ export async function restaurarDescartado(id: string): Promise<string> {
       if (marcado.count === 0) throw new ErroRegraNegocio('Este item não está mais na lixeira.');
       for (const p of item.passos as unknown as Passo[]) {
         if (p.acao === 'recalcular') {
-          await recalcularGrupo(tx, p.grupoId);
+          await recalcularGrupo(tx, p.grupoId, ator);
           continue;
         }
         const d = delegado(tx, p.modelo);

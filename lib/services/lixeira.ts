@@ -109,6 +109,8 @@ export async function restaurarMovimentacao(
   }
 
   const snap = reviverDatas(registro.dados as unknown as DadosMovimentacaoSnapshot);
+  // Cópias de antes da remoção do CPF do motorista ainda têm o campo, que o banco não aceita mais.
+  delete (snap as { motoristaCpf?: unknown }).motoristaCpf;
   // Cópias antigas (de antes dos vagões) não têm a lista: vira lista vazia.
   const { remetidoDetalhe, grupos, anexos, historico, vagoes = [], chegadaIdOrigem, ...mov } = snap as typeof snap & { chegadaIdOrigem?: string };
 
