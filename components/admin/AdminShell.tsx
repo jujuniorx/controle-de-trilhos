@@ -78,8 +78,8 @@ function abasDoAdmin(): Aba[] {
   ];
 }
 
-/** Ficam no menu da conta: o relatório gerencial também abre pela Usina, e a lixeira é pouco usada. */
-const FORA_DA_BARRA = ['/admin/usina/relatorio-gerencial', '/admin/lixeira'];
+/** Fica só no menu da conta: o relatório gerencial também abre pela Usina. */
+const FORA_DA_BARRA = ['/admin/usina/relatorio-gerencial'];
 
 /** Computador: todas as seções na barra de baixo, para a tela ficar inteira para o conteúdo. */
 function abasLargasDoAdmin(): Aba[] {

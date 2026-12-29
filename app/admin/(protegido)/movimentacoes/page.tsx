@@ -189,6 +189,9 @@ export default async function MovimentacoesPage({
           <p className="page-sub">Carretas e vagões que entraram e saíram, com filtros e exportação.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link href="/admin/lixeira" className="btn btn-secondary">
+            Ver excluídas
+          </Link>
           <a href={`/api/relatorios/exportar${queryString ? `?${queryString}` : ''}`} className="btn btn-secondary">
             Exportar Excel
           </a>

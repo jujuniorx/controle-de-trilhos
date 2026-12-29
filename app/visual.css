@@ -200,7 +200,7 @@ html[data-tema]:root .barra-setor[data-largura="larga"] { display: none; }
 @media (max-width: 1199px) and (hover: hover) and (pointer: fine) { html[data-tema]:root .barra-setor[data-largura="larga"] { gap: 0; padding: 5px; } .barra-setor[data-largura="larga"] .aba { min-width: 50px; padding-inline: 3px; } .barra-setor[data-largura="larga"] .aba-rotulo { font-size: 11.5px; } }
 /* Janela estreita (zoom de 150% ou meia tela): a mesma barra, em duas linhas. */
 @media (min-width: 740px) and (max-width: 979px) and (hover: hover) and (pointer: fine) {
-  html[data-tema]:root .barra-setor[data-largura="larga"] { display: grid; grid-template-columns: repeat(8, minmax(82px, auto)); bottom: 10px; padding: 4px 6px; }
+  html[data-tema]:root .barra-setor[data-largura="larga"] { display: grid; grid-template-columns: repeat(9, minmax(76px, auto)); bottom: 10px; padding: 4px 6px; }
   .barra-setor[data-largura="larga"] .aba { min-height: 48px; padding: 6px 4px 5px; gap: 2px; }
   .barra-setor[data-largura="larga"] .aba svg { width: 20px; height: 20px; }
   html[data-tema]:root .setor-admin.com-abas { padding-bottom: 134px !important; }
