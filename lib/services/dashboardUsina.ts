@@ -1,8 +1,6 @@
 import { prisma } from '@/lib/db';
-import { montarDashboard, motivoDeCorte, motivoNaObservacao, diaDeReferencia, type Dashboard } from '@/lib/domain/dashboardUsina';
+import { montarDashboard, motivoDeCorte, motivoNaObservacao, type Dashboard } from '@/lib/domain/dashboardUsina';
 import { metasDoAno } from '@/lib/services/configuracao';
-import { ehFeriadoNacional } from '@/lib/domain/lerMotivo';
-import { conjuntoFeriados, ehDiaUtil } from '@/lib/usina/diasUteis';
 import { apurar } from '@/lib/services/relatorioEstaleiro';
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -10,16 +8,10 @@ const dataBanco = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
 export interface CorteDoMes { id: string; data: string; hora: string; cortes: number; motivo: string }
 
-export async function diaPadraoDoDashboard(hoje: string): Promise<string> {
-  const d = await prisma.estaleiroDia.findFirst({ where: { data: { lt: dataBanco(hoje) }, soldas: { gt: 0 } }, orderBy: { data: 'desc' }, select: { data: true } });
-  const feriados = conjuntoFeriados();
-  return diaDeReferencia(hoje, d ? iso(d.data) : null, (x) => ehDiaUtil(x, feriados) && !ehFeriadoNacional(x));
-}
-
 export async function dashboardUsina(ref: string): Promise<{ dados: Dashboard; cortes: CorteDoMes[] }> {
   const ano = Number(ref.slice(0, 4));
   const [dias, metas, doDia, comCorte] = await Promise.all([
-    apurar(ano, `${ano}-01-01`, `${ano}-12-31`),
+    apurar(ano, `${ano}-01-01`, ref),
     metasDoAno(ano),
     prisma.producaoDia.findUnique({ where: { data: dataBanco(ref) }, select: { linhas: { select: { hora: true, soldas: true, cortes: true } } } }),
     prisma.producaoLinha.findMany({

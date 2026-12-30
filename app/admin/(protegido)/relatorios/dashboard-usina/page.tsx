@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/services/requireAdmin';
-import { dashboardUsina, diaPadraoDoDashboard, type CorteDoMes } from '@/lib/services/dashboardUsina';
-import { desenharDashboard, motivoDeCorte, MOTIVOS_CORTE } from '@/lib/domain/dashboardUsina';
+import { dashboardUsina, type CorteDoMes } from '@/lib/services/dashboardUsina';
+import { desenharDashboard, motivoDeCorte, MOTIVOS_CORTE, diaDeReferencia, referenciaDashboard } from '@/lib/domain/dashboardUsina';
 import { BaixarImagemSerra } from '@/components/relatorios/BaixarImagemSerra';
 import { salvarMotivosAction } from './actions';
 
@@ -33,9 +33,8 @@ function ListaDeCortes({ cortes }: { cortes: CorteDoMes[] }) {
 export default async function DashboardUsinaPage({ searchParams }: { searchParams: Promise<{ ate?: string }> }) {
   await requireAdmin();
   const { ate: pedido } = await searchParams;
-  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  const padrao = await diaPadraoDoDashboard(hoje);
-  const ate = /^\d{4}-\d{2}-\d{2}$/.test(pedido ?? '') && pedido! <= hoje ? pedido! : padrao;
+  const padrao = diaDeReferencia();
+  const ate = referenciaDashboard(pedido, padrao);
   const { dados, cortes } = await dashboardUsina(ate);
 
   return (
@@ -52,7 +51,7 @@ export default async function DashboardUsinaPage({ searchParams }: { searchParam
         <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Dia do dashboard">
           <label className="flex flex-col gap-1">
             <span className="field-label">Dia</span>
-            <input type="date" name="ate" defaultValue={ate} max={hoje} className="h-11" />
+            <input type="date" name="ate" defaultValue={ate} max={padrao} className="h-11" />
           </label>
           <button type="submit" className="btn btn-secondary h-11">Ver</button>
         </form>

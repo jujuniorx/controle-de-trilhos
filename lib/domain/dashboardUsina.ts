@@ -33,16 +33,19 @@ export function motivoNaObservacao(texto: string | null | undefined) {
   return achados.length === 1 ? achados[0] : null;
 }
 
-/** Até que dia vai a imagem: o último dia de trabalho antes de hoje, tenha produzido ou não. */
-export function diaDeReferencia(hoje: string, ultimoComSolda: string | null, diaDeTrabalho: (iso: string) => boolean) {
+/** Dia civil anterior em Brasília, inclusive fins de semana, feriados e viradas do mês/ano. */
+export function diaDeReferencia(agora: Date = new Date()) {
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora);
   const d = new Date(`${hoje}T12:00:00Z`);
-  let dia = hoje;
-  for (let i = 0; i < 31; i++) {
-    d.setUTCDate(d.getUTCDate() - 1);
-    dia = d.toISOString().slice(0, 10);
-    if (diaDeTrabalho(dia)) break;
-  }
-  return ultimoComSolda && ultimoComSolda > dia ? ultimoComSolda : dia;
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Permite consultar datas antigas, mas nunca a jornada de hoje nem dias futuros. */
+export function referenciaDashboard(pedido: string | undefined, maximo: string) {
+  if (!pedido || !/^\d{4}-\d{2}-\d{2}$/.test(pedido) || pedido > maximo) return maximo;
+  const d = new Date(`${pedido}T12:00:00Z`);
+  return Number.isFinite(d.valueOf()) && d.toISOString().slice(0, 10) === pedido ? pedido : maximo;
 }
 
 const taxa = (cortes: number, soldas: number) => (soldas > 0 ? cortes / soldas : 0);
@@ -50,9 +53,9 @@ const soma = (l: readonly DiaDoDashboard[], k: 'soldas' | 'cortes') => l.reduce(
 
 export function montarDashboard(e: EntradaDashboard) {
   const [ano, mes, diaRef] = e.ref.split('-').map(Number);
-  const nDias = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+  const nDias = diaRef;
   const doMes = (m: number) => e.dias.filter((d) => Number(d.data.slice(5, 7)) === m && d.data <= e.ref);
-  const atual = e.dias.filter((d) => d.data.startsWith(e.ref.slice(0, 7)));
+  const atual = e.dias.filter((d) => d.data.startsWith(e.ref.slice(0, 7)) && d.data <= e.ref);
   const porDia = new Map(atual.map((d) => [Number(d.data.slice(8)), d]));
   const corridos = Array.from({ length: nDias }, (_, i) => porDia.get(i + 1));
   const ate = corridos.slice(0, diaRef);
@@ -68,6 +71,14 @@ export function montarDashboard(e: EntradaDashboard) {
   }
   const meses = Array.from({ length: mes }, (_, i) => doMes(i + 1));
   const lidos = e.motivos.map((m) => ({ nome: motivoDeCorte(m.texto), n: m.cortes }));
+  // Excel: L = ocorrências / total de motivos; K = soma acumulada de L, na ordem original.
+  const contagens = MOTIVOS_CORTE.map((nome) => ({ nome: nome as string, n: lidos.filter((l) => l.nome === nome).reduce((a, l) => a + l.n, 0) }));
+  const totalClassificado = contagens.reduce((a, m) => a + m.n, 0);
+  let acumuladoMotivos = 0;
+  const itens = contagens.map((m) => {
+    acumuladoMotivos += m.n;
+    return { ...m, percentualAcumulado: totalClassificado ? acumuladoMotivos / totalClassificado : 0 };
+  });
   const horas = new Map(e.horas.map((h) => [Number(h.hora.slice(0, 2)), h]));
   const listaHoras = [...new Set([...Object.keys(META_HORA).map(Number), ...[...horas].filter(([, h]) => h.soldas || h.cortes).map(([h]) => h)])].sort((a, b) => a - b);
 
@@ -89,7 +100,7 @@ export function montarDashboard(e: EntradaDashboard) {
       acumulado: acumuladoTaxa,
     },
     motivos: {
-      itens: MOTIVOS_CORTE.map((nome) => ({ nome: nome as string, n: lidos.filter((l) => l.nome === nome).reduce((a, l) => a + l.n, 0) })),
+      itens,
       semMotivo: lidos.filter((l) => !l.nome).reduce((a, l) => a + l.n, 0),
     },
   };
@@ -233,7 +244,12 @@ function motivos(d: Dashboard) {
     if (m.n) s += texto(x(i), g.y(m.n) - 6, m.n, { cor: '#000' });
     s += `<text x="${n1(x(i) + 3)}" y="884" font-size="11" fill="#404040" text-anchor="end" transform="rotate(-45 ${n1(x(i) + 3)} 884)">${m.nome}</text>`;
   });
-  [100, 80, 60, 40, 20, 0].forEach((v) => (s += texto(497, 876 - (v / 100) * 97, `${v}%`, { meio: 'end' })));
+  const yPct = (v: number) => 872 - v * (872 - 770);
+  [100, 80, 60, 40, 20, 0].forEach((v) => (s += texto(497, yPct(v / 100) + 4, `${v}%`, { meio: 'end' })));
+  s += `<g id="motivos-retrabalho-percentual">` + linha(itens.map((m, i) => [x(i), yPct(m.percentualAcumulado)]), LARANJA, 2.5) + '</g>';
+  itens.forEach((m, i) => {
+    if (m.n > 0) s += `<circle cx="${n1(x(i))}" cy="${n1(yPct(m.percentualAcumulado))}" r="2.5" fill="${LARANJA}"><title>${m.nome}: ${pct(m.percentualAcumulado)} acumulado</title></circle>`;
+  });
   return s + legenda(268, 986, [{ nome: 'Ocorrências', cor: AZUL, tipo: 'caixa' }, { nome: '%', cor: LARANJA, tipo: 'linha' }]);
 }
 
@@ -256,6 +272,7 @@ export function desenharDashboard(d: Dashboard, id = 'dashboard-usina'): string 
     `<rect x="0" y="0" width="${LARGURA}" height="40" fill="#003865"/>` +
     `<text x="528" y="27" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">DASHBOARD USINA DE TRILHOS - TRIAGEM PAULISTA</text>` +
     `<path transform="translate(945 8) scale(0.98)" d="${TRACO_RUMO}" fill="#fff" fill-rule="evenodd"/>` +
+    texto(528, 62, `Referência: ${dataBr(d.ref)}`, { tam: 15, peso: 700 }) +
     producaoDiaria(d) + producaoMensal(d) + porHora(d) + retrabalhoDiario(d) + motivos(d) + retrabalhoEvolucao(d) +
     `<path d="M0.5 40V1022.5H1055.5V40" fill="none" stroke="#000"/></svg>`
   );
