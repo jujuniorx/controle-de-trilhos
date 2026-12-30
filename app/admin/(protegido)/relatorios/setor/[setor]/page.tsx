@@ -155,7 +155,7 @@ export default async function RelatorioSetorPage({
         <SoldasPorHora key={`${periodo.ano}-${periodo.mes ?? 0}`} dias={diasDeSolda} eventos={paradas} ano={periodo.ano} mesInicial={periodo.mes ?? 0} />
       )}
 
-      {diasDeSolda && <div id="paradas-estaleiro-detalhadas" className="scroll-mt-20"><Paradas key={'paradas-'+periodo.ano+'-'+periodo.mes} eventos={paradas} dias={diasDeSolda} ano={periodo.ano} mes={periodo.mes ?? 0} /></div>}
+      {diasDeSolda && <div id="paradas-estaleiro-detalhadas" className="scroll-mt-20"><Paradas key={'paradas-'+periodo.ano+'-'+periodo.mes} eventos={paradas} dias={diasDeSolda.map(d => d.somenteTestes ? { ...d, soldas: 0, horas: null } : d)} ano={periodo.ano} mes={periodo.mes ?? 0} /></div>}
 
       <p className="text-xs text-ink-dim">
         Total do período: {r.colunas.map((c, i) => `${c.rotulo} ${formatarNumero(r.totais[i] ?? 0, c.casas)} ${c.unidade}`).join(' · ')}
