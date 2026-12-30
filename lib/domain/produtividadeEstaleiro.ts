@@ -2,14 +2,14 @@ import { HORAS_TURNO, MESES, type DiaSoldas, type Agrupamento } from './soldasPo
 import { categorias, type Evento } from './paradasEstaleiro';
 
 export interface OpcoesProdutividade { mes:number; por:Agrupamento; horas:number[] }
-export interface DiaJornada extends DiaSoldas { fimJornada?:number }
+export interface DiaJornada extends DiaSoldas { fimJornada?:number; somenteTestes?:boolean }
 export interface MotivoResumo { motivo:string; minutos:number }
 export interface Indicadores {
  soldas:number; dias:number; jornada:number; paradas:number; produtivos:number;
  porHora:number|null; porHoraProdutiva:number|null;
  categorias:Record<string,number>; motivos:MotivoResumo[];
  semSoldaDias:number; semSoldaMinutos:number; semSoldaMotivos:MotivoResumo[];
- semRegistroParadas:number; semHora:number; divergenciasHora:number; minutosForaJornada:number;
+ semRegistroParadas:number; semHora:number; divergenciasHora:number; minutosForaJornada:number; soldasTesteExcluidas:number;
 }
 export interface BarraProdutividade extends Indicadores { chave:string; rotulo:string }
 export interface ResultadoProdutividade extends Indicadores { barras:BarraProdutividade[]; usaHoraAHora:boolean }
@@ -41,12 +41,14 @@ export function produtividadeEstaleiro(dias:DiaJornada[],eventos:Evento[],op:Opc
  function medir(lista:DiaJornada[],hs:number[]):Indicadores{
   const cat:Record<string,number>=Object.fromEntries(categorias.map(c=>[c,0]));
   const mot=new Map<string,number>(),semMot=new Map<string,number>();
-  let soldas=0,dias=0,jornada=0,paradas=0,semSoldaDias=0,semSoldaMinutos=0,semRegistroParadas=0,semHora=0,divergenciasHora=0,minutosForaJornada=0;
+  let soldas=0,dias=0,jornada=0,paradas=0,semSoldaDias=0,semSoldaMinutos=0,semRegistroParadas=0,semHora=0,divergenciasHora=0,minutosForaJornada=0,soldasTesteExcluidas=0;
   for(const d of lista){
    const faixas=hs.map(h=>({h,cap:minutosJornada(d,h)})).filter(f=>f.cap>0);
    if(!faixas.length)continue;
    const es=porData.get(d.data)??[];
-   if(d.soldas>0){
+   const temSoldaValida=d.soldas>0&&!d.somenteTestes;
+   if(d.somenteTestes)soldasTesteExcluidas+=usaHoraAHora?faixas.reduce((s,f)=>s+(d.horas?.[f.h]??0),0):d.soldas;
+   if(temSoldaValida){
     if(usaHoraAHora&&!d.horas){semHora++;continue}
     dias++;
     if(!es.length)semRegistroParadas++;
@@ -64,18 +66,18 @@ export function produtividadeEstaleiro(dias:DiaJornada[],eventos:Evento[],op:Opc
      if(!n)continue;
      restante-=n;
      paradoDia+=n;
-     if(d.soldas>0){
+     if(temSoldaValida){
       const c=categorias.includes(e.classe)?e.classe:'Não classificada';
       cat[c]=(cat[c]||0)+n;
       adicionar(mot,e.motivo,n);
      }else adicionar(semMot,e.motivo,n);
     }
    }
-   if(d.soldas>0)paradas+=paradoDia;
+   if(temSoldaValida)paradas+=paradoDia;
    else if(paradoDia>0){semSoldaDias++;semSoldaMinutos+=paradoDia}
   }
   const produtivos=jornada-paradas;
-  return {soldas,dias,jornada,paradas,produtivos,porHora:jornada?soldas*60/jornada:null,porHoraProdutiva:produtivos?soldas*60/produtivos:null,categorias:cat,motivos:motivosOrdenados(mot),semSoldaDias,semSoldaMinutos,semSoldaMotivos:motivosOrdenados(semMot),semRegistroParadas,semHora,divergenciasHora,minutosForaJornada};
+  return {soldas,dias,jornada,paradas,produtivos,porHora:jornada?soldas*60/jornada:null,porHoraProdutiva:produtivos?soldas*60/produtivos:null,categorias:cat,motivos:motivosOrdenados(mot),semSoldaDias,semSoldaMinutos,semSoldaMotivos:motivosOrdenados(semMot),semRegistroParadas,semHora,divergenciasHora,minutosForaJornada,soldasTesteExcluidas};
  }
 
  const barras:BarraProdutividade[]=[];

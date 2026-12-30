@@ -1364,4 +1364,5 @@ model EstaleiroParadaHistorica {
 model EstaleiroJornadaEspecial {
   data DateTime @id @db.Date
   fimMinutos Int
+  somenteTestes Boolean @default(false)
 }

@@ -37,6 +37,12 @@ describe('produtividade estaleiro',()=>{
   const zero=produtividadeEstaleiro([dias[2]],[e('2026-07-31',{'07:00':60})],{mes:7,por:'hora',horas:[7]});
   expect(zero.produtivos).toBe(0);expect(zero.porHoraProdutiva).toBeNull();
  });
+ it('exclui soldas de teste confirmadas, sem apagar a jornada de calibração',()=>{
+  const dia={...dias[0],somenteTestes:true};
+  const r=produtividadeEstaleiro([dia],[e(dia.data,{'07:00':60,'08:00':60,'09:00':60,'10:00':60,'11:00':60,'13:00':60,'14:00':60,'15:00':15})],{mes:7,por:'dia',horas:HORAS_TURNO});
+  expect(r.soldas).toBe(0);expect(r.soldasTesteExcluidas).toBe(42);expect(r.dias).toBe(0);
+  expect(r.semSoldaDias).toBe(1);expect(r.semSoldaMinutos).toBe(435);
+ });
  it('limita paradas sobrepostas à capacidade da faixa',()=>{
   const r=produtividadeEstaleiro([dias[0]],[e('2026-07-27',{'15:00':12}),e('2026-07-27',{'15:00':10},'Operacional')],{mes:7,por:'hora',horas:[15]});
   expect(minutosJornada(dias[0],15)).toBe(15);expect(r.paradas).toBe(15);expect(r.minutosForaJornada).toBe(7);

@@ -29,6 +29,7 @@ export function SoldasPorHora({dias,eventos,ano,mesInicial}:{dias:DiaJornada[];e
  const escolherMes=(m:number)=>{setSelecionado('');setMes(m);if(m===0&&por==='dia')setPor('mes');if(m!==0&&por==='mes')setPor('dia')};
  const alternarHora=(h:number)=>{const novas=horas.includes(h)?horas.filter(x=>x!==h):[...horas,h].sort((a,b)=>a-b);if(novas.length){setHoras(novas);setSelecionado('')}};
  const avisos=[
+  r.soldasTesteExcluidas?num(r.soldasTesteExcluidas)+' soldas de teste excluídas da produtividade.':'',
   r.semRegistroParadas?num(r.semRegistroParadas)+' dias produtivos sem registro de parada. O tempo produtivo calculado pode estar superestimado.':'',
   r.semHora?r.semHora+' dias sem soldas discriminadas por hora foram excluídos deste filtro.':'',
   r.usaHoraAHora&&r.divergenciasHora?r.divergenciasHora+' dias têm divergência entre a soma por hora e o total oficial. Neste filtro vale o registro por hora.':'',
