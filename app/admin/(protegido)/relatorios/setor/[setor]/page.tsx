@@ -1,3 +1,5 @@
+import { Paradas } from '@/components/relatorios/Paradas';
+import { paradasDoAno } from '@/lib/services/paradasEstaleiro';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/services/requireAdmin';
@@ -56,6 +58,7 @@ export default async function RelatorioSetorPage({
   // Estaleiro: relatório gerencial com as causas lidas dos lançamentos (sem meta no ano, vale o modelo simples).
   const estaleiro = setor === 'estaleiro' ? await estaleiroDoPeriodo(periodo, hoje) : null;
   // O quadro de soldas por hora tem os próprios filtros; recebe o ano inteiro.
+  const paradas = setor === 'estaleiro' ? await paradasDoAno(periodo.ano, hoje) : [];
   const diasDeSolda = setor === 'estaleiro' ? await diasDeSoldaDoAno(periodo.ano, hoje) : null;
   const geracao = setor === 'geracao' ? await geracaoDoPeriodo(periodo, hoje) : null;
   const caminhoes = setor === 'caminhoes' ? await caminhoesDoPeriodo(periodo, hoje) : null;
@@ -151,6 +154,8 @@ export default async function RelatorioSetorPage({
       {diasDeSolda?.some((d) => d.soldas > 0) && (
         <SoldasPorHora key={`${periodo.ano}-${periodo.mes ?? 0}`} dias={diasDeSolda} ano={periodo.ano} mesInicial={periodo.mes ?? 0} />
       )}
+
+      {diasDeSolda && <Paradas key={'paradas-'+periodo.ano+'-'+periodo.mes} eventos={paradas} dias={diasDeSolda} ano={periodo.ano} mes={periodo.mes ?? 0} />}
 
       <p className="text-xs text-ink-dim">
         Total do período: {r.colunas.map((c, i) => `${c.rotulo} ${formatarNumero(r.totais[i] ?? 0, c.casas)} ${c.unidade}`).join(' · ')}
