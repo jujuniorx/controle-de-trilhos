@@ -1353,3 +1353,15 @@ model ItemDescartado {
 
   @@index([restauradoEm, excluidoEm])
 }
+
+
+model EstaleiroParadaHistorica {
+  id String @id
+  data DateTime @db.Date
+  evento Json
+}
+
+model EstaleiroJornadaEspecial {
+  data DateTime @id @db.Date
+  fimMinutos Int
+}
