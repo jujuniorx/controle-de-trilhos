@@ -71,8 +71,10 @@ export function montarDashboard(e: EntradaDashboard) {
   }
   const meses = Array.from({ length: mes }, (_, i) => doMes(i + 1));
   const lidos = e.motivos.map((m) => ({ nome: motivoDeCorte(m.texto), n: m.cortes }));
-  // Excel: L = ocorrências / total de motivos; K = soma acumulada de L, na ordem original.
+  // Excel: L = ocorrências / total de motivos; K = soma acumulada de L; ordenar por ocorrências antes de acumular.
   const contagens = MOTIVOS_CORTE.map((nome) => ({ nome: nome as string, n: lidos.filter((l) => l.nome === nome).reduce((a, l) => a + l.n, 0) }));
+  // Empates preservam a ordem original das categorias (inclusive as de valor zero).
+  contagens.sort((a, b) => b.n - a.n);
   const totalClassificado = contagens.reduce((a, m) => a + m.n, 0);
   let acumuladoMotivos = 0;
   const itens = contagens.map((m) => {

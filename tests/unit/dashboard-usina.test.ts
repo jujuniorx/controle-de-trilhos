@@ -59,11 +59,13 @@ describe('dashboard da usina', () => {
     expect(referenciaDashboard('2026-02-30', '2026-12-29')).toBe('2026-12-29');
     expect(referenciaDashboard('2026-12-01', '2026-12-29')).toBe('2026-12-01');
   });
-  it('desenha a curva acumulada de motivos no mesmo SVG exportado, preservando ordem e zeros', () => {
-    const r = montarDashboard({ ...base, horas: [], motivos: [{ texto: 'Multiplos erros', cortes: 13 }, { texto: 'Corrente', cortes: 1 }] });
+  it('desenha a curva acumulada de motivos no mesmo SVG exportado, ordenando por ocorrências e preservando zeros', () => {
+    const r = montarDashboard({ ...base, horas: [], motivos: [{ texto: 'Multiplos erros', cortes: 1 }, { texto: 'Corrente', cortes: 13 }] });
+    expect(r.motivos.itens.slice(0, 3).map(m => [m.nome, m.n])).toEqual([['Corrente', 13], ['Multiplos erros', 1], ['Alinhamento', 0]]);
     expect(r.motivos.itens[0].percentualAcumulado).toBeCloseTo(13/14);
-    expect(r.motivos.itens[3].percentualAcumulado).toBeCloseTo(13/14);
-    expect(r.motivos.itens[4].percentualAcumulado).toBe(1);
+    expect(r.motivos.itens[1].percentualAcumulado).toBe(1);
+    expect(r.motivos.itens[2].percentualAcumulado).toBe(1);
+    expect(r.motivos.itens.every((m, i, itens) => i === 0 || itens[i-1].n >= m.n)).toBe(true);
     expect(r.motivos.itens.at(-1)?.percentualAcumulado).toBe(1);
     expect(desenharDashboard(r)).toContain('id="motivos-retrabalho-percentual"');
     expect(desenharDashboard(r)).toContain('Referência: 03/12/2026');
